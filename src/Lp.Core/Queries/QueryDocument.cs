@@ -1,0 +1,182 @@
+using System.Xml;
+using System.Xml.Linq;
+
+namespace Lp.Core.Queries;
+
+/// <summary>一个 .linq 脚本 = 头部元数据 + 原始代码正文。</summary>
+public sealed class QueryDocument
+{
+    private static readonly char[] LineBreaks = ['\r', '\n'];
+
+    public QueryDocument(
+        QueryHeader header,
+        string code,
+        bool hadHeader = true,
+        string? newLine = null,
+        bool isFileBasedApp = false)
+    {
+        Header = header;
+        Code = code;
+        HadHeader = hadHeader;
+        NewLine = newLine ?? DetectNewLine(code);
+        IsFileBasedApp = isFileBasedApp;
+    }
+
+    public QueryHeader Header { get; }
+
+    public string Code { get; }
+
+    public bool HadHeader { get; }
+
+    /// <summary>文件是否使用 .NET 10 File-Based App 的 <c>#:</c> 指令描述项目。</summary>
+    public bool IsFileBasedApp { get; }
+
+    /// <summary>原文件的主换行风格；新文件默认环境换行。</summary>
+    public string NewLine { get; }
+
+    public IReadOnlyList<string> Warnings => Header.Warnings;
+
+    public static QueryDocument Parse(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var headerStart = XmlFragmentScanner.FindHeaderStart(text);
+        if (headerStart < 0)
+        {
+            // 没有 XML 头部：可能是 .NET 10 File-Based App 的 .cs，把文件顶部的 #: 指令
+            // 翻译成查询头部（#:package → NuGet 引用），其余指令记警告。
+            var fileHeader = new QueryHeader();
+            var directives = FileBasedAppDirectives.Parse(text);
+            fileHeader.NuGetReferences.AddRange(directives.Packages);
+            foreach (var warning in directives.Warnings)
+            {
+                fileHeader.AddWarning(warning);
+            }
+
+            var isFileBasedApp = directives.Packages.Count > 0 || directives.Warnings.Count > 0;
+            return new QueryDocument(fileHeader, text, hadHeader: false, isFileBasedApp: isFileBasedApp);
+        }
+
+        var headerEnd = XmlFragmentScanner.FindHeaderEnd(text, headerStart);
+        if (headerEnd < 0)
+        {
+            throw new QueryParseException("查询头部 XML 不完整。", 1, headerStart + 1);
+        }
+
+        var headerText = text[headerStart..headerEnd];
+        XElement root;
+        try
+        {
+            root = XElement.Parse(headerText, LoadOptions.PreserveWhitespace);
+        }
+        catch (XmlException ex)
+        {
+            var lineOffset = XmlFragmentScanner.LineOf(text, headerStart) - 1;
+            throw new QueryParseException("查询头部 XML 解析失败。", ex.LineNumber + lineOffset, ex.LinePosition, ex);
+        }
+
+        var header = QueryHeader.Read(root);
+        var bodyStart = ConsumeHeaderSeparator(text, headerEnd);
+        var code = text[bodyStart..];
+        var newLine = DetectNewLine(text);
+        return new QueryDocument(header, code, hadHeader: true, newLine);
+    }
+
+    public string ToFileText()
+    {
+        // File-Based App 的配置就写在代码里，保存时不能再额外生成 XML 头部，否则一份配置两处来源。
+        if (!HadHeader && (IsFileBasedApp || IsDefaultHeader()))
+        {
+            return Code;
+        }
+
+        var headerText = Header.Write().ToString();
+        if (NewLine != "\n")
+        {
+            headerText = headerText.Replace("\n", NewLine, StringComparison.Ordinal);
+        }
+
+        return headerText + NewLine + NewLine + Code;
+    }
+
+    public QueryDocument WithCode(string code) => new(Header, code, HadHeader, NewLine, IsFileBasedApp);
+
+    public QueryDocument WithHeader(QueryHeader header) => new(header, Code, hadHeader: true, NewLine, IsFileBasedApp);
+
+    private bool IsDefaultHeader()
+    {
+        var header = Header;
+        return header.Kind == QueryKind.Expression
+            && !header.KindWasSpecified
+            && header.Name is null
+            && header.Connection is null
+            && header.References.Count == 0
+            && header.GacReferences.Count == 0
+            && header.NuGetReferences.Count == 0
+            && header.Namespaces.Count == 0
+            && header.RemoveNamespaces.Count == 0
+            && !header.IncludePredicateBuilder
+            && header.IncludeUncapsulator
+            && !header.UseNoncollectibleLoadContext
+            && !header.IncludeLinqToSql
+            && !header.IncludeAspNet
+            && !header.IncludeWinSdk
+            && !header.DisableMyExtensions
+            && !header.CopyLocal
+            && !header.AutoDumpHeading
+            && !header.CreateRuntimesFolder
+            && header.RuntimeVersion is null
+            && header.TransactionIsolationLevel is null
+            && header.CommandLineArgs is null
+            && header.Output is null
+            && header.UnknownElements.Count == 0;
+    }
+
+    private static int ConsumeHeaderSeparator(string text, int headerEnd)
+    {
+        var index = headerEnd;
+        // 头部结束标签所在行的换行不属于正文；随后最多再吞掉一个空行。
+        var consumedLineBreak = false;
+        while (index < text.Length)
+        {
+            if (text[index] == '\r')
+            {
+                index += index + 1 < text.Length && text[index + 1] == '\n' ? 2 : 1;
+            }
+            else if (text[index] == '\n')
+            {
+                index++;
+            }
+            else
+            {
+                break;
+            }
+
+            if (consumedLineBreak)
+            {
+                break;
+            }
+
+            consumedLineBreak = true;
+        }
+
+        return index;
+    }
+
+    private static string DetectNewLine(string text)
+    {
+        var crlf = text.IndexOf("\r\n", StringComparison.Ordinal);
+        var lf = text.IndexOf('\n');
+        var cr = text.IndexOf('\r');
+        if (crlf >= 0 && (lf < 0 || crlf <= lf) && (cr < 0 || crlf <= cr))
+        {
+            return "\r\n";
+        }
+
+        if (lf >= 0 && (cr < 0 || lf < cr))
+        {
+            return "\n";
+        }
+
+        return cr >= 0 ? "\r" : Environment.NewLine;
+    }
+}

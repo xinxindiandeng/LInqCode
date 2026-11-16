@@ -1,0 +1,15 @@
+AI features overview.linq
+AI setup - what providers can I use.linq
+Claude Code.linq
+AI Completion.linq
+AI Coding Agent.linq
+AI Coding Agent - NuGet packages.linq
+AI Coding Agent - Database connections.linq
+AI Coding Agent - Fixing errors.linq
+AI Coding Agent - Unit tests.linq
+AI Coding Agent - Complex tasks.linq
+AI Coding Agent - SQL mode.linq
+AI Coding Agent - Other files types..json
+AI Chat.linq
+SQL to LINQ conversion.linq
+SQL to LINQ conversion - custom DbContext.linq

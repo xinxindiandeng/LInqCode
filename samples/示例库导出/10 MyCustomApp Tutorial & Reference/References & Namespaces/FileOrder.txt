@@ -1,0 +1,20 @@
+My Extensions.linq
+Adding assembly & NuGet package references.linq
+Adding 'using' directives (importing namespaces).linq
+Cleaning up 'using' directives (unimporting namespaces).linq
+Power-feature - adding references & namespace 'using's with smart tag.linq
+Power-feature - saving references & namespace 'using's to a snippet.linq
+Referencing assemblies created in Visual Studio.linq
+Automatic references.linq
+Exporting all referenced DLLs to a folder.linq
+Output directory & Current directory.linq
+Referencing non-assembly files (TXT, JSON, XML, etc).linq
+Referencing Windows SDK (Windows 10 & 11).linq
+Referencing ASP.NET Core.linq
+Referencing ASP.NET Core - web API.linq
+Referencing Excel and Office COM interop libraries.linq
+Referencing other scripts with #load.linq
+Referencing PredicateBuilder.linq
+Accessing internal members of assemblies (InternalsVisibleTo).linq
+cs files and file-based apps.cs
+DemoFile.txt

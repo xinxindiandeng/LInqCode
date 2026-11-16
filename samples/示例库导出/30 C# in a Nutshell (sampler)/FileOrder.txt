@@ -1,0 +1,5 @@
+Before You Start
+Chapter 8 - LINQ Queries
+Chapter 9 - LINQ Operators
+Chapter 10 - LINQ to XML
+Chapter 26 - Regular Expressions

@@ -1,0 +1,13 @@
+Adding a connection.linq
+Selecting a connection.linq
+SQL connections - tips.linq
+Copying & pasting queries from Visual Studio.linq
+Saving changes to database (SaveChanges & SubmitChanges).linq
+Dump features for database users.linq
+Results to data grids.linq
+SQL translations.linq
+Transaction Isolation Levels.linq
+Injecting Query Hints.linq
+Built-in querying snippets.linq
+Querying in plain SQL.linq
+Dynamic querying (LINQ-to-SQL).linq

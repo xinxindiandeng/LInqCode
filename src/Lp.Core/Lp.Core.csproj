@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 指令助手数据：新增/修订指令只改 JSON，不触碰查询与界面代码。 -->
+    <EmbeddedResource Include="Instructions\Data\il.json" />
+    <EmbeddedResource Include="Instructions\Data\x64.json" />
+  </ItemGroup>
+</Project>

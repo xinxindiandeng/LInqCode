@@ -1,0 +1,47 @@
+<Project>
+  <!--
+    程序输出不携带 *.deps.json；测试项目保留，VSTest 依赖它查找测试适配器。
+
+    自包含（SelfContained=true）例外：apphost 靠 deps.json 才知道运行时是随包自带的，
+    没有它就会退化成「找共享运行时 → 找 dotnet → 报 SDK 未找到」，包根本起不来。
+    框架依赖形态则相反 —— 没有 deps.json 时宿主只探测程序根目录，配合下面的平铺才跑得通。
+  -->
+  <PropertyGroup Condition="'$(IsTestProject)' != 'true' and '$(SelfContained)' != 'true'">
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <GeneratePublishDependencyFile>false</GeneratePublishDependencyFile>
+  </PropertyGroup>
+
+  <!-- 没有 deps.json 时宿主只探测程序根目录，需把 RID 原生库平铺出来。 -->
+  <Target Name="FlattenNativeAssets"
+          AfterTargets="Build"
+          Condition="('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and '$(OS)' == 'Windows_NT' and Exists('$(OutDir)runtimes\win-x64\native')">
+    <ItemGroup>
+      <_FlattenNativeAsset Include="$(OutDir)runtimes\win-x64\native\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_FlattenNativeAsset)"
+          DestinationFolder="$(OutDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="FlattenPublishedNativeAssets"
+          AfterTargets="Publish"
+          Condition="('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and '$(OS)' == 'Windows_NT' and Exists('$(PublishDir)runtimes\win-x64\native')">
+    <ItemGroup>
+      <_FlattenPublishedNativeAsset Include="$(PublishDir)runtimes\win-x64\native\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_FlattenPublishedNativeAsset)"
+          DestinationFolder="$(PublishDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- 清理旧构建遗留的清单，避免关闭生成后仍被复制进发布包。自包含的清单是运行时必需品，不能删。 -->
+  <Target Name="RemoveDependencyManifests"
+          AfterTargets="Build;Publish"
+          Condition="'$(IsTestProject)' != 'true' and '$(SelfContained)' != 'true'">
+    <ItemGroup>
+      <_StaleDependencyManifest Include="$(OutDir)**\*.deps.json" />
+      <_StaleDependencyManifest Include="$(PublishDir)**\*.deps.json" Condition="'$(PublishDir)' != ''" />
+    </ItemGroup>
+    <Delete Files="@(_StaleDependencyManifest)" />
+  </Target>
+</Project>

@@ -1,0 +1,450 @@
+using System.Collections.ObjectModel;
+using Lp.Abstractions.Inspection;
+using Lp.Arc.Services.Ai;
+using Lp.Arc.Services.Debugging;
+using Lp.Arc.Services.Documents;
+using Lp.Arc.Services.Mvvm;
+using Lp.Arc.Services.Results;
+
+namespace Lp.Arc.Services.Output;
+
+/// <summary>
+/// 输出面板：页签、折叠、结果集、分页，以及表达式 / SQL / 检查 / 语法四个派生视图。
+/// </summary>
+/// <remarks>
+/// 这一层是 WPF 版 <c>ResultsView</c> 去掉界面之后的形状：
+/// <list type="bullet">
+/// <item>它知道「一次运行产出了几张表、现在看第几张、这表有几页」；</item>
+/// <item>它不知道表格控件长什么样、剪贴板怎么用、文件对话框怎么弹。</item>
+/// </list>
+/// 页签内容按需加载：切到「检查」才去反编译，切到「语法」才跑 Roslyn——
+/// 一上来就把 IL、语法树、表达式树全算一遍会让 F5 之后的第一次显示明显变慢。
+/// </remarks>
+public sealed class OutputPanelModel : ObservableObject
+{
+    private readonly ArcDocument _document;
+    private readonly IQueryInspectionService? _inspection;
+
+    private OutputTab _selectedTab = OutputTab.Results;
+    private bool _isCollapsed;
+    private ArcResultSet? _selectedResultSet;
+    private bool _isGridOnly;
+    private string _expressionText = string.Empty;
+
+    /// <summary>用户最后一次自己选的结果集（位置 + 标题），连续运行时据此还原选中项。</summary>
+    private int _preferredIndex = -1;
+    private string? _preferredTitle;
+
+    /// <summary>正在按新的结果列表重设选中项：这时写进去的选中不算「用户选的」，别覆盖偏好。</summary>
+    private bool _applyingResults;
+    private string _expressionHint = string.Empty;
+    private string _sqlText = string.Empty;
+    private string _sqlHint = string.Empty;
+    private string _gridStatusText = string.Empty;
+
+    /// <summary>表达式树/语法树已经算过的源码：代码没变就不重算（Roslyn 解析不便宜）。</summary>
+    private string? _computedForCode;
+
+    /// <summary>上次计算时是不是表达式模式：同一段代码切换语言后必须重算，否则会留下上一种模式的旧树。</summary>
+    private bool _computedAsExpression;
+
+    public OutputPanelModel(ArcDocument document, IQueryInspectionService? inspection = null)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        _document = document;
+        _inspection = inspection;
+
+        Pager = new GridPager();
+        Syntax = new SyntaxTableModel();
+        Inspection = new InspectionModel(inspection);
+
+        Tabs = new ObservableCollection<OutputTabItem>(
+        [
+            new(OutputTab.Results, "结果", SelectTab),
+            new(OutputTab.Expression, "表达式", SelectTab),
+            new(OutputTab.Sql, "SQL", SelectTab),
+            new(OutputTab.Inspection, "检查", SelectTab),
+            new(OutputTab.Syntax, "语法", SelectTab),
+            new(OutputTab.Debug, "调试", SelectTab),
+            new(OutputTab.Ai, "AI", SelectTab),
+        ]);
+        Tabs[0].IsSelected = true;
+
+        ToggleCollapsedCommand = new RelayCommand(() => IsCollapsed = !IsCollapsed);
+    }
+
+    /// <summary>页签条。界面直接按这个集合生成，不写死七个控件。</summary>
+    public ObservableCollection<OutputTabItem> Tabs { get; }
+
+    public GridPager Pager { get; }
+
+    public SyntaxTableModel Syntax { get; }
+
+    public InspectionModel Inspection { get; }
+
+    /// <summary>「AI」页的会话模型；未装配 AI 服务时为空，页面显示未接入提示。</summary>
+    public ArcAiPanelModel? Ai { get; private set; }
+
+    public bool HasAi => Ai is not null;
+
+    internal void AttachAi(ArcAiPanelModel panel)
+    {
+        Ai = panel;
+        RaisePropertyChanged(nameof(Ai));
+        RaisePropertyChanged(nameof(HasAi));
+    }
+
+    public RelayCommand ToggleCollapsedCommand { get; }
+
+    /// <summary>折叠后只留页签条：和 WPF 的左三角一样，把编辑区还回去。</summary>
+    public bool IsCollapsed
+    {
+        get => _isCollapsed;
+        set => SetProperty(ref _isCollapsed, value);
+    }
+
+    public OutputTab SelectedTab => _selectedTab;
+
+    public string SelectedTabTitle => Tabs.First(tab => tab.Tab == _selectedTab).Title;
+
+    // —— 页签内容用「布尔可见性」暴露：Avalonia 没有内置的枚举→可见性转换器，
+    //    与其写一个转换器再在 XAML 里到处用，不如让模型把七个布尔值都算好。
+    public bool IsResultsTab => _selectedTab == OutputTab.Results;
+
+    public bool IsExpressionTab => _selectedTab == OutputTab.Expression;
+
+    public bool IsSqlTab => _selectedTab == OutputTab.Sql;
+
+    public bool IsInspectionTab => _selectedTab == OutputTab.Inspection;
+
+    public bool IsSyntaxTab => _selectedTab == OutputTab.Syntax;
+
+    public bool IsDebugTab => _selectedTab == OutputTab.Debug;
+
+    public bool IsAiTab => _selectedTab == OutputTab.Ai;
+
+    /// <summary>结果块列表（混合输出时的块视图直接绑它，省掉界面再去文档里绕一圈）。</summary>
+    public ObservableCollection<DocumentResult> Results => _document.Results;
+
+    /// <summary>「调试」页的内容模型：状态、断点、调用栈、变量与适配器输出。</summary>
+    public ArcDebugController Debug => _document.Debug;
+
+    /// <summary>表格页的状态行：复制/导出的回执与失败原因。</summary>
+    public string GridStatusText
+    {
+        get => _gridStatusText;
+        set => SetProperty(ref _gridStatusText, value);
+    }
+
+    /// <summary>一次运行产出的表格集合（只有一个时选择器仍显示，与 WPF 版一致）。</summary>
+    public ObservableCollection<ArcResultSet> ResultSets { get; } = [];
+
+    /// <summary>表格页当前显示的结果集。换它就会把分页复位到第一页。</summary>
+    public ArcResultSet? SelectedResultSet
+    {
+        get => _selectedResultSet;
+        set
+        {
+            if (!SetProperty(ref _selectedResultSet, value))
+            {
+                return;
+            }
+
+            if (!_applyingResults)
+            {
+                // 用户自己换的表：记住位置与标题，下次运行结束还停在这张。
+                _preferredIndex = value is null ? -1 : ResultSets.IndexOf(value);
+                _preferredTitle = value?.Title;
+            }
+
+            Pager.Load(value?.Grid);
+        }
+    }
+
+    /// <summary>
+    /// 结果全是表格时才走「原生表格」路径。
+    /// </summary>
+    /// <remarks>
+    /// 混着文本/错误的结果（一次 <c>Dump</c> 又有表又有标量）走块列表：
+    /// 表格控件只能显示一张表，把标量塞进单元格反而看不清。
+    /// </remarks>
+    public bool IsGridOnly
+    {
+        get => _isGridOnly;
+        private set => SetProperty(ref _isGridOnly, value);
+    }
+
+    /// <summary>没有结果且不在运行：显示「按 F5 运行」的空态。</summary>
+    public bool IsEmpty => _document.Results.Count == 0 && !_document.IsRunning;
+
+    public bool IsRunning => _document.IsRunning;
+
+    public string ExpressionText
+    {
+        get => _expressionText;
+        private set
+        {
+            if (SetProperty(ref _expressionText, value))
+            {
+                RaisePropertyChanged(nameof(HasExpressionText));
+            }
+        }
+    }
+
+    /// <summary>有内容才显示正文，否则显示原因——空白页什么都不说最让人困惑。</summary>
+    public bool HasExpressionText => !string.IsNullOrEmpty(_expressionText);
+
+    /// <summary>表达式页为空时的原因（不是表达式查询 / 没接检查服务），比空白页有用。</summary>
+    public string ExpressionHint
+    {
+        get => _expressionHint;
+        private set => SetProperty(ref _expressionHint, value);
+    }
+
+    public string SqlText
+    {
+        get => _sqlText;
+        private set
+        {
+            if (SetProperty(ref _sqlText, value))
+            {
+                RaisePropertyChanged(nameof(HasSqlText));
+            }
+        }
+    }
+
+    public bool HasSqlText => !string.IsNullOrEmpty(_sqlText);
+
+    public string SqlHint
+    {
+        get => _sqlHint;
+        private set => SetProperty(ref _sqlHint, value);
+    }
+
+    /// <summary>把页签切到「调试」（启动调试时调用）；不触发任何内容加载。</summary>
+    public void SelectDebugTab() => SetTab(OutputTab.Debug);
+
+    public void SelectAiTab() => SetTab(OutputTab.Ai);
+
+    /// <summary>
+    /// 把当前页签切到 <paramref name="tab"/> 并保证内容已就绪。
+    /// </summary>
+    /// <remarks>
+    /// 界面只调这一个方法（页签命令里调）；测试则 <c>await</c> 它——
+    /// 这样「切页签 → 内容准备好」是一条可断言的时序，而不是 fire-and-forget。
+    /// </remarks>
+    public async Task SelectTabAsync(OutputTab tab, CancellationToken cancellationToken = default)
+    {
+        SetTab(tab);
+        await EnsureContentAsync(cancellationToken).ConfigureAwait(true);
+    }
+
+    /// <summary>按当前页签加载所需内容；加载失败只写提示，不抛（输出区不该把整个窗口带崩）。</summary>
+    public async Task EnsureContentAsync(CancellationToken cancellationToken = default)
+    {
+        switch (_selectedTab)
+        {
+            case OutputTab.Expression:
+                await EnsureExpressionAsync(cancellationToken).ConfigureAwait(true);
+                break;
+            case OutputTab.Sql:
+                RefreshSql();
+                break;
+            case OutputTab.Syntax:
+                await EnsureSyntaxAsync(cancellationToken).ConfigureAwait(true);
+                break;
+            case OutputTab.Inspection:
+                await Inspection.LoadAsync(_document.CompiledAssemblyPath, cancellationToken).ConfigureAwait(true);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /// <summary>
+    /// 结果集变了（新一次运行、或结果被清空）。由 <see cref="ArcDocument"/> 在结果变动时调用。
+    /// </summary>
+    public void OnResultsChanged()
+    {
+        var grids = _document.Results.OfType<GridResult>().ToArray();
+
+        ResultSets.Clear();
+        for (var index = 0; index < grids.Length; index++)
+        {
+            var title = string.IsNullOrWhiteSpace(grids[index].Title)
+                ? $"结果 {index + 1}"
+                : grids[index].Title;
+            ResultSets.Add(new ArcResultSet(title, grids[index]));
+        }
+
+        IsGridOnly = _document.Results.Count > 0 && grids.Length == _document.Results.Count;
+        RaisePropertyChanged(nameof(IsEmpty));
+        RaisePropertyChanged(nameof(IsRunning));
+
+        // 连续 F5 时用户看的是哪张，刷新后还在哪张。
+        // 先按用户选过的位置认（同名表格很常见，两个 Dump 都叫「Dump」），位置对不上再按标题找。
+        // 位置/标题记在字段里而不是「重建前的 SelectedResultSet」上：结果是一块一块加进来的，
+        // 重建过程中选中项会被临时折回第一张，用当前值当依据就会一路错下去。
+        ArcResultSet? keep = null;
+        if (_preferredIndex >= 0 && _preferredIndex < ResultSets.Count
+            && string.Equals(ResultSets[_preferredIndex].Title, _preferredTitle, StringComparison.Ordinal))
+        {
+            keep = ResultSets[_preferredIndex];
+        }
+        else if (_preferredTitle is not null)
+        {
+            keep = ResultSets.FirstOrDefault(set => string.Equals(set.Title, _preferredTitle, StringComparison.Ordinal));
+        }
+
+        _applyingResults = true;
+        try
+        {
+            SelectedResultSet = keep ?? (ResultSets.Count > 0 ? ResultSets[0] : null);
+        }
+        finally
+        {
+            _applyingResults = false;
+        }
+
+        if (ResultSets.Count == 0)
+        {
+            // 没有表格了：分页条要跟着清空，否则会留着上一轮的「第 1-500 行」。
+            Pager.Load(null);
+        }
+    }
+
+    /// <summary>运行状态变化时刷新空态与运行徽标（结果没变，但「正在跑」变了）。</summary>
+    public void OnRunningChanged()
+    {
+        RaisePropertyChanged(nameof(IsRunning));
+        RaisePropertyChanged(nameof(IsEmpty));
+    }
+
+    private void SelectTab(OutputTab tab)
+    {
+        // 页签点击走这里：界面不 await，用 fire-and-forget 把内容补上。
+        _ = SelectTabAsync(tab, CancellationToken.None);
+    }
+
+    private void SetTab(OutputTab tab)
+    {
+        if (_selectedTab == tab)
+        {
+            return;
+        }
+
+        _selectedTab = tab;
+        foreach (var item in Tabs)
+        {
+            item.IsSelected = item.Tab == tab;
+        }
+
+        RaisePropertyChanged(nameof(SelectedTab));
+        RaisePropertyChanged(nameof(SelectedTabTitle));
+        RaisePropertyChanged(nameof(IsResultsTab));
+        RaisePropertyChanged(nameof(IsExpressionTab));
+        RaisePropertyChanged(nameof(IsSqlTab));
+        RaisePropertyChanged(nameof(IsInspectionTab));
+        RaisePropertyChanged(nameof(IsSyntaxTab));
+        RaisePropertyChanged(nameof(IsDebugTab));
+        RaisePropertyChanged(nameof(IsAiTab));
+    }
+
+    private async Task EnsureExpressionAsync(CancellationToken cancellationToken)
+    {
+        var code = _document.Code;
+        var isExpression = _document.IsExpressionQuery;
+        if (string.Equals(_computedForCode, code, StringComparison.Ordinal) && _computedAsExpression == isExpression)
+        {
+            return;
+        }
+
+        _computedForCode = code;
+        _computedAsExpression = isExpression;
+
+        if (_inspection is null)
+        {
+            ExpressionText = string.Empty;
+            ExpressionHint = "检查服务未接入：表达式树需要 Roslyn 语义服务。";
+            return;
+        }
+
+        if (!isExpression)
+        {
+            // 语句模式没有「一个表达式」可言：硬算只会得到一棵包着整段代码的树。
+            ExpressionText = string.Empty;
+            ExpressionHint = "只有「C# Expression」查询才有表达式树；当前是语句模式，可在工具栏切换语言。";
+            return;
+        }
+
+        try
+        {
+            ExpressionText = await Task
+                .Run(() => _inspection.DumpExpression(code), cancellationToken)
+                .ConfigureAwait(true);
+            ExpressionHint = string.IsNullOrWhiteSpace(ExpressionText) ? "这段表达式没有可显示的结构。" : string.Empty;
+        }
+        catch (OperationCanceledException)
+        {
+            ExpressionHint = "已取消。";
+        }
+#pragma warning disable CA1031 // 语义服务对破损代码可能抛任意异常；输出区不能因此崩掉。
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            ExpressionText = string.Empty;
+            ExpressionHint = $"表达式树生成失败：{ex.Message}";
+        }
+    }
+
+    private void RefreshSql()
+    {
+        if (_document.IsSqlQuery)
+        {
+            SqlText = _document.Code;
+            SqlHint = string.Empty;
+            return;
+        }
+
+        SqlText = _document.ExecutedSql ?? string.Empty;
+        SqlHint = string.IsNullOrWhiteSpace(SqlText)
+            ? "本次执行没有产生 SQL：只有走数据库驱动的查询才会翻译成 SQL。"
+            : string.Empty;
+    }
+
+    private async Task EnsureSyntaxAsync(CancellationToken cancellationToken)
+    {
+        var code = _document.Code;
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            Syntax.LoadFailed("没有代码可解析。");
+            return;
+        }
+
+        if (_inspection is null)
+        {
+            Syntax.LoadFailed("检查服务未接入：语法树需要 Roslyn。");
+            return;
+        }
+
+        try
+        {
+            // 解析（Roslyn 建树 + 建行）放后台；装表必须回界面线程，
+            // 否则 Rows/GraphNodes 的通知会让控件在工作线程上重绑 ItemsSource、重绘关系图。
+            var snapshot = await Task.Run(() => _inspection.BuildSyntaxTree(code), cancellationToken)
+                .ConfigureAwait(true);
+            Syntax.Apply(snapshot);
+        }
+        catch (OperationCanceledException)
+        {
+            Syntax.LoadFailed("已取消。");
+        }
+#pragma warning disable CA1031 // 同上：语法树是只读辅助视图，失败只写提示。
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            Syntax.LoadFailed($"语法树生成失败：{ex.Message}");
+        }
+    }
+}

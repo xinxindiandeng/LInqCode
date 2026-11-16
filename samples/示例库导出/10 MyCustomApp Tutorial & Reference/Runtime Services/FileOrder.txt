@@ -1,0 +1,9 @@
+Caching Data
+Soft Cancellation
+MSAL and OAuth
+Prompting for data with Util.ReadLine.linq
+Saving & loading strings and byte[]s.linq
+Securely storing passwords.linq
+Util.Try.linq
+The Util class - more online documentation.linq
+Hook methods.linq

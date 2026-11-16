@@ -1,0 +1,10 @@
+Dump basics.linq
+Specifying a heading when dumping.linq
+Automatic headings and DumpTell.linq
+Limiting Dump depth.linq
+Expansion shortcuts for Dump output.linq
+Results to Data Grids.linq
+Excluding columns when dumping.linq
+
+Increasing maximum row limit.linq
+Controlling format strings for numbers and DateTimes.linq

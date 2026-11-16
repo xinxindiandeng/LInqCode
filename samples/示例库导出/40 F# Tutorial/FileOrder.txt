@@ -1,0 +1,15 @@
+Read Me First.linq
+Simple Computations.linq
+Functions on Integers.linq
+Tuples.linq
+Booleans.linq
+Strings.linq
+Functional Lists.linq
+Mutable Arrays.linq
+More Collections.linq
+Functions.linq
+Types - Unions.linq
+Types - Records.linq
+Types - Classes.linq
+Types - Interfaces.linq
+Printing.linq

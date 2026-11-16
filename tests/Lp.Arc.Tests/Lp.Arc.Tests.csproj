@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 主目标是被测的服务层；界面工程只为「界面侧薄壳能不能编译」兜底。 -->
+    <ProjectReference Include="..\..\src\Lp.Arc.Services\Lp.Arc.Services.csproj" />
+    <ProjectReference Include="..\..\src\Lp.Arc\Lp.Arc.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,86 @@
+using Lp.Abstractions.NuGet;
+using Lp.Core.Queries;
+using Lp.Diagnostics.ErrorReporting;
+using Lp.Localization;
+
+namespace Lp.UI.Shell;
+
+/// <summary>引用解析只需要写状态栏。</summary>
+internal interface IReferenceHost
+{
+    string StatusText { get; set; }
+}
+
+internal sealed record ReferenceServices(
+    IPackageRestorer? Restorer,
+    ILocalizer Localizer,
+    IErrorReporter Reporter);
+
+/// <summary>运行/调试共用的引用解析：合并 <c>#r</c> 与 NuGet 还原结果。</summary>
+internal sealed class ReferenceResolver
+{
+    private readonly IReferenceHost _host;
+    private readonly ReferenceServices _services;
+
+    public ReferenceResolver(IReferenceHost host, ReferenceServices services)
+    {
+        _host = host;
+        _services = services;
+    }
+
+    public async Task<IReadOnlyList<string>?> ResolveAsync(
+        QueryTabViewModel tab,
+        QueryDocument document,
+        CancellationToken cancellationToken)
+    {
+        // 编辑器里可能刚改过 #: 指令：运行前按当前代码重新同步头部（Apply 幂等，会去重警告）。
+        if (document.IsFileBasedApp || !document.HadHeader)
+        {
+            FileBasedAppDirectives.Apply(document.Header, document.Code);
+        }
+
+        var references = document.Header.References.ToList();
+        if (document.Header.NuGetReferences.Count == 0)
+        {
+            return references;
+        }
+
+        if (_services.Restorer is null)
+        {
+            tab.AddChunk(ResultChunkFactory.Text(
+                tab,
+                _services.Localizer.Format(
+                    "Error.NuGetUnavailable",
+                    string.Join(", ", document.Header.NuGetReferences))));
+            return references;
+        }
+
+        var packages = document.Header.NuGetReferences
+            .Select(reference => new PackageRef(reference.Id, reference.Version ?? string.Empty))
+            .ToArray();
+
+        try
+        {
+            _host.StatusText = _services.Localizer["Status.Restoring"];
+            var restored = await _services.Restorer.RestoreAsync(packages, cancellationToken).ConfigureAwait(true);
+            references.AddRange(restored);
+            return references;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            var reportId = _services.Reporter.Report(ex, "NuGetRestore");
+            tab.AddChunk(ResultChunkFactory.Error(
+                tab,
+                _services.Localizer["Error.NuGetFailed"],
+                $"{ex.Message} (Report {reportId})",
+                ex.ToString(),
+                ResultChunkFactory.UiError.NuGetFailed));
+            _host.StatusText = _services.Localizer["Error.NuGetFailed"];
+            return null;
+        }
+    }
+}

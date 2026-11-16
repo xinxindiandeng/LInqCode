@@ -1,0 +1,56 @@
+using Lp.Arc.Services.Mvvm;
+
+namespace Lp.Arc.Dialogs;
+
+public enum TableRowState
+{
+    Unchanged,
+    Added,
+    Modified,
+}
+
+/// <summary>数据编辑行：按列序号读写，保存时由窗口按状态批量提交。</summary>
+public sealed class TableRowModel : ObservableObject
+{
+    private readonly object?[] _values;
+    private TableRowState _state;
+
+    public TableRowModel(IReadOnlyList<object?> values, object? key, TableRowState state = TableRowState.Unchanged)
+    {
+        _values = values.ToArray();
+        Key = key;
+        _state = state;
+    }
+
+    public object? Key { get; }
+
+    public TableRowState State
+    {
+        get => _state;
+        set => SetProperty(ref _state, value);
+    }
+
+    public int Count => _values.Length;
+
+    /// <summary>DataGrid 通过索引器绑定单元格；下标变化只影响显示，不改行状态。</summary>
+    public object? this[int index]
+    {
+        get => _values[index];
+        set
+        {
+            if (Equals(_values[index], value))
+            {
+                return;
+            }
+
+            _values[index] = value;
+            RaisePropertyChanged("Item[]");
+            if (_state == TableRowState.Unchanged)
+            {
+                State = TableRowState.Modified;
+            }
+        }
+    }
+
+    public object?[] Snapshot() => _values.ToArray();
+}

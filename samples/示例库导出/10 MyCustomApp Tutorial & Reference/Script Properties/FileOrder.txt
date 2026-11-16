@@ -1,0 +1,10 @@
+Accessing internal members of assemblies.linq
+Referencing non-assembly files.linq
+Namespace cleanup.linq
+Application config files and appsettings.json.linq
+Advanced script options.linq
+Exporting all DLLs to a folder.linq
+Compiler optimizations (debug vs release).linq
+
+cs files and file-based apps.linq
+cs files and file-based apps.cs

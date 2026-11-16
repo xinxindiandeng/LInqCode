@@ -1,0 +1,14 @@
+Custom HTML elements.linq
+Custom HTML event handling.linq
+Custom HTML event handling - capturing event data.linq
+Controlling the HTML element ID.linq
+Adding JavaScript.linq
+Adding JavaScript - logging.linq
+Adding JavaScript - idempotency.linq
+Adding JavaScript - accessing LINQPad controls.linq
+Adding JavaScript - advanced features.linq
+Adding more stuff to the HTML head.linq
+Writing custom HTML controls.linq
+Writing custom HTML controls - composite controls.linq
+Writing custom HTML controls - wrapping a JavaScript library.linq
+Demo - Using Mermaid to draw diagrams.linq

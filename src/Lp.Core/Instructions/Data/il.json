@@ -1,0 +1,984 @@
+{
+  "set": "il",
+  "instructions": [
+    {
+      "mnemonic": "ldarg.0",
+      "category": "加载与存储",
+      "summary": "把第 0 个参数加载到求值栈。",
+      "description": "ldarg.0 是 ldarg 的短格式，只适用于参数序号 0。实例方法的参数 0 是 this；静态方法的参数 0 是第一个显式参数。对应的短格式还有 ldarg.1、ldarg.2、ldarg.3。",
+      "syntax": "ldarg.0",
+      "example": "// 实例方法中读取 this 的字段\nldarg.0\nldfld int32 Demo.Widget::_count",
+      "pseudocode": "return this._count;",
+      "notes": "只在参数序号为 0 时可用；其他序号使用 ldarg.s 或 ldarg。",
+      "aliases": [
+        "ldarg.1",
+        "ldarg.2",
+        "ldarg.3"
+      ]
+    },
+    {
+      "mnemonic": "ldarg",
+      "category": "加载与存储",
+      "summary": "按参数序号把参数加载到求值栈。",
+      "description": "ldarg 接受 16 位无符号参数序号，把对应参数的值压栈。参数可以是值类型或引用类型；若需要参数地址，应使用 ldarga。",
+      "syntax": "ldarg index",
+      "example": "ldarg 4\nstloc.0",
+      "pseudocode": "local0 = arg4;"
+    },
+    {
+      "mnemonic": "ldarga",
+      "category": "加载与存储",
+      "summary": "把参数地址（托管指针）压栈。",
+      "description": "ldarga 加载参数的地址而不是值，常用于把参数按引用传给方法，或对参数调用 initobj。短格式为 ldarga.s。",
+      "syntax": "ldarga index\nldarga.s index",
+      "example": "ldarga.s 1\ncall instance void [System.Runtime]System.Int32::ToString()",
+      "pseudocode": "arg1.ToString(); // 把 arg1 的地址传给方法",
+      "notes": "得到的托管指针类型为 &，不能直接当普通参数值使用。",
+      "aliases": [
+        "ldarga.s"
+      ]
+    },
+    {
+      "mnemonic": "starg",
+      "category": "加载与存储",
+      "summary": "把栈顶值存回指定参数。",
+      "description": "starg 弹出栈顶值并写入参数槽；短格式 starg.s 使用 8 位参数序号。",
+      "syntax": "starg index\nstarg.s index",
+      "example": "ldc.i4.42\nstarg.s 0",
+      "pseudocode": "arg0 = 42;",
+      "aliases": [
+        "starg.s"
+      ]
+    },
+    {
+      "mnemonic": "ldloc.0",
+      "category": "加载与存储",
+      "summary": "把第 0 个局部变量加载到求值栈。",
+      "description": "ldloc.0 是 ldloc 的短格式，只适用于局部变量序号 0。对应的短格式还有 ldloc.1、ldloc.2、ldloc.3。",
+      "syntax": "ldloc.0",
+      "example": "ldloc.0\ncall void [System.Console]System.Console::WriteLine(int32)",
+      "pseudocode": "Console.WriteLine(local0);",
+      "notes": "局部变量必须先由 .locals 声明并初始化，否则校验失败。",
+      "aliases": [
+        "ldloc.1",
+        "ldloc.2",
+        "ldloc.3"
+      ]
+    },
+    {
+      "mnemonic": "ldloc",
+      "category": "加载与存储",
+      "summary": "按序号加载局部变量的值。",
+      "description": "ldloc 接受 16 位局部变量序号，把变量值压栈。短格式 ldloc.s 使用 8 位序号。",
+      "syntax": "ldloc index\nldloc.s index",
+      "example": "ldloc.s 2\nldc.i4.1\nadd",
+      "pseudocode": "return local2 + 1;",
+      "aliases": [
+        "ldloc.s"
+      ]
+    },
+    {
+      "mnemonic": "ldloca",
+      "category": "加载与存储",
+      "summary": "把局部变量地址压栈。",
+      "description": "ldloca 返回局部变量的托管指针，适合传给 ref/out 参数，或配合 initobj、stobj 修改值类型局部变量。短格式为 ldloca.s。",
+      "syntax": "ldloca index\nldloca.s index",
+      "example": "ldloca.s 0\ninitobj [System.Runtime]System.Guid",
+      "pseudocode": "Guid local0 = default; // 把 local0 的地址传给构造函数",
+      "aliases": [
+        "ldloca.s"
+      ]
+    },
+    {
+      "mnemonic": "stloc.0",
+      "category": "加载与存储",
+      "summary": "把栈顶值存入第 0 个局部变量。",
+      "description": "stloc.0 是 stloc 的短格式，只适用于局部变量序号 0；stloc.1、stloc.2、stloc.3 同理。它会弹出栈顶值。",
+      "syntax": "stloc.0",
+      "example": "ldc.i4.1\nstloc.0\nldloc.0\nret",
+      "pseudocode": "local0 = 1;\nreturn local0;",
+      "aliases": [
+        "stloc.1",
+        "stloc.2",
+        "stloc.3"
+      ]
+    },
+    {
+      "mnemonic": "stloc",
+      "category": "加载与存储",
+      "summary": "按序号把栈顶值存入局部变量。",
+      "description": "stloc 弹出栈顶值并写入指定局部变量；短格式 stloc.s 使用 8 位序号。写入后栈顶不再有该值。",
+      "syntax": "stloc index\nstloc.s index",
+      "example": "call string [System.Console]System.Console::ReadLine()\nstloc.s 1",
+      "pseudocode": "string local1 = Console.ReadLine();",
+      "aliases": [
+        "stloc.s"
+      ]
+    },
+    {
+      "mnemonic": "ldc.i4.N",
+      "category": "加载与存储",
+      "summary": "把 -1 或 0 到 8 的整数常量压栈。",
+      "description": "ldc.i4.0 到 ldc.i4.8 是压入小整数的单字节指令，ldc.i4.m1 压入 -1。它们比 ldc.i4 更短，JIT 也更易识别。",
+      "syntax": "ldc.i4.0 | ldc.i4.1 | ... | ldc.i4.8 | ldc.i4.m1",
+      "example": "ldc.i4.5\ncall void [System.Console]System.Console::WriteLine(int32)",
+      "pseudocode": "Console.WriteLine(5);",
+      "notes": "栈上类型是 int32；需要 long 时用 conv.i8 或 ldc.i8。",
+      "aliases": [
+        "ldc.i4.0",
+        "ldc.i4.1",
+        "ldc.i4.2",
+        "ldc.i4.3",
+        "ldc.i4.4",
+        "ldc.i4.5",
+        "ldc.i4.6",
+        "ldc.i4.7",
+        "ldc.i4.8",
+        "ldc.i4.m1"
+      ]
+    },
+    {
+      "mnemonic": "ldc.i4",
+      "category": "加载与存储",
+      "summary": "把 32 位整数常量压栈。",
+      "description": "ldc.i4 接受 32 位立即数；短格式 ldc.i4.s 接受 8 位有符号立即数并符号扩展。负数和大于 8 的常量通常使用这两条。",
+      "syntax": "ldc.i4 value\nldc.i4.s value",
+      "example": "ldc.i4 100000\nstloc.0",
+      "pseudocode": "local0 = 100000;",
+      "notes": "value 超出 int32 范围时应使用 ldc.i8，或先 ldc.i4 再 conv.u8。",
+      "aliases": [
+        "ldc.i4.s"
+      ]
+    },
+    {
+      "mnemonic": "ldc.i8",
+      "category": "加载与存储",
+      "summary": "把 64 位整数常量压栈。",
+      "description": "ldc.i8 把 int64 立即数压入求值栈。它与 ldc.i4 不同，不会经过 32 位截断。",
+      "syntax": "ldc.i8 value",
+      "example": "ldc.i8 4294967296\nstloc.0\nldloc.0\nret",
+      "pseudocode": "long local0 = 4294967296;\nreturn local0;"
+    },
+    {
+      "mnemonic": "ldc.r4",
+      "category": "加载与存储",
+      "summary": "把 32 位浮点常量压栈。",
+      "description": "ldc.r4 压入 float32 常量。IL 中浮点常量按 IEEE 754 存储，NaN 等特殊值也可直接写。",
+      "syntax": "ldc.r4 value",
+      "example": "ldc.r4 0.5\ncall void [System.Console]System.Console::WriteLine(float32)",
+      "pseudocode": "Console.WriteLine(0.5f);"
+    },
+    {
+      "mnemonic": "ldc.r8",
+      "category": "加载与存储",
+      "summary": "把 64 位浮点常量压栈。",
+      "description": "ldc.r8 压入 float64 常量，是 C# double 字面量的默认 IL 表示。",
+      "syntax": "ldc.r8 value",
+      "example": "ldc.r8 3.14159\ncall void [System.Console]System.Console::WriteLine(float64)",
+      "pseudocode": "Console.WriteLine(3.14159);"
+    },
+    {
+      "mnemonic": "ldnull",
+      "category": "加载与存储",
+      "summary": "把空引用压栈。",
+      "description": "ldnull 压入 null，可用于返回 null 引用、清空引用类型字段，或作为引用类型方法的实参。",
+      "syntax": "ldnull",
+      "example": "ldnull\nret",
+      "pseudocode": "return null;"
+    },
+    {
+      "mnemonic": "ldstr",
+      "category": "加载与存储",
+      "summary": "把字符串字面量的引用压栈。",
+      "description": "ldstr 从元数据用户字符串堆加载字符串，运行时得到 System.String 引用。相同字面量通常共享同一实例。",
+      "syntax": "ldstr \"text\"",
+      "example": "ldstr \"hello\"\ncall void [System.Console]System.Console::WriteLine(string)",
+      "pseudocode": "Console.WriteLine(\"hello\");",
+      "notes": "ldstr 只接受字符串字面量；拼接后的动态字符串应使用 String.Concat。"
+    },
+    {
+      "mnemonic": "ldftn",
+      "category": "加载与存储",
+      "summary": "把方法指针压栈。",
+      "description": "ldftn 返回方法入口的原生指针（native int），常与 newobj 配合创建委托，或作为 calli 的调用目标。",
+      "syntax": "ldftn method",
+      "example": "ldarg.0\nldftn instance void Demo.Widget::Run()\nnewobj instance void [System.Runtime]System.Action::.ctor(object, native int)",
+      "pseudocode": "new Action(this.Run); // 取得方法地址后创建委托"
+    },
+    {
+      "mnemonic": "ldind.i4",
+      "category": "加载与存储",
+      "summary": "从栈顶地址间接读取 32 位整数。",
+      "description": "ldind.i4 弹出托管指针，读取其中的 int32 并压栈。ldind 系列按元素类型区分，例如 ldind.i1、ldind.u1、ldind.i8、ldind.r8、ldind.ref。",
+      "syntax": "ldind.i4",
+      "example": "ldarg.0\nldind.i4\nret",
+      "pseudocode": "return *(int*)arg0;",
+      "notes": "地址必须指向有效内存；读取类型必须与地址指向的类型兼容。",
+      "aliases": [
+        "ldind.i1",
+        "ldind.u1",
+        "ldind.i8",
+        "ldind.r4",
+        "ldind.r8",
+        "ldind.ref"
+      ]
+    },
+    {
+      "mnemonic": "stind.i4",
+      "category": "加载与存储",
+      "summary": "把 32 位整数写入栈顶地址。",
+      "description": "stind.i4 弹出值再弹出地址，把 int32 写入该地址。stind 系列还有 stind.i1、stind.i8、stind.r8、stind.ref 等。",
+      "syntax": "stind.i4",
+      "example": "ldarg.0\nldc.i4.42\nstind.i4",
+      "pseudocode": "*(int*)arg0 = 42;",
+      "aliases": [
+        "stind.i1",
+        "stind.i8",
+        "stind.r4",
+        "stind.r8",
+        "stind.ref"
+      ]
+    },
+    {
+      "mnemonic": "dup",
+      "category": "栈操作",
+      "summary": "复制栈顶值。",
+      "description": "dup 把栈顶元素再压入一份，原值保留。常用于既要把对象保留在栈上、又要把它传给方法（例如先调用构造函数再保存引用）的场景。",
+      "syntax": "dup",
+      "example": "ldstr \"demo\"\ndup\ncall void [System.Console]System.Console::WriteLine(string)\nret",
+      "pseudocode": "string value = \"demo\";\nConsole.WriteLine(value);\nreturn value;"
+    },
+    {
+      "mnemonic": "pop",
+      "category": "栈操作",
+      "summary": "丢弃栈顶值。",
+      "description": "pop 移除栈顶元素。调用有返回值的方法但不需要结果时，C# 编译器会插入 pop。",
+      "syntax": "pop",
+      "example": "call int32 Demo.Counter::Increment()\npop\nret",
+      "pseudocode": "Counter.Increment(); // 丢弃返回值\nreturn;"
+    },
+    {
+      "mnemonic": "ldfld",
+      "category": "字段与数组",
+      "summary": "读取对象的实例字段。",
+      "description": "ldfld 弹出对象引用，读取指定实例字段并压栈。字段类型决定栈上的类型；值类型字段会被直接复制。",
+      "syntax": "ldfld field",
+      "example": "ldarg.0\nldfld int32 Demo.Widget::_count\nret",
+      "pseudocode": "return this._count;"
+    },
+    {
+      "mnemonic": "ldflda",
+      "category": "字段与数组",
+      "summary": "取得实例字段的地址。",
+      "description": "ldflda 弹出对象引用，返回字段的托管指针。它适合把值类型字段按引用传入方法，或对字段调用 initobj。",
+      "syntax": "ldflda field",
+      "example": "ldarg.0\nldflda valuetype [System.Runtime]System.Guid Demo.Widget::_id\ncall instance void [System.Runtime]System.Guid::.ctor(int32, int16, int16, uint8, uint8, uint8, uint8, uint8, uint8, uint8, uint8)",
+      "pseudocode": "this._id = new Guid(...); // 传入字段地址就地初始化"
+    },
+    {
+      "mnemonic": "stfld",
+      "category": "字段与数组",
+      "summary": "写入对象的实例字段。",
+      "description": "stfld 依次弹出值和对象引用，把值写入字段。它不返回任何值。",
+      "syntax": "stfld field",
+      "example": "ldarg.0\nldc.i4.1\nstfld bool Demo.Widget::_enabled\nret",
+      "pseudocode": "this._enabled = true;"
+    },
+    {
+      "mnemonic": "ldsfld",
+      "category": "字段与数组",
+      "summary": "读取静态字段。",
+      "description": "ldsfld 不需要对象引用，直接读取类型上的静态字段并压栈。",
+      "syntax": "ldsfld field",
+      "example": "ldsfld string [System.Runtime]System.String::Empty\nret",
+      "pseudocode": "return string.Empty;"
+    },
+    {
+      "mnemonic": "ldsflda",
+      "category": "字段与数组",
+      "summary": "取得静态字段的地址。",
+      "description": "ldsflda 返回静态字段的托管指针，可用于按引用传递值类型静态字段。",
+      "syntax": "ldsflda field",
+      "example": "ldsflda int32 Demo.Counter::_value\nldind.i4\nret",
+      "pseudocode": "return Counter._value;"
+    },
+    {
+      "mnemonic": "stsfld",
+      "category": "字段与数组",
+      "summary": "写入静态字段。",
+      "description": "stsfld 弹出栈顶值并写入静态字段。静态构造函数尚未执行时，访问会触发类型初始化。",
+      "syntax": "stsfld field",
+      "example": "ldc.i4.1\nstsfld bool Demo.Widget::_initialized",
+      "pseudocode": "Widget._initialized = true;"
+    },
+    {
+      "mnemonic": "newarr",
+      "category": "字段与数组",
+      "summary": "创建一维零基数组。",
+      "description": "newarr 弹出元素个数，创建指定元素类型的数组并压入数组引用。元素初始化为默认值。",
+      "syntax": "newarr type",
+      "example": "ldc.i4.10\nnewarr [System.Runtime]System.Int32\nstloc.0",
+      "pseudocode": "int[] local0 = new int[10];"
+    },
+    {
+      "mnemonic": "ldlen",
+      "category": "字段与数组",
+      "summary": "取数组长度。",
+      "description": "ldlen 弹出数组引用，压入元素个数（native uint）。通常紧跟 conv.i4 以便和其他 int32 运算。",
+      "syntax": "ldlen",
+      "example": "ldarg.0\nldlen\nconv.i4\nret",
+      "pseudocode": "return (int)array.Length;"
+    },
+    {
+      "mnemonic": "ldelem.i4",
+      "category": "字段与数组",
+      "summary": "读取 int32 数组元素。",
+      "description": "ldelem.i4 弹出索引，再弹出数组引用，读取 int32 元素并压栈。通用形式 ldelem.any type 支持任意元素类型。",
+      "syntax": "ldelem.i4\nldelem.any type",
+      "example": "ldarg.0\nldc.i4.0\nldelem.i4\nret",
+      "pseudocode": "return array[0];",
+      "aliases": [
+        "ldelem.i1",
+        "ldelem.u1",
+        "ldelem.i8",
+        "ldelem.r4",
+        "ldelem.r8",
+        "ldelem.ref"
+      ]
+    },
+    {
+      "mnemonic": "stelem.i4",
+      "category": "字段与数组",
+      "summary": "写入 int32 数组元素。",
+      "description": "stelem.i4 依次弹出值、索引和数组引用，把 int32 写入元素。通用形式 stelem.any type 支持任意元素类型。",
+      "syntax": "stelem.i4\nstelem.any type",
+      "example": "ldarg.0\nldc.i4.0\nldc.i4.42\nstelem.i4",
+      "pseudocode": "array[0] = 42;",
+      "aliases": [
+        "stelem.i1",
+        "stelem.i8",
+        "stelem.r4",
+        "stelem.r8",
+        "stelem.ref"
+      ]
+    },
+    {
+      "mnemonic": "ldelema",
+      "category": "字段与数组",
+      "summary": "取得数组元素的地址。",
+      "description": "ldelema 弹出索引和数组引用，返回元素的托管指针，常用于对数组元素调用值类型方法或 ref 返回。",
+      "syntax": "ldelema type",
+      "example": "ldarg.0\nldc.i4.0\nldelema [System.Runtime]System.Int32\nldobj [System.Runtime]System.Int32\nret",
+      "pseudocode": "return array[0]; // 取元素地址后读取"
+    },
+    {
+      "mnemonic": "add",
+      "category": "算术与位运算",
+      "summary": "把栈顶两个值相加。",
+      "description": "add 弹出两个操作数，压入和。操作数可以是 int32、int64、native int、float32 或 float64；整数溢出默认回绕。",
+      "syntax": "add",
+      "example": "ldc.i4.2\nldc.i4.3\nadd\ncall void [System.Console]System.Console::WriteLine(int32)",
+      "pseudocode": "Console.WriteLine(2 + 3);",
+      "notes": "需要溢出检查时使用 add.ovf 或 add.ovf.un。"
+    },
+    {
+      "mnemonic": "sub",
+      "category": "算术与位运算",
+      "summary": "把栈顶两个值相减。",
+      "description": "sub 弹出右操作数再弹出左操作数，压入左减右的结果。整数溢出默认回绕。",
+      "syntax": "sub",
+      "example": "ldc.i4.5\nldc.i4.3\nsub\nret",
+      "pseudocode": "return 5 - 3;"
+    },
+    {
+      "mnemonic": "mul",
+      "category": "算术与位运算",
+      "summary": "把栈顶两个值相乘。",
+      "description": "mul 弹出两个操作数，压入乘积。整数溢出默认回绕，浮点遵循 IEEE 754。",
+      "syntax": "mul",
+      "example": "ldc.i4.6\nldc.i4.7\nmul\nret",
+      "pseudocode": "return 6 * 7;"
+    },
+    {
+      "mnemonic": "div",
+      "category": "算术与位运算",
+      "summary": "执行有符号除法。",
+      "description": "div 弹出右操作数再弹出左操作数，压入商。整数除以零抛出 DivideByZeroException；int.MinValue / -1 会溢出。",
+      "syntax": "div",
+      "example": "ldc.i4.s 100\nldc.i4.7\ndiv\nret",
+      "pseudocode": "return 100 / 7; // 有符号整数除法",
+      "notes": "无符号除法使用 div.un。"
+    },
+    {
+      "mnemonic": "div.un",
+      "category": "算术与位运算",
+      "summary": "执行无符号除法。",
+      "description": "div.un 把两个操作数视为无符号整数相除。对负数使用它会得到与 div 完全不同的结果。",
+      "syntax": "div.un",
+      "example": "ldc.i4.m1\nldc.i4.2\ndiv.un\nret",
+      "pseudocode": "return (uint)-1 / 2; // 结果 2147483647"
+    },
+    {
+      "mnemonic": "rem",
+      "category": "算术与位运算",
+      "summary": "执行有符号取余。",
+      "description": "rem 弹出右操作数再弹出左操作数，压入余数。结果符号与被除数一致；除数为零抛出 DivideByZeroException。",
+      "syntax": "rem",
+      "example": "ldc.i4.s 100\nldc.i4.7\nrem\nret",
+      "pseudocode": "return 100 % 7;",
+      "notes": "无符号取余使用 rem.un。"
+    },
+    {
+      "mnemonic": "rem.un",
+      "category": "算术与位运算",
+      "summary": "执行无符号取余。",
+      "description": "rem.un 把两个操作数视为无符号整数取余，常用于哈希、环缓冲等位级计算。",
+      "syntax": "rem.un",
+      "example": "ldc.i4.m1\nldc.i4.10\nrem.un\nret",
+      "pseudocode": "return (uint)-1 % 10; // 结果 5"
+    },
+    {
+      "mnemonic": "neg",
+      "category": "算术与位运算",
+      "summary": "对栈顶值取负。",
+      "description": "neg 弹出数值，压入其相反数。对 int.MinValue 取负会溢出并回绕。",
+      "syntax": "neg",
+      "example": "ldc.i4.42\nneg\nret",
+      "pseudocode": "return -42;"
+    },
+    {
+      "mnemonic": "not",
+      "category": "算术与位运算",
+      "summary": "对栈顶值按位取反。",
+      "description": "not 弹出整数，压入按位取反结果。用于逻辑取反时应先与 0 比较，而不是直接 not。",
+      "syntax": "not",
+      "example": "ldc.i4.0\nnot\nret",
+      "pseudocode": "return ~0; // -1"
+    },
+    {
+      "mnemonic": "and",
+      "category": "算术与位运算",
+      "summary": "按位与。",
+      "description": "and 弹出两个整数，压入按位与结果。bool 的短路与非短路 AND 在 IL 中通常表现为分支或 and。",
+      "syntax": "and",
+      "example": "ldc.i4 0x0F\nldc.i4 0x33\nand\nret",
+      "pseudocode": "return 0x0F & 0x33;"
+    },
+    {
+      "mnemonic": "or",
+      "category": "算术与位运算",
+      "summary": "按位或。",
+      "description": "or 弹出两个整数，压入按位或结果。常用于组合标志位。",
+      "syntax": "or",
+      "example": "ldc.i4 0x01\nldc.i4 0x04\nor\nret",
+      "pseudocode": "return 0x01 | 0x04;"
+    },
+    {
+      "mnemonic": "xor",
+      "category": "算术与位运算",
+      "summary": "按位异或。",
+      "description": "xor 弹出两个整数，压入按位异或结果。相同值异或为 0，常用于清零或简单加密。",
+      "syntax": "xor",
+      "example": "ldarg.0\nldarg.0\nxor\nret",
+      "pseudocode": "return x ^ x; // 0"
+    },
+    {
+      "mnemonic": "shl",
+      "category": "算术与位运算",
+      "summary": "左移。",
+      "description": "shl 弹出移位数，再弹出值，压入左移结果。移位数会按操作数位宽取模（int32 取低 5 位）。",
+      "syntax": "shl",
+      "example": "ldc.i4.1\nldc.i4.4\nshl\nret",
+      "pseudocode": "return 1 << 4;"
+    },
+    {
+      "mnemonic": "shr",
+      "category": "算术与位运算",
+      "summary": "有符号右移。",
+      "description": "shr 执行算术右移，高位补符号位。对负数右移会保持负号。",
+      "syntax": "shr",
+      "example": "ldc.i4.s -16\nldc.i4.2\nshr\nret",
+      "pseudocode": "return -16 >> 2; // 算术右移，保留符号",
+      "notes": "无符号右移使用 shr.un。"
+    },
+    {
+      "mnemonic": "shr.un",
+      "category": "算术与位运算",
+      "summary": "无符号右移。",
+      "description": "shr.un 把操作数视为无符号整数右移，高位补 0。常用于提取无符号位段。",
+      "syntax": "shr.un",
+      "example": "ldc.i4.s -16\nldc.i4.2\nshr.un\nret",
+      "pseudocode": "return (uint)-16 >> 2;"
+    },
+    {
+      "mnemonic": "add.ovf",
+      "category": "算术与位运算",
+      "summary": "带溢出检查的加法。",
+      "description": "add.ovf 执行有符号加法，溢出时抛出 OverflowException。C# 的 checked 算术会生成此指令。",
+      "syntax": "add.ovf\nadd.ovf.un",
+      "example": "ldc.i4 2147483647\nldc.i4.1\nadd.ovf\nret",
+      "pseudocode": "return checked(int.MaxValue + 1); // 溢出时抛 OverflowException",
+      "notes": "无符号版本为 add.ovf.un。"
+    },
+    {
+      "mnemonic": "conv.i4",
+      "category": "类型转换",
+      "summary": "把栈顶值转换为 int32。",
+      "description": "conv.i4 截断为 32 位有符号整数。浮点转整数时向零截断；从较窄整数提升时符号扩展。",
+      "syntax": "conv.i4",
+      "example": "ldc.i8 4294967297\nconv.i4\nret",
+      "pseudocode": "return (int)4294967297L; // 截断为 1",
+      "notes": "checked 上下文使用 conv.ovf.i4。"
+    },
+    {
+      "mnemonic": "conv.i8",
+      "category": "类型转换",
+      "summary": "把栈顶值转换为 int64。",
+      "description": "conv.i8 把整数或浮点值转换为 64 位有符号整数。无符号源使用 conv.u8。",
+      "syntax": "conv.i8",
+      "example": "ldc.i4.42\nconv.i8\nret",
+      "pseudocode": "return (long)42;"
+    },
+    {
+      "mnemonic": "conv.r8",
+      "category": "类型转换",
+      "summary": "把栈顶值转换为 float64。",
+      "description": "conv.r8 把整数转换为 double，精度遵循 IEEE 754。大整数可能丢失低位精度。",
+      "syntax": "conv.r8",
+      "example": "ldc.i8 9007199254740993\nconv.r8\nret",
+      "pseudocode": "return (double)9007199254740993L; // 可能损失精度"
+    },
+    {
+      "mnemonic": "conv.u",
+      "category": "类型转换",
+      "summary": "把栈顶值转换为 native unsigned int。",
+      "description": "conv.u 转换为平台指针宽度的无符号整数；在 64 位进程中结果是 64 位。",
+      "syntax": "conv.u",
+      "example": "ldc.i4.m1\nconv.u\nret",
+      "pseudocode": "return (uint)-1; // 4294967295"
+    },
+    {
+      "mnemonic": "conv.ovf.i4",
+      "category": "类型转换",
+      "summary": "带溢出检查地转换为 int32。",
+      "description": "conv.ovf.i4 在值超出 int32 范围时抛出 OverflowException，对应 C# checked 转换。",
+      "syntax": "conv.ovf.i4",
+      "example": "ldc.i8 4294967296\nconv.ovf.i4\nret",
+      "pseudocode": "return checked((int)4294967296L); // 溢出时抛异常"
+    },
+    {
+      "mnemonic": "ceq",
+      "category": "比较与分支",
+      "summary": "比较栈顶两个值是否相等。",
+      "description": "ceq 弹出两个值，相等时压入 1，否则压入 0。引用类型比较引用相等；值类型按位比较。",
+      "syntax": "ceq",
+      "example": "ldarg.0\nldc.i4.0\nceq\nret",
+      "pseudocode": "return arg0 == 0;"
+    },
+    {
+      "mnemonic": "cgt",
+      "category": "比较与分支",
+      "summary": "判断左值是否大于右值。",
+      "description": "cgt 弹出右值和左值，左大于右时压入 1。比较有符号还是无符号取决于操作数类型，浮点使用浮点比较。",
+      "syntax": "cgt\ncgt.un",
+      "example": "ldarg.0\nldc.i4.5\ncgt\nret",
+      "pseudocode": "return arg0 > 5;",
+      "notes": "无符号比较使用 cgt.un。"
+    },
+    {
+      "mnemonic": "clt",
+      "category": "比较与分支",
+      "summary": "判断左值是否小于右值。",
+      "description": "clt 弹出右值和左值，左小于右时压入 1。用于实现 < 运算符和排序比较。",
+      "syntax": "clt\nclt.un",
+      "example": "ldarg.0\nldc.i4.5\nclt\nret",
+      "pseudocode": "return arg0 < 5;",
+      "notes": "无符号比较使用 clt.un。"
+    },
+    {
+      "mnemonic": "br",
+      "category": "比较与分支",
+      "summary": "无条件跳转。",
+      "description": "br 把控制转移到目标标签。短格式 br.s 使用 8 位相对偏移，距离较近时编译器会选它。",
+      "syntax": "br target\nbr.s target",
+      "example": "br.s SKIP\nldstr \"never\"\nSKIP:\nret",
+      "pseudocode": "goto SKIP;\nConsole.WriteLine(\"never\");\nSKIP: return;",
+      "aliases": [
+        "br.s"
+      ]
+    },
+    {
+      "mnemonic": "brtrue",
+      "category": "比较与分支",
+      "summary": "值非零或非空时跳转。",
+      "description": "brtrue 弹出栈顶值，非零（引用类型为非 null）时跳转。短格式 brtrue.s。它常用于 if (obj != null) 和 if (flag)。",
+      "syntax": "brtrue target\nbrtrue.s target",
+      "example": "ldarg.0\nbrtrue.s HAS_VALUE\nret\nHAS_VALUE:\nldarg.0\nret",
+      "pseudocode": "if (arg0 != 0) return arg0;\nreturn 0;",
+      "aliases": [
+        "brtrue.s"
+      ]
+    },
+    {
+      "mnemonic": "brfalse",
+      "category": "比较与分支",
+      "summary": "值为零或空时跳转。",
+      "description": "brfalse 弹出栈顶值，为零或 null 时跳转。短格式 brfalse.s。",
+      "syntax": "brfalse target\nbrfalse.s target",
+      "example": "ldarg.0\nbrfalse.s RETURN_NULL\nldarg.0\nret\nRETURN_NULL:\nldnull\nret",
+      "pseudocode": "return arg0 == null ? null : arg0;",
+      "aliases": [
+        "brfalse.s"
+      ]
+    },
+    {
+      "mnemonic": "beq",
+      "category": "比较与分支",
+      "summary": "两个值相等时跳转。",
+      "description": "beq 弹出两个值，相等则跳转。整数比较不区分有符号/无符号；浮点使用浮点相等语义。",
+      "syntax": "beq target",
+      "example": "ldarg.0\nldarg.1\nbeq.s SAME\nldc.i4.0\nret\nSAME:\nldc.i4.1\nret",
+      "pseudocode": "return arg0 == arg1;"
+    },
+    {
+      "mnemonic": "bne.un",
+      "category": "比较与分支",
+      "summary": "两个值不相等时跳转。",
+      "description": "bne.un 弹出两个值，按无符号/不相等语义比较，不等则跳转。C# 的 != 分支通常生成它。",
+      "syntax": "bne.un target",
+      "example": "ldarg.0\nldarg.1\nbne.un.s DIFFERENT\nret\nDIFFERENT:\nldc.i4.1\nret",
+      "pseudocode": "return arg0 != arg1;"
+    },
+    {
+      "mnemonic": "bge",
+      "category": "比较与分支",
+      "summary": "左值大于等于右值时跳转。",
+      "description": "bge 弹出右值和左值，左 >= 右时跳转。无符号版本为 bge.un。",
+      "syntax": "bge target\nbge.un target",
+      "example": "ldarg.0\nldc.i4.0\nbge.s NON_NEGATIVE\nldc.i4.m1\nret\nNON_NEGATIVE:\nldarg.0\nret",
+      "pseudocode": "return arg0 >= 0 ? arg0 : -1;",
+      "notes": "无符号比较使用 bge.un；其他比较分支同理有 bgt/ble/blt 及 .un 变体。"
+    },
+    {
+      "mnemonic": "bgt",
+      "category": "比较与分支",
+      "summary": "左值大于右值时跳转。",
+      "description": "bgt 弹出右值和左值，左 > 右时跳转。无符号版本为 bgt.un。",
+      "syntax": "bgt target\nbgt.un target",
+      "example": "ldarg.0\nldc.i4.10\nbgt.s GREATER\nret\nGREATER:\nldc.i4.1\nret",
+      "pseudocode": "return arg0 > 10 ? 1 : 0;"
+    },
+    {
+      "mnemonic": "ble",
+      "category": "比较与分支",
+      "summary": "左值小于等于右值时跳转。",
+      "description": "ble 弹出右值和左值，左 <= 右时跳转。无符号版本为 ble.un。",
+      "syntax": "ble target\nble.un target",
+      "example": "ldarg.0\nldc.i4.0\nble.s NOT_POSITIVE\nldarg.0\nret\nNOT_POSITIVE:\nldc.i4.0\nret",
+      "pseudocode": "return arg0 <= 0 ? 0 : arg0;"
+    },
+    {
+      "mnemonic": "blt",
+      "category": "比较与分支",
+      "summary": "左值小于右值时跳转。",
+      "description": "blt 弹出右值和左值，左 < 右时跳转。无符号版本为 blt.un。",
+      "syntax": "blt target\nblt.un target",
+      "example": "ldarg.0\nldc.i4.0\nblt.s NEGATIVE\nret\nNEGATIVE:\nldc.i4.m1\nret",
+      "pseudocode": "return arg0 < 0 ? -1 : 0;"
+    },
+    {
+      "mnemonic": "switch",
+      "category": "比较与分支",
+      "summary": "按无符号整数索引跳转表。",
+      "description": "switch 弹出无符号整数，在目标数组中查找对应标签并跳转；索引越界时继续执行下一条指令。C# 的密集 switch 常编译成它。",
+      "syntax": "switch (t1, t2, ...)",
+      "example": "ldarg.0\nswitch (CASE0, CASE1)\nbr.s DEFAULT\nCASE0:\nldc.i4.10\nret\nCASE1:\nldc.i4.20\nret\nDEFAULT:\nldc.i4.0\nret",
+      "pseudocode": "switch (arg0)\n{\n    case 0: return 10;\n    case 1: return 20;\n    default: return 0;\n}"
+    },
+    {
+      "mnemonic": "newobj",
+      "category": "对象与类型",
+      "summary": "创建对象并调用构造函数。",
+      "description": "newobj 弹出构造函数参数，分配对象（值类型则初始化）并调用 .ctor，最后压入新对象引用。它不能用于不调用构造函数的分配。",
+      "syntax": "newobj instance void Type::.ctor(...)",
+      "example": "ldstr \"demo\"\nnewobj instance void [System.Runtime]System.Exception::.ctor(string)\nthrow",
+      "pseudocode": "throw new Exception(\"demo\");"
+    },
+    {
+      "mnemonic": "castclass",
+      "category": "对象与类型",
+      "summary": "把对象引用转换为指定类型。",
+      "description": "castclass 弹出对象引用，检查其运行时类型是否为指定类型（或其派生类）；失败抛出 InvalidCastException。null 转换成功并保持 null。",
+      "syntax": "castclass type",
+      "example": "ldarg.0\ncastclass [System.Runtime]System.String\ncallvirt instance int32 [System.Runtime]System.String::get_Length()\nret",
+      "pseudocode": "return ((string)arg0).Length;"
+    },
+    {
+      "mnemonic": "isinst",
+      "category": "对象与类型",
+      "summary": "检查对象是否为指定类型。",
+      "description": "isinst 弹出对象引用；类型匹配时压入原引用，否则压入 null。C# 的 as 和 is 模式匹配会使用它。",
+      "syntax": "isinst type",
+      "example": "ldarg.0\nisinst [System.Runtime]System.String\nstloc.0\nldloc.0\nldnull\ncgt.un\nret",
+      "pseudocode": "return arg0 is string;"
+    },
+    {
+      "mnemonic": "box",
+      "category": "对象与类型",
+      "summary": "把值类型装箱为对象引用。",
+      "description": "box 弹出值类型值，分配对象并把值复制进去，压入 object 引用。装箱会产生堆分配，热路径应避免。",
+      "syntax": "box type",
+      "example": "ldc.i4.42\nbox [System.Runtime]System.Int32\ncall void [System.Console]System.Console::WriteLine(object)",
+      "pseudocode": "Console.WriteLine((object)42);"
+    },
+    {
+      "mnemonic": "unbox.any",
+      "category": "对象与类型",
+      "summary": "把装箱值或引用拆箱为指定类型。",
+      "description": "unbox.any 弹出对象引用并转换为指定类型；对值类型是拆箱，对引用类型等价于 castclass。失败抛出 InvalidCastException。",
+      "syntax": "unbox.any type",
+      "example": "ldarg.0\nunbox.any [System.Runtime]System.Int32\nstloc.0",
+      "pseudocode": "int local0 = (int)arg0;",
+      "notes": "旧式 unbox 只返回地址，需要再 ldobj；unbox.any 直接得到值。",
+      "aliases": [
+        "unbox"
+      ]
+    },
+    {
+      "mnemonic": "initobj",
+      "category": "对象与类型",
+      "summary": "把值类型地址初始化为默认值。",
+      "description": "initobj 弹出托管指针，把指向的值类型清零（引用字段置 null）。常用于初始化局部值类型或泛型 T 的默认值。",
+      "syntax": "initobj type",
+      "example": "ldloca.s 0\ninitobj [System.Runtime]System.Guid\nldloc.0\nret",
+      "pseudocode": "Guid local0 = default;\nreturn local0;"
+    },
+    {
+      "mnemonic": "ldobj",
+      "category": "对象与类型",
+      "summary": "从地址加载值类型值。",
+      "description": "ldobj 弹出托管指针，按指定类型读取值并压栈。它是 ldfld/ldind 的通用形式，适合泛型和任意值类型。",
+      "syntax": "ldobj type",
+      "example": "ldarg.0\nldobj [System.Runtime]System.Guid\nret",
+      "pseudocode": "return *(Guid*)arg0;"
+    },
+    {
+      "mnemonic": "stobj",
+      "category": "对象与类型",
+      "summary": "把值类型值写入地址。",
+      "description": "stobj 弹出值再弹出地址，把指定类型的值写入该地址。常用于泛型 ref/out 参数。",
+      "syntax": "stobj type",
+      "example": "ldarg.0\nldarg.1\nstobj [System.Runtime]System.Int32\nret",
+      "pseudocode": "*(int*)arg0 = arg1;"
+    },
+    {
+      "mnemonic": "cpobj",
+      "category": "对象与类型",
+      "summary": "复制值类型内容。",
+      "description": "cpobj 弹出源地址和目标的托管指针，把源处的值复制到目标。适用于任意值类型，包括含引用字段的结构体。",
+      "syntax": "cpobj type",
+      "example": "ldarg.0\nldarg.1\ncpobj [System.Runtime]System.Guid",
+      "pseudocode": "*(Guid*)arg0 = *(Guid*)arg1;",
+      "notes": "栈顺序为：先压目标地址，再压源地址。"
+    },
+    {
+      "mnemonic": "ldtoken",
+      "category": "对象与类型",
+      "summary": "把类型/成员元数据令牌压栈。",
+      "description": "ldtoken 返回 RuntimeTypeHandle、RuntimeMethodHandle 或 RuntimeFieldHandle，常与 GetTypeFromHandle 配合在运行时获取 Type。",
+      "syntax": "ldtoken type | method | field",
+      "example": "ldtoken Demo.Widget\ncall class [System.Runtime]System.Type [System.Runtime]System.Type::GetTypeFromHandle(valuetype [System.Runtime]System.RuntimeTypeHandle)\nret",
+      "pseudocode": "return typeof(Widget);"
+    },
+    {
+      "mnemonic": "sizeof",
+      "category": "对象与类型",
+      "summary": "取值类型的字节大小。",
+      "description": "sizeof 压入指定值类型的托管大小（uint32），不涉实际分配。引用类型或泛型参数可能无法直接使用。",
+      "syntax": "sizeof type",
+      "example": "sizeof [System.Runtime]System.Int32\nret",
+      "pseudocode": "return sizeof(int);"
+    },
+    {
+      "mnemonic": "call",
+      "category": "调用与返回",
+      "summary": "直接调用方法。",
+      "description": "call 调用静态方法、非虚实例方法或构造函数；目标在编译期确定，不做虚分派。参数按签名从栈上弹出，返回值压栈。",
+      "syntax": "call method",
+      "example": "ldstr \"hello\"\ncall void [System.Console]System.Console::WriteLine(string)\nret",
+      "pseudocode": "Console.WriteLine(\"hello\");\nreturn;",
+      "notes": "调用虚方法但需要非虚分派（如 base.M()）时也使用 call。"
+    },
+    {
+      "mnemonic": "callvirt",
+      "category": "调用与返回",
+      "summary": "调用虚方法并进行空检查。",
+      "description": "callvirt 按对象运行时类型虚分派；即使方法不是虚方法，C# 也常用它来获得对 null 的 NullReferenceException 检查。",
+      "syntax": "callvirt method",
+      "example": "ldarg.0\ncallvirt instance string [System.Runtime]System.Object::ToString()\nret",
+      "pseudocode": "return this.ToString(); // 虚分派并检查 null"
+    },
+    {
+      "mnemonic": "calli",
+      "category": "调用与返回",
+      "summary": "通过函数指针间接调用。",
+      "description": "calli 弹出函数指针，再按调用签名弹出参数并调用。它用于委托、函数指针和动态互操作场景。",
+      "syntax": "calli returnType(paramTypes)",
+      "example": "ldarg.0\nldftn int32 Demo.Calc::Add(int32, int32)\nldarg.1\nldarg.2\ncalli int32(int32, int32)\nret",
+      "pseudocode": "return Add(arg1, arg2); // 通过函数指针调用",
+      "notes": "函数指针必须在参数之前压栈。"
+    },
+    {
+      "mnemonic": "ret",
+      "category": "调用与返回",
+      "summary": "从当前方法返回。",
+      "description": "ret 结束方法执行；有返回值的方法会从栈顶取出返回值。返回前求值栈必须只剩返回值（或为空）。",
+      "syntax": "ret",
+      "example": "ldc.i4.42\nret",
+      "pseudocode": "return 42;"
+    },
+    {
+      "mnemonic": "jmp",
+      "category": "调用与返回",
+      "summary": "跳转到另一个方法。",
+      "description": "jmp 把当前调用直接转给目标方法，目标签名必须与当前方法兼容。它不会返回当前方法，常用于简单转发。",
+      "syntax": "jmp method",
+      "example": "jmp void Demo.Wrapper::Run()",
+      "pseudocode": "Wrapper.Run(); // 尾跳转，不返回当前方法"
+    },
+    {
+      "mnemonic": "tail.",
+      "category": "调用与返回",
+      "summary": "声明尾调用前缀。",
+      "description": "tail. 必须紧接在 call/callvirt/calli 前，表示当前栈帧可被复用。目标方法返回后直接返回调用者，避免栈增长。",
+      "syntax": "tail. call method",
+      "example": "ldarg.0\ntail.\ncall void Demo.Widget::Log()\nret",
+      "pseudocode": "return this.Log(); // 尾调用，复用当前栈帧",
+      "notes": "后面必须紧跟 ret；CLR 可忽略该前缀，不能依赖它保证尾调用。"
+    },
+    {
+      "mnemonic": "throw",
+      "category": "异常处理",
+      "summary": "抛出异常。",
+      "description": "throw 弹出异常对象引用并抛出。C# 的 throw expr 会先构造异常再执行 throw。",
+      "syntax": "throw",
+      "example": "ldstr \"boom\"\nnewobj instance void [System.Runtime]System.InvalidOperationException::.ctor(string)\nthrow",
+      "pseudocode": "throw new InvalidOperationException(\"boom\");"
+    },
+    {
+      "mnemonic": "rethrow",
+      "category": "异常处理",
+      "summary": "重新抛出当前异常并保留堆栈。",
+      "description": "rethrow 只能在 catch 块内使用，重新抛出正在处理的异常，不改变原始堆栈跟踪。C# 的 throw; 生成它。",
+      "syntax": "rethrow",
+      "example": "// catch 块内\nrethrow",
+      "pseudocode": "throw; // 保留原始调用栈"
+    },
+    {
+      "mnemonic": "leave",
+      "category": "异常处理",
+      "summary": "离开受保护区域。",
+      "description": "leave 清空求值栈并跳转到目标标签，用于离开 try/catch/finally 区域。短格式 leave.s。它保证 finally 被执行。",
+      "syntax": "leave target\nleave.s target",
+      "example": "leave.s AFTER\nAFTER:\nret",
+      "pseudocode": "goto AFTER;\nAFTER: return;",
+      "aliases": [
+        "leave.s"
+      ]
+    },
+    {
+      "mnemonic": "endfinally",
+      "category": "异常处理",
+      "summary": "结束 finally 处理程序。",
+      "description": "endfinally 只能出现在 finally 处理器末尾，把控制交还给 CLR，由 CLR 决定继续异常传播还是返回 leave 的目标。",
+      "syntax": "endfinally",
+      "example": "// finally 块末尾\nendfinally",
+      "pseudocode": "// finally 块结束，继续返回或传播异常"
+    },
+    {
+      "mnemonic": "endfilter",
+      "category": "异常处理",
+      "summary": "结束异常筛选器。",
+      "description": "endfilter 结束 filter 块，栈顶必须是 int32：非零表示匹配并进入 handler，零表示继续搜索。C# 的 when 子句会生成 filter。",
+      "syntax": "endfilter",
+      "example": "// filter 块末尾，栈顶为匹配结果\nendfilter",
+      "pseudocode": "// filter 结果（栈顶 bool）交给异常处理器"
+    },
+    {
+      "mnemonic": "constrained.",
+      "category": "调用与返回",
+      "summary": "为泛型值类型选择正确的调用方式。",
+      "description": "constrained. 前缀紧接 callvirt，指定泛型参数的约束类型。若运行时是值类型，CLR 直接调用其方法避免装箱；是引用类型时按普通 callvirt 处理。",
+      "syntax": "constrained. type callvirt method",
+      "example": "ldarg.1\nconstrained. [System.Runtime]System.IComparable\ncallvirt instance int32 [System.Runtime]System.IComparable::CompareTo(object)\nret",
+      "pseudocode": "return ((IComparable)arg1).CompareTo(obj); // 值类型避免装箱"
+    },
+    {
+      "mnemonic": "volatile.",
+      "category": "加载与存储",
+      "summary": "声明易失性字段访问。",
+      "description": "volatile. 前缀用于 ldfld、stfld、ldsfld、stsfld，禁止编译器/JIT 缓存或重排该访问，对应 C# 的 volatile 字段。",
+      "syntax": "volatile. ldfld field",
+      "example": "ldarg.0\nvolatile.\nldfld bool Demo.Widget::_stopped",
+      "pseudocode": "return this._stopped; // 强制重新读取，禁止优化",
+      "notes": "它只保证该次访问的可见性与顺序，不替代锁或 Interlocked 的原子性。"
+    },
+    {
+      "mnemonic": "unaligned.",
+      "category": "加载与存储",
+      "summary": "声明可能未对齐的指针访问。",
+      "description": "unaligned. 前缀用于 ldind/stind/ldfld/stfld 等，告诉 CLR 指针可能未按自然边界对齐。参数 1/2/4 表示对齐提示。",
+      "syntax": "unaligned. 1 ldind.i4",
+      "example": "ldarg.0\nunaligned. 1\nldind.i4\nret",
+      "pseudocode": "return *(int*)arg0; // 允许非对齐地址读取"
+    },
+    {
+      "mnemonic": "localloc",
+      "category": "栈操作",
+      "summary": "在当前栈帧分配临时内存。",
+      "description": "localloc 弹出字节数，在栈上分配未初始化内存并压入指针。C# 的 stackalloc 使用它；分配随方法返回自动释放。",
+      "syntax": "localloc",
+      "example": "ldc.i4.16\nlocalloc\nstloc.0",
+      "pseudocode": "byte* local0 = stackalloc byte[16];",
+      "notes": "大小必须是常量或有界值，过大会导致 StackOverflowException。"
+    },
+    {
+      "mnemonic": "cpblk",
+      "category": "栈操作",
+      "summary": "复制内存块。",
+      "description": "cpblk 弹出长度、源地址、目标地址，按字节复制。源和目标可以重叠。",
+      "syntax": "cpblk",
+      "example": "ldarg.0\nldarg.1\nldc.i4.16\ncpblk",
+      "pseudocode": "memcpy(arg0, arg1, 16);",
+      "notes": "栈顺序为：目标地址、源地址、长度。"
+    },
+    {
+      "mnemonic": "initblk",
+      "category": "栈操作",
+      "summary": "用指定字节填充内存块。",
+      "description": "initblk 弹出长度、填充字节、目标地址，把内存块填成指定值。常用于清零。",
+      "syntax": "initblk",
+      "example": "ldarg.0\nldc.i4.0\nldc.i4.16\ninitblk",
+      "pseudocode": "memset(arg0, 0, 16);",
+      "notes": "栈顺序为：目标地址、填充值、长度。"
+    },
+    {
+      "mnemonic": "nop",
+      "category": "其他",
+      "summary": "空操作。",
+      "description": "nop 不改变栈和状态。C# 编译器在发布版本中通常省略它；调试版本用它为断点保留位置，也用于对齐代码。",
+      "syntax": "nop",
+      "example": "nop\nret",
+      "pseudocode": "return; // 占位，不执行任何操作"
+    },
+    {
+      "mnemonic": "break",
+      "category": "其他",
+      "summary": "触发调试器断点。",
+      "description": "break 在附加调试器时中断执行，未附加时行为类似 nop。C# 的 Debugger.Break() 会生成它。",
+      "syntax": "break",
+      "example": "break\nret",
+      "pseudocode": "Debugger.Break();\nreturn;"
+    }
+  ]
+}

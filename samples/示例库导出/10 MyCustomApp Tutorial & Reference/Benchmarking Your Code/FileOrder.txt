@@ -1,0 +1,8 @@
+Benchmarking - !intro!.linq
+Benchmarking - zero touch (statements).linq
+Benchmarking - zero touch (program).linq
+Benchmarking - programmatic.linq
+(note on benchmarking unoptimized code).linq
+Benchmarking - direct.linq
+
+Customizing benchmark behavior.linq

@@ -1,0 +1,71 @@
+<Window x:Class="Lp.Arc.Dialogs.AiSettingsDialog"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:Lp.Arc.Localization"
+        Title="{loc:Loc Key=Dialog.AI.SettingsTitle}"
+        Width="540"
+        Height="400"
+        MinWidth="480"
+        MinHeight="360"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource ForegroundBrush}"
+        FontFamily="{DynamicResource UiFontFamily}"
+        FontSize="12">
+    <Grid Margin="18,14" RowDefinitions="*,Auto,Auto" RowSpacing="12">
+        <StackPanel Spacing="10">
+            <TextBlock Text="{loc:Loc Key=Dialog.AI.EndpointCompat}"
+                       Classes="fieldLabel" />
+            <TextBox x:Name="EndpointBox"
+                     Height="30"
+                     VerticalContentAlignment="Center"
+                     PlaceholderText="https://api.openai.com/v1" />
+
+            <TextBlock Text="{loc:Loc Key=Dialog.AI.Model}"
+                       Classes="fieldLabel"
+                       Margin="0,4,0,0" />
+            <TextBox x:Name="ModelBox"
+                     Height="30"
+                     VerticalContentAlignment="Center"
+                     PlaceholderText="gpt-4o-mini" />
+
+            <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                <TextBlock Text="{loc:Loc Key=Dialog.AI.ApiKey}"
+                           Classes="fieldLabel" />
+                <TextBlock Grid.Column="1"
+                           x:Name="KeyStatusText"
+                           Classes="fieldLabel" />
+            </Grid>
+            <TextBox x:Name="ApiKeyBox"
+                     Height="30"
+                     VerticalContentAlignment="Center"
+                     PasswordChar="●"
+                     PlaceholderText="{loc:Loc Key=Dialog.AI.KeyMemoryPlaceholder}" />
+
+            <TextBlock Text="{loc:Loc Key=Dialog.AI.KeySessionHint}"
+                       Classes="hint" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="1"
+                   x:Name="StatusText"
+                   Classes="hint" />
+
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
+            <Button Content="{loc:Loc Key=Dialog.AI.Test}"
+                    Classes="dialog"
+                    Click="OnTestClick" />
+            <Button Grid.Column="1"
+                    Content="{loc:Loc Key=Dialog.AI.Save}"
+                    Classes="dialogAccent"
+                    Margin="8,0"
+                    HorizontalAlignment="Left"
+                    Click="OnSaveClick" />
+            <Button Grid.Column="2"
+                    Content="{loc:Loc Key=Dialog.AI.Close}"
+                    Classes="dialog"
+                    IsCancel="True"
+                    IsDefault="True" />
+        </Grid>
+    </Grid>
+</Window>

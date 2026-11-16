@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 契约程序集由宿主提供，插件目录不复制。 -->
+    <ProjectReference Include="..\..\..\src\Lp.Extensibility\Lp.Extensibility.csproj" Private="false" />
+  </ItemGroup>
+
+  <Target Name="CopyManifestToOutput" AfterTargets="Build">
+    <!-- 用 Target 复制而不是 None/CopyToOutputDirectory，避免清单经项目引用渗透到宿主输出根目录。 -->
+    <Copy SourceFiles="plugin.json" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

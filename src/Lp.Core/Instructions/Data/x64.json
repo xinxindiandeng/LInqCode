@@ -1,0 +1,794 @@
+{
+  "set": "x64",
+  "instructions": [
+    {
+      "mnemonic": "MOV",
+      "category": "数据传送",
+      "summary": "把源操作数复制到目标操作数。",
+      "description": "MOV 支持寄存器、内存和立即数之间的传送，但内存到内存必须经过寄存器。它不修改标志位。操作数宽度由寄存器或 ptr 修饰符决定。",
+      "syntax": "mov dest, src",
+      "example": "mov eax, ecx            ; 32 位寄存器传送\nmov rax, [rcx+8]        ; 从内存读取 64 位\nmov dword ptr [rdx], 1  ; 向内存写入 32 位立即数",
+      "pseudocode": "dst = src; // 寄存器、内存或立即数之间搬移",
+      "notes": "MOV 不影响 FLAGS；不要用它做地址计算，LEA 更合适。"
+    },
+    {
+      "mnemonic": "MOVZX",
+      "category": "数据传送",
+      "summary": "把较窄的无符号值零扩展后传送。",
+      "description": "MOVZX 把小寄存器或内存中的 8/16 位值复制到更宽的寄存器，高位补 0。常用于读取 byte/word 字段。",
+      "syntax": "movzx dest, src",
+      "example": "movzx eax, byte ptr [rcx]   ; AL -> EAX，高位清零\nmovzx rdx, ax               ; AX -> RDX",
+      "pseudocode": "dst = (uint)src; // 零扩展，高位清零"
+    },
+    {
+      "mnemonic": "MOVSX",
+      "category": "数据传送",
+      "summary": "把较窄的有符号值符号扩展后传送。",
+      "description": "MOVSX 复制 8/16 位值并用源符号位填充高位，适合读取 signed char/short。MOVSXD 是它的 32→64 位形式。",
+      "syntax": "movsx dest, src\nmovsxd dest64, src32",
+      "example": "movsx eax, byte ptr [rcx]   ; 有符号 byte -> int\nmovsxd rax, ecx             ; int -> long",
+      "pseudocode": "dst = (int)src; // 符号扩展，保留负号",
+      "aliases": [
+        "MOVSXD"
+      ]
+    },
+    {
+      "mnemonic": "LEA",
+      "category": "数据传送",
+      "summary": "计算有效地址并写入寄存器。",
+      "description": "LEA 不访问内存，只按 [base + index*scale + disp] 计算地址。编译器常用它做不修改标志位的加法、乘加和取地址。",
+      "syntax": "lea dest, [base + index*scale + disp]",
+      "example": "lea rax, [rcx+rdx*4+8]  ; rax = rcx + rdx*4 + 8\nlea rdx, [rip+label]    ; RIP 相对取地址",
+      "pseudocode": "rax = rcx + rdx * 4 + 8; // 只计算地址，不访问内存"
+    },
+    {
+      "mnemonic": "XCHG",
+      "category": "数据传送",
+      "summary": "交换两个操作数的值。",
+      "description": "XCHG 交换寄存器与寄存器，或寄存器与内存的内容。与内存操作数一起使用时隐含 LOCK 语义，是原子的。",
+      "syntax": "xchg dest, src",
+      "example": "xchg eax, ebx          ; 交换两个寄存器\nxchg [rcx], rdx        ; 与内存原子交换",
+      "pseudocode": "swap(eax, ebx); // 原子交换两个操作数"
+    },
+    {
+      "mnemonic": "PUSH",
+      "category": "函数调用与栈",
+      "summary": "把操作数压入栈。",
+      "description": "PUSH 先把 RSP 减 8（64 位模式），再把操作数写入 [RSP]。常用于保存寄存器、传递栈参数和构造调用帧。",
+      "syntax": "push src",
+      "example": "push rbp\npush rbx\npush 1",
+      "pseudocode": "stack.push(rbp);\nstack.push(rbx);\nstack.push(1);",
+      "notes": "64 位模式下不能 push 32 位寄存器；立即数会按 64 位压栈。"
+    },
+    {
+      "mnemonic": "POP",
+      "category": "函数调用与栈",
+      "summary": "从栈顶弹出值。",
+      "description": "POP 把 [RSP] 处的值写入目标，然后 RSP 加 8。常与 PUSH 配对恢复寄存器。",
+      "syntax": "pop dest",
+      "example": "pop rbx\npop rbp\nret",
+      "pseudocode": "rbx = stack.pop();\nrbp = stack.pop();"
+    },
+    {
+      "mnemonic": "ADD",
+      "category": "算术运算",
+      "summary": "整数加法。",
+      "description": "ADD 执行 dest = dest + src，并更新 CF、OF、ZF、SF、PF、AF。常用于指针推进和数值累加。",
+      "syntax": "add dest, src",
+      "example": "add rax, rbx\nadd rcx, 8\nadd dword ptr [rdx], 1",
+      "pseudocode": "dest += src; // 更新 CF/OF/ZF 等标志",
+      "notes": "需要保留 CF 参与多字加法时使用 ADC。"
+    },
+    {
+      "mnemonic": "SUB",
+      "category": "算术运算",
+      "summary": "整数减法。",
+      "description": "SUB 执行 dest = dest - src，并更新算术标志。比较两个值但不需要保存结果时应使用 CMP。",
+      "syntax": "sub dest, src",
+      "example": "sub rsp, 0x28\nsub eax, ecx",
+      "pseudocode": "rsp -= 0x28; // 分配影子空间并对齐栈"
+    },
+    {
+      "mnemonic": "ADC",
+      "category": "算术运算",
+      "summary": "带进位的加法。",
+      "description": "ADC 执行 dest = dest + src + CF，把上一次加法的进位一起加进来。用于多字（128 位及以上）整数加法。",
+      "syntax": "adc dest, src",
+      "example": "add rax, rcx\nadc rdx, r8      ; 高 64 位带进位相加",
+      "pseudocode": "rdx:rax += r8:rcx; // 高 64 位带进位相加"
+    },
+    {
+      "mnemonic": "SBB",
+      "category": "算术运算",
+      "summary": "带借位的减法。",
+      "description": "SBB 执行 dest = dest - src - CF。它用于多字减法，也常被编译器用来实现“比较后取反”等标志相关运算。",
+      "syntax": "sbb dest, src",
+      "example": "sub rax, rcx\nsbb rdx, r8",
+      "pseudocode": "rdx:rax -= r8:rcx; // 高 64 位带借位相减",
+      "notes": "SBB reg, reg 可生成 0 或 -1，取决于 CF。"
+    },
+    {
+      "mnemonic": "INC",
+      "category": "算术运算",
+      "summary": "操作数加 1。",
+      "description": "INC 执行 dest = dest + 1。它更新 OF、ZF、SF 等标志，但不会修改 CF，因此不能直接替代 add reg, 1。",
+      "syntax": "inc dest",
+      "example": "inc eax\ninc qword ptr [rcx]",
+      "pseudocode": "value++; // 不影响 CF"
+    },
+    {
+      "mnemonic": "DEC",
+      "category": "算术运算",
+      "summary": "操作数减 1。",
+      "description": "DEC 执行 dest = dest - 1，更新除 CF 外的算术标志。常用于循环计数。",
+      "syntax": "dec dest",
+      "example": "dec rcx\njnz loop",
+      "pseudocode": "rcx--;\nif (rcx != 0) goto loop;"
+    },
+    {
+      "mnemonic": "NEG",
+      "category": "算术运算",
+      "summary": "对操作数取二进制补码。",
+      "description": "NEG 计算 0 - dest，即算术取负，并更新标志。对最小负数取负会溢出（OF=1）但结果仍按位回绕。",
+      "syntax": "neg dest",
+      "example": "neg eax\nneg qword ptr [rcx]",
+      "pseudocode": "value = -value; // 求补"
+    },
+    {
+      "mnemonic": "MUL",
+      "category": "算术运算",
+      "summary": "无符号整数乘法。",
+      "description": "单操作数 MUL 把 AL/AX/EAX/RAX 与操作数相乘，结果写入 AX、DX:AX、EDX:EAX 或 RDX:RAX。CF/OF 表示高半部分非零。",
+      "syntax": "mul src",
+      "example": "mov rax, 10\nmov rcx, 20\nmul rcx          ; RDX:RAX = RAX * RCX",
+      "pseudocode": "RDX:RAX = RAX * RCX; // 无符号乘法",
+      "notes": "乘积覆盖 RDX，使用前要保存。"
+    },
+    {
+      "mnemonic": "IMUL",
+      "category": "算术运算",
+      "summary": "有符号整数乘法。",
+      "description": "IMUL 支持单、双、三操作数形式。双/三操作数形式把结果截断到目标宽度，CF/OF 表示结果是否溢出；这是编译器最常用的形式。",
+      "syntax": "imul dest, src\nimul dest, src, imm",
+      "example": "imul eax, ecx\nimul rax, rdx, 4\nimul rax, [rcx+8]",
+      "pseudocode": "rax = rdx * 4; // 有符号乘法"
+    },
+    {
+      "mnemonic": "DIV",
+      "category": "算术运算",
+      "summary": "无符号整数除法。",
+      "description": "DIV 用 DX:AX、EDX:EAX 或 RDX:RAX 作为被除数，除以操作数；商写入 AX/EAX/RAX，余数写入 DX/EDX/RDX。",
+      "syntax": "div src",
+      "example": "xor edx, edx\nmov eax, 100\nmov ecx, 7\ndiv ecx          ; EAX=14, EDX=2",
+      "pseudocode": "eax = 100 / 7; // 14\nedx = 100 % 7; // 2（无符号）",
+      "notes": "除数为 0 或商超出目标宽度会触发 #DE 异常；有符号除法使用 IDIV。"
+    },
+    {
+      "mnemonic": "IDIV",
+      "category": "算术运算",
+      "summary": "有符号整数除法。",
+      "description": "IDIV 进行有符号除法，商向零截断，余数符号与被除数一致。使用前通常先用 CDQ/CQO 扩展被除数。",
+      "syntax": "idiv src",
+      "example": "mov rax, -100\ncqo\nmov rcx, 7\nidiv rcx         ; 商 -14，余 -2",
+      "pseudocode": "rax = -100 / 7; // -14\nrdx = -100 % 7; // -2（有符号）"
+    },
+    {
+      "mnemonic": "CDQ",
+      "category": "算术运算",
+      "summary": "把 EAX 的符号扩展到 EDX:EAX。",
+      "description": "CDQ 用 EAX 的符号位填充 EDX，为 32 位 IDIV 准备 64 位被除数。64 位版本是 CQO（RAX → RDX:RAX）。",
+      "syntax": "cdq\ncqo",
+      "example": "mov eax, ecx\ncdq\nidiv ebx",
+      "pseudocode": "RDX = sign_extend(EAX); // 为 IDIV 扩展被除数",
+      "aliases": [
+        "CQO"
+      ]
+    },
+    {
+      "mnemonic": "CWDE",
+      "category": "算术运算",
+      "summary": "把 AX 符号扩展到 EAX。",
+      "description": "CWDE 把 16 位 AX 符号扩展为 32 位 EAX。CBW 做 AL→AX，CDQE 做 EAX→RAX。它们只改目标寄存器，不影响标志。",
+      "syntax": "cbw\ncwde\ncdqe",
+      "example": "movsx eax, ax\ncdqe             ; EAX -> RAX",
+      "pseudocode": "RAX = sign_extend(EAX); // EAX -> RAX",
+      "aliases": [
+        "CBW",
+        "CDQE"
+      ]
+    },
+    {
+      "mnemonic": "AND",
+      "category": "位运算与移位",
+      "summary": "按位与。",
+      "description": "AND 执行 dest = dest & src，并更新标志。常用于掩码、清零特定位以及 test 的替代（需要保存结果时）。",
+      "syntax": "and dest, src",
+      "example": "and eax, 0x0F\nand rsp, -16     ; 栈指针对齐到 16 字节",
+      "pseudocode": "rsp &= -16; // 栈指针对齐到 16 字节"
+    },
+    {
+      "mnemonic": "OR",
+      "category": "位运算与移位",
+      "summary": "按位或。",
+      "description": "OR 执行 dest = dest | src，并更新标志。常用于组合标志位。",
+      "syntax": "or dest, src",
+      "example": "or eax, 0x80000000\nor dword ptr [rcx], 4",
+      "pseudocode": "value |= 0x80000000; // 置位"
+    },
+    {
+      "mnemonic": "XOR",
+      "category": "位运算与移位",
+      "summary": "按位异或。",
+      "description": "XOR 执行 dest = dest ^ src，并更新标志。xor reg, reg 是把寄存器清零的短指令，不依赖立即数。",
+      "syntax": "xor dest, src",
+      "example": "xor eax, eax     ; EAX = 0\nxor rcx, rdx",
+      "pseudocode": "eax = 0; // 相同值异或得到 0"
+    },
+    {
+      "mnemonic": "NOT",
+      "category": "位运算与移位",
+      "summary": "按位取反。",
+      "description": "NOT 把操作数每一位取反，不修改任何标志。",
+      "syntax": "not dest",
+      "example": "not eax\nnot qword ptr [rcx]",
+      "pseudocode": "value = ~value; // 按位取反"
+    },
+    {
+      "mnemonic": "TEST",
+      "category": "比较与跳转",
+      "summary": "按位与并只更新标志。",
+      "description": "TEST 计算 dest & src，不保存结果，只更新 ZF/SF 等标志。test reg, reg 是判断寄存器是否为零的常用写法。",
+      "syntax": "test dest, src",
+      "example": "test rax, rax\njz empty         ; RAX == 0 时跳转\ntest al, 1\njnz odd",
+      "pseudocode": "if ((rax & rax) == 0) goto empty; // 只更新标志"
+    },
+    {
+      "mnemonic": "SHL",
+      "category": "位运算与移位",
+      "summary": "逻辑左移。",
+      "description": "SHL 把目标左移指定位数，低位补 0。移位数为立即数或 CL；实际只使用低 5 位（64 位操作数用低 6 位）。",
+      "syntax": "shl dest, count",
+      "example": "shl eax, 2\nmov cl, 3\nshl rdx, cl",
+      "pseudocode": "value <<= count; // 低位补 0",
+      "notes": "SAL 与 SHL 是同一指令。",
+      "aliases": [
+        "SAL"
+      ]
+    },
+    {
+      "mnemonic": "SHR",
+      "category": "位运算与移位",
+      "summary": "逻辑右移。",
+      "description": "SHR 把目标右移，高位补 0，适合无符号数。有符号数应使用 SAR 以保留符号。",
+      "syntax": "shr dest, count",
+      "example": "shr eax, 1\nshr qword ptr [rcx], 4",
+      "pseudocode": "value >>= count; // 逻辑右移，高位补 0"
+    },
+    {
+      "mnemonic": "SAR",
+      "category": "位运算与移位",
+      "summary": "算术右移。",
+      "description": "SAR 把目标右移并用符号位填充高位，等价于有符号整数除以 2 的幂（向负无穷取整）。",
+      "syntax": "sar dest, count",
+      "example": "sar eax, 2\nsar rdx, cl",
+      "pseudocode": "value >>= count; // 算术右移，保留符号位"
+    },
+    {
+      "mnemonic": "ROL",
+      "category": "位运算与移位",
+      "summary": "循环左移。",
+      "description": "ROL 把移出的高位从低位循环补回，不丢失任何位。常用于哈希和加密实现。",
+      "syntax": "rol dest, count",
+      "example": "rol eax, 8\nrol rdx, cl",
+      "pseudocode": "value = rotate_left(value, count);"
+    },
+    {
+      "mnemonic": "ROR",
+      "category": "位运算与移位",
+      "summary": "循环右移。",
+      "description": "ROR 把移出的低位从高位循环补回。与 ROL 方向相反。",
+      "syntax": "ror dest, count",
+      "example": "ror eax, 16\nror qword ptr [rcx], 1",
+      "pseudocode": "value = rotate_right(value, count);"
+    },
+    {
+      "mnemonic": "CMP",
+      "category": "比较与跳转",
+      "summary": "比较两个操作数并更新标志。",
+      "description": "CMP 计算 dest - src，但不保存结果，只按差值更新 CF/OF/ZF/SF/PF。它必须与条件跳转或 SETcc/CMOVcc 配合使用。",
+      "syntax": "cmp dest, src",
+      "example": "cmp eax, ecx\nje equal\ncmp rax, 0\njl negative",
+      "pseudocode": "flags = eax - ecx; // 只更新标志，不保存结果",
+      "notes": "有符号比较使用 JG/JGE/JL/JLE；无符号比较使用 JA/JAE/JB/JBE。"
+    },
+    {
+      "mnemonic": "JMP",
+      "category": "比较与跳转",
+      "summary": "无条件跳转。",
+      "description": "JMP 把控制转移到目标地址，可用相对标签、寄存器或内存中的地址。短跳转 rel8 范围约 ±127 字节，其余使用 rel32。",
+      "syntax": "jmp target\njmp reg\njmp [mem]",
+      "example": "jmp done\njmp rax\njmp qword ptr [table+rcx*8]",
+      "pseudocode": "goto done; // 无条件跳转"
+    },
+    {
+      "mnemonic": "JE",
+      "category": "比较与跳转",
+      "summary": "相等（ZF=1）时跳转。",
+      "description": "JE 与 JZ 是同一条指令，检查零标志 ZF。通常紧跟在 CMP 或 TEST 之后。",
+      "syntax": "je target",
+      "example": "cmp eax, ecx\nje equal\n...\nequal:",
+      "pseudocode": "if (eax == ecx) goto equal;",
+      "aliases": [
+        "JZ"
+      ]
+    },
+    {
+      "mnemonic": "JNE",
+      "category": "比较与跳转",
+      "summary": "不相等（ZF=0）时跳转。",
+      "description": "JNE 与 JNZ 是同一条指令，在 ZF=0 时跳转，是 CMP/TEST 后最常用的条件分支之一。",
+      "syntax": "jne target",
+      "example": "test rax, rax\njne non_empty",
+      "pseudocode": "if (rax != 0) goto non_empty;",
+      "aliases": [
+        "JNZ"
+      ]
+    },
+    {
+      "mnemonic": "JG",
+      "category": "比较与跳转",
+      "summary": "有符号大于（ZF=0 且 SF=OF）时跳转。",
+      "description": "JG 用于有符号比较：左操作数大于右操作数时跳转。别名 JNLE。无符号对应指令是 JA。",
+      "syntax": "jg target",
+      "example": "cmp eax, ecx\njg greater",
+      "pseudocode": "if (eax > ecx) goto greater; // 有符号比较",
+      "aliases": [
+        "JNLE"
+      ]
+    },
+    {
+      "mnemonic": "JGE",
+      "category": "比较与跳转",
+      "summary": "有符号大于等于（SF=OF）时跳转。",
+      "description": "JGE 用于有符号比较，左操作数 >= 右操作数时跳转。别名 JNL。",
+      "syntax": "jge target",
+      "example": "cmp eax, 0\njge non_negative",
+      "pseudocode": "if (eax >= 0) goto non_negative;",
+      "aliases": [
+        "JNL"
+      ]
+    },
+    {
+      "mnemonic": "JL",
+      "category": "比较与跳转",
+      "summary": "有符号小于（SF≠OF）时跳转。",
+      "description": "JL 用于有符号比较，左操作数 < 右操作数时跳转。别名 JNGE；无符号对应指令是 JB。",
+      "syntax": "jl target",
+      "example": "cmp eax, 0\njl negative",
+      "pseudocode": "if (eax < 0) goto negative;",
+      "aliases": [
+        "JNGE"
+      ]
+    },
+    {
+      "mnemonic": "JLE",
+      "category": "比较与跳转",
+      "summary": "有符号小于等于（ZF=1 或 SF≠OF）时跳转。",
+      "description": "JLE 用于有符号比较，左操作数 <= 右操作数时跳转。别名 JNG。",
+      "syntax": "jle target",
+      "example": "cmp eax, 10\njle at_most_ten",
+      "pseudocode": "if (eax <= 10) goto at_most_ten;",
+      "aliases": [
+        "JNG"
+      ]
+    },
+    {
+      "mnemonic": "JA",
+      "category": "比较与跳转",
+      "summary": "无符号大于（CF=0 且 ZF=0）时跳转。",
+      "description": "JA 用于无符号比较，左操作数大于右操作数时跳转。别名 JNBE。与 JG 的区别在于是否考虑符号。",
+      "syntax": "ja target",
+      "example": "cmp rax, rcx\nja above",
+      "pseudocode": "if (rax > rcx) goto above; // 无符号比较",
+      "aliases": [
+        "JNBE"
+      ]
+    },
+    {
+      "mnemonic": "JAE",
+      "category": "比较与跳转",
+      "summary": "无符号大于等于（CF=0）时跳转。",
+      "description": "JAE 用于无符号比较，左操作数 >= 右操作数时跳转。别名 JNB；常紧跟在 CMP 后做边界检查。",
+      "syntax": "jae target",
+      "example": "cmp rcx, rdx\njae out_of_range",
+      "pseudocode": "if (rcx >= rdx) goto out_of_range;",
+      "aliases": [
+        "JNB"
+      ]
+    },
+    {
+      "mnemonic": "JB",
+      "category": "比较与跳转",
+      "summary": "无符号小于（CF=1）时跳转。",
+      "description": "JB 用于无符号比较，左操作数 < 右操作数时跳转。别名 JNAE；也用于检查进位标志。",
+      "syntax": "jb target",
+      "example": "cmp rcx, rdx\njb below",
+      "pseudocode": "if (rcx < rdx) goto below;",
+      "aliases": [
+        "JNAE"
+      ]
+    },
+    {
+      "mnemonic": "JBE",
+      "category": "比较与跳转",
+      "summary": "无符号小于等于（CF=1 或 ZF=1）时跳转。",
+      "description": "JBE 用于无符号比较，左操作数 <= 右操作数时跳转。别名 JNA。",
+      "syntax": "jbe target",
+      "example": "cmp rcx, rdx\njbe within",
+      "pseudocode": "if (rcx <= rdx) goto within;",
+      "aliases": [
+        "JNA"
+      ]
+    },
+    {
+      "mnemonic": "CALL",
+      "category": "函数调用与栈",
+      "summary": "调用子程序。",
+      "description": "CALL 把下一条指令地址压栈，然后跳转到目标。Windows x64 调用约定使用 RCX、RDX、R8、R9 传前四个整数参数，返回值在 RAX；调用前 RSP 必须 16 字节对齐。",
+      "syntax": "call target\ncall reg\ncall [mem]",
+      "example": "sub rsp, 0x28      ; 影子空间 + 对齐\nmov rcx, rax\ncall Demo.Helper\nadd rsp, 0x28",
+      "pseudocode": "Demo.Helper(rax); // Windows x64 第一个参数放 RCX",
+      "notes": "CALL 本身只保存返回地址，不保存寄存器；被调用者负责保存非易失寄存器。"
+    },
+    {
+      "mnemonic": "RET",
+      "category": "函数调用与栈",
+      "summary": "从子程序返回。",
+      "description": "RET 从栈顶弹出返回地址并跳转。可带 imm16，表示返回时额外弹出多少字节的调用者参数（stdcall 风格）。",
+      "syntax": "ret\nret imm16",
+      "example": "mov rax, 1\nret",
+      "pseudocode": "return 1; // 从子程序返回",
+      "notes": "Windows x64 默认由调用者清理栈参数，通常使用不带立即数的 ret。"
+    },
+    {
+      "mnemonic": "LEAVE",
+      "category": "函数调用与栈",
+      "summary": "恢复调用者的栈帧。",
+      "description": "LEAVE 等价于 mov rsp, rbp; pop rbp，用于拆掉标准帧指针。现代编译器常省略帧指针，直接用 add rsp 恢复栈。",
+      "syntax": "leave",
+      "example": "leave\nret",
+      "pseudocode": "rsp = rbp;\nrbp = stack.pop(); // 恢复栈帧"
+    },
+    {
+      "mnemonic": "NOP",
+      "category": "其他",
+      "summary": "空操作。",
+      "description": "NOP 不改变寄存器和标志。汇编器可生成多字节 NOP 用于对齐；补丁工具也常用它覆盖原指令。",
+      "syntax": "nop",
+      "example": "nop\nnop",
+      "pseudocode": "// 空操作，只占一个字节"
+    },
+    {
+      "mnemonic": "INT3",
+      "category": "其他",
+      "summary": "触发断点异常（0xCC）。",
+      "description": "INT3 生成调试断点，调试器接管后可以检查现场。函数入口的 0xCC 字节常被调试器用来实现软件断点。",
+      "syntax": "int3",
+      "example": "int3",
+      "pseudocode": "Debugger.Break(); // 触发断点异常",
+      "aliases": [
+        "INT 3"
+      ]
+    },
+    {
+      "mnemonic": "SYSCALL",
+      "category": "系统与多媒体",
+      "summary": "进入操作系统内核的快速系统调用。",
+      "description": "SYSCALL 把控制转入内核，返回地址存入 RCX、RFLAGS 存入 R11。系统调用号和参数寄存器由操作系统 ABI 决定，用户态通常通过 ntdll/系统库间接调用。",
+      "syntax": "syscall",
+      "example": "mov eax, 0x3C    ; Linux exit\nxor edi, edi\nsyscall",
+      "pseudocode": "exit(0); // Linux 系统调用，RAX=0x3C",
+      "notes": "Windows 与 Linux 的系统调用号不同；直接使用会绑定特定内核版本。"
+    },
+    {
+      "mnemonic": "CPUID",
+      "category": "系统与多媒体",
+      "summary": "查询 CPU 特性与标识。",
+      "description": "CPUID 以 EAX（有时 ECX）为输入叶号，返回 EAX/EBX/ECX/EDX。用于检测厂商、SSE/AVX 支持和缓存参数。",
+      "syntax": "cpuid",
+      "example": "mov eax, 1\ncpuid\nbt ecx, 27      ; 检查 OSXSAVE",
+      "pseudocode": "(eax, ebx, ecx, edx) = cpuid(1);\nosxsave = (ecx >> 27) & 1;"
+    },
+    {
+      "mnemonic": "RDTSC",
+      "category": "系统与多媒体",
+      "summary": "读取时间戳计数器。",
+      "description": "RDTSC 把 64 位时间戳写入 EDX:EAX，常用于性能测量。它不保证串行化，测量前后应加 LFENCE 或使用 RDTSCP。",
+      "syntax": "rdtsc",
+      "example": "lfence\nrdtsc\nshl rdx, 32\nor rax, rdx",
+      "pseudocode": "(edx, eax) = rdtsc();\ntsc = (edx << 32) | eax;"
+    },
+    {
+      "mnemonic": "MOVS",
+      "category": "字符串与块操作",
+      "summary": "复制字符串/内存块。",
+      "description": "MOVS 从 [RSI] 读取并写入 [RDI]，按 DF 方向更新指针。REP 前缀用 RCX 作为计数重复执行，是 memcpy 的经典实现。",
+      "syntax": "movs\nrep movsb\nrep movsq",
+      "example": "mov rsi, source\nmov rdi, dest\nmov rcx, 16\nrep movsb",
+      "pseudocode": "memcpy(dest, source, 16); // rep movsb 逐字节复制",
+      "notes": "方向标志 DF=0 时地址递增；cld 可显式清零 DF。",
+      "aliases": [
+        "MOVSB",
+        "MOVSW",
+        "MOVSQ"
+      ]
+    },
+    {
+      "mnemonic": "STOS",
+      "category": "字符串与块操作",
+      "summary": "把累加器写入字符串/内存块。",
+      "description": "STOS 把 AL/AX/EAX/RAX 写入 [RDI]，并更新 RDI。配合 REP 可快速填充内存，memset 常用它。",
+      "syntax": "stosb\nstosd\nstosq\nrep stosb",
+      "example": "mov rdi, buffer\nxor eax, eax\nmov rcx, 64\nrep stosb",
+      "pseudocode": "memset(buffer, 0, 64); // rep stosb 填充",
+      "aliases": [
+        "STOSB",
+        "STOSW",
+        "STOSD",
+        "STOSQ"
+      ]
+    },
+    {
+      "mnemonic": "LODS",
+      "category": "字符串与块操作",
+      "summary": "从字符串/内存块加载到累加器。",
+      "description": "LODS 从 [RSI] 读取一个元素到 AL/AX/EAX/RAX，并更新 RSI。通常不配合 REP 使用。",
+      "syntax": "lodsb\nlodsd\nlodsq",
+      "example": "mov rsi, buffer\nlodsb            ; AL = [RSI]，RSI++",
+      "pseudocode": "al = *rsi++; // 从源串加载并前进",
+      "aliases": [
+        "LODSB",
+        "LODSW",
+        "LODSD",
+        "LODSQ"
+      ]
+    },
+    {
+      "mnemonic": "SCAS",
+      "category": "字符串与块操作",
+      "summary": "把累加器与内存内容比较。",
+      "description": "SCAS 用 AL/AX/EAX/RAX 减去 [RDI] 并只更新标志，用于查找、strlen 等扫描。REPE/REPNE 可控制提前结束。",
+      "syntax": "scasb\nscasd\nscasq\nrepe scasb",
+      "example": "xor eax, eax\nmov rdi, text\nmov rcx, -1\nrepne scasb      ; 扫描到 0 字节",
+      "pseudocode": "while (rcx-- && *rdi++ != 0); // 向前扫描",
+      "aliases": [
+        "SCASB",
+        "SCASW",
+        "SCASD",
+        "SCASQ"
+      ]
+    },
+    {
+      "mnemonic": "CMPS",
+      "category": "字符串与块操作",
+      "summary": "比较两个内存块。",
+      "description": "CMPS 比较 [RSI] 与 [RDI] 并更新标志，同时更新两个指针。REPE/REPNE 可逐元素比较直到不同或计数耗尽。",
+      "syntax": "cmpsb\ncmpsd\ncmpsq\nrepe cmpsb",
+      "example": "mov rsi, left\nmov rdi, right\nmov rcx, 8\nrepe cmpsb",
+      "pseudocode": "compare(left, right, 8); // repe cmpsb 逐字节比较",
+      "aliases": [
+        "CMPSB",
+        "CMPSW",
+        "CMPSD",
+        "CMPSQ"
+      ]
+    },
+    {
+      "mnemonic": "BT",
+      "category": "位扫描与原子操作",
+      "summary": "测试指定位并写入 CF。",
+      "description": "BT 把目标操作数的第 index 位复制到 CF，目标本身不变。位偏移可以超过操作数宽度，会按内存数组寻址。",
+      "syntax": "bt dest, index",
+      "example": "bt eax, 3\njc bit_set",
+      "pseudocode": "carry = (eax >> 3) & 1;\nif (carry) goto bit_set;"
+    },
+    {
+      "mnemonic": "BTS",
+      "category": "位扫描与原子操作",
+      "summary": "测试并置位。",
+      "description": "BTS 把指定位写入 CF，然后把该位置 1。对内存操作数加 LOCK 前缀可原子地实现位锁。",
+      "syntax": "bts dest, index",
+      "example": "lock bts dword ptr [rcx], 0\njc already_set",
+      "pseudocode": "old = (*rcx) & 1;\n*rcx |= 1;\nif (old) goto already_set; // 原子置位"
+    },
+    {
+      "mnemonic": "BTR",
+      "category": "位扫描与原子操作",
+      "summary": "测试并清位。",
+      "description": "BTR 把指定位写入 CF，然后把该位清 0。配合 LOCK 可原子释放位锁。",
+      "syntax": "btr dest, index",
+      "example": "lock btr dword ptr [rcx], 0",
+      "pseudocode": "*rcx &= ~1; // 原子清位"
+    },
+    {
+      "mnemonic": "BTC",
+      "category": "位扫描与原子操作",
+      "summary": "测试并取反位。",
+      "description": "BTC 把指定位写入 CF，然后翻转该位。",
+      "syntax": "btc dest, index",
+      "example": "btc eax, 1",
+      "pseudocode": "eax ^= 1 << 1; // 取反位 1"
+    },
+    {
+      "mnemonic": "BSF",
+      "category": "位扫描与原子操作",
+      "summary": "从低位向高位扫描第一个 1。",
+      "description": "BSF 找到源操作数最低的置位位，把位索引写入目标。源为 0 时 ZF=1，目标值未定义；使用前应先用 TEST 判断。",
+      "syntax": "bsf dest, src",
+      "example": "bsf eax, ecx\njz all_zero",
+      "pseudocode": "if (ecx == 0) goto all_zero;\neax = index_of_lowest_set_bit(ecx);"
+    },
+    {
+      "mnemonic": "BSR",
+      "category": "位扫描与原子操作",
+      "summary": "从高位向低位扫描第一个 1。",
+      "description": "BSR 找到源操作数最高的置位位，把位索引写入目标。源为 0 时 ZF=1。常用于计算以 2 为底的对数。",
+      "syntax": "bsr dest, src",
+      "example": "bsr eax, ecx\njz all_zero",
+      "pseudocode": "if (ecx == 0) goto all_zero;\neax = index_of_highest_set_bit(ecx);"
+    },
+    {
+      "mnemonic": "POPCNT",
+      "category": "位扫描与原子操作",
+      "summary": "统计置位位数。",
+      "description": "POPCNT 统计源操作数中 1 的个数，写入目标。需要 SSE4.2 支持；软件实现通常用分治掩码或查表。",
+      "syntax": "popcnt dest, src",
+      "example": "popcnt rax, rcx\npopcnt eax, dword ptr [rdx]",
+      "pseudocode": "rax = popcount(rcx); // 置位个数"
+    },
+    {
+      "mnemonic": "LZCNT",
+      "category": "位扫描与原子操作",
+      "summary": "统计高位连续 0 的个数。",
+      "description": "LZCNT 返回源操作数最高位之前的 0 的个数。它需要 BMI1；不支持时与 BSR 编码冲突。",
+      "syntax": "lzcnt dest, src",
+      "example": "lzcnt rax, rcx",
+      "pseudocode": "rax = count_leading_zeros(rcx);"
+    },
+    {
+      "mnemonic": "TZCNT",
+      "category": "位扫描与原子操作",
+      "summary": "统计低位连续 0 的个数。",
+      "description": "TZCNT 返回源操作数最低置位位之前的 0 的个数。需要 BMI1，常用于对齐和位图扫描。",
+      "syntax": "tzcnt dest, src",
+      "example": "tzcnt rax, rcx",
+      "pseudocode": "rax = count_trailing_zeros(rcx);"
+    },
+    {
+      "mnemonic": "LOCK",
+      "category": "位扫描与原子操作",
+      "summary": "为下一条内存读改写指令加总线锁语义。",
+      "description": "LOCK 前缀让紧随的 ADD/SUB/AND/OR/XOR/INC/DEC/NEG/XADD/CMPXCHG/BTS 等内存操作成为原子操作。",
+      "syntax": "lock instruction",
+      "example": "lock inc dword ptr [rcx]\nlock xadd [r8], eax",
+      "pseudocode": "atomically { (*rcx)++; } // 多核间原子执行",
+      "notes": "LOCK 只对目标为内存的操作数有效；对寄存器使用会触发 #UD。"
+    },
+    {
+      "mnemonic": "XADD",
+      "category": "位扫描与原子操作",
+      "summary": "交换并相加。",
+      "description": "XADD 先交换目标与源，再把两者的和写入目标。配合 LOCK 是引用计数和原子累加的常用实现。",
+      "syntax": "xadd dest, src",
+      "example": "mov eax, 1\nlock xadd dword ptr [rcx], eax",
+      "pseudocode": "old = *rcx;\n*rcx += eax;\neax = old; // 原子交换并相加"
+    },
+    {
+      "mnemonic": "CMPXCHG",
+      "category": "位扫描与原子操作",
+      "summary": "比较并交换。",
+      "description": "CMPXCHG 比较累加器与目标：相等则把源写入目标并置 ZF=1，否则把目标读入累加器并清 ZF。LOCK 前缀可原子执行。",
+      "syntax": "cmpxchg dest, src",
+      "example": "mov eax, expected\nlock cmpxchg [rcx], edx\njne retry",
+      "pseudocode": "if (*rcx == eax) *rcx = edx;\nelse eax = *rcx; // 原子比较交换"
+    },
+    {
+      "mnemonic": "MFENCE",
+      "category": "系统与多媒体",
+      "summary": "全内存屏障。",
+      "description": "MFENCE 保证之前的内存读写对之后的操作可见，阻止重排。LFENCE 偏重读，SFENCE 偏重写。",
+      "syntax": "mfence\nlfence\nsfence",
+      "example": "mov [rcx], rax\nmfence\nmov rdx, [r8]",
+      "pseudocode": "Store(rcx, rax);\nmemory_barrier();\nrdx = Load(r8); // 保证读写顺序",
+      "aliases": [
+        "LFENCE",
+        "SFENCE"
+      ]
+    },
+    {
+      "mnemonic": "PAUSE",
+      "category": "系统与多媒体",
+      "summary": "自旋等待提示。",
+      "description": "PAUSE 告诉 CPU 当前处于自旋循环，可降低功耗并避免内存序惩罚。在超线程上也能减少流水线资源争用。",
+      "syntax": "pause",
+      "example": "spin:\nlock cmpxchg [rcx], edx\njne spin\npause\njmp spin",
+      "pseudocode": "while (!TryCas(rcx, edx)) { pause(); } // 自旋等待提示"
+    },
+    {
+      "mnemonic": "MOVAPS",
+      "category": "浮点与 SIMD",
+      "summary": "移动对齐的 128 位数据。",
+      "description": "MOVAPS 在 XMM 寄存器与 16 字节对齐内存之间移动 128 位数据，要求内存地址按 16 字节对齐，否则触发 #GP。",
+      "syntax": "movaps xmm, xmm/m128",
+      "example": "movaps xmm0, [rcx]      ; 地址必须 16 字节对齐\nmovaps [rdx], xmm0",
+      "pseudocode": "xmm0 = aligned_load(rcx, 16);\naligned_store(rdx, xmm0);",
+      "notes": "未对齐数据使用 MOVUPS；AVX 对应 VMOVAPS/VMOVUPS。"
+    },
+    {
+      "mnemonic": "MOVUPS",
+      "category": "浮点与 SIMD",
+      "summary": "移动未对齐的 128 位数据。",
+      "description": "MOVUPS 不要求内存对齐，适合处理任意地址的 128 位数据。对齐访问使用 MOVAPS 性能更好。",
+      "syntax": "movups xmm, xmm/m128",
+      "example": "movups xmm0, [rcx]\nmovups [rdx], xmm0",
+      "pseudocode": "xmm0 = unaligned_load(rcx);\nunaligned_store(rdx, xmm0);",
+      "aliases": [
+        "MOVDQU",
+        "MOVDQA"
+      ]
+    },
+    {
+      "mnemonic": "PXOR",
+      "category": "浮点与 SIMD",
+      "summary": "对 128 位数据按位异或。",
+      "description": "PXOR 对两个 XMM 寄存器逐位异或。pxor xmm0, xmm0 是清零整个 XMM 寄存器的常用写法。",
+      "syntax": "pxor xmm, xmm/m128",
+      "example": "pxor xmm0, xmm0      ; XMM0 = 0\npxor xmm1, xmm2",
+      "pseudocode": "xmm0 = xmm0 ^ xmm0; // 清零"
+    },
+    {
+      "mnemonic": "PADDD",
+      "category": "浮点与 SIMD",
+      "summary": "打包 32 位整数加法。",
+      "description": "PADDD 对两个 XMM 中的 4 个 32 位整数分别相加，结果按 32 位回绕。适合图像和数组的批量整数运算。",
+      "syntax": "paddd xmm, xmm/m128",
+      "example": "movdqu xmm0, [rsi]\npaddd xmm0, [rdx]\nmovdqu [rdi], xmm0",
+      "pseudocode": "for (i = 0; i < 4; i++) dst[i] = a[i] + b[i]; // 4 个 int32 并行相加",
+      "aliases": [
+        "PADDW",
+        "PADDB"
+      ]
+    },
+    {
+      "mnemonic": "MOVD",
+      "category": "浮点与 SIMD",
+      "summary": "在通用寄存器与 XMM 之间移动 32/64 位数据。",
+      "description": "MOVD 移动 32 位数据，MOVQ 移动 64 位数据。它们用于在标量运算和 SIMD 运算之间传递参数。",
+      "syntax": "movd xmm, r32/m32\nmovq xmm, r64/m64",
+      "example": "movd xmm0, eax\nmovq rax, xmm0",
+      "pseudocode": "xmm0 = eax;\nrax = xmm0; // 32/64 位与 XMM 互传",
+      "aliases": [
+        "MOVQ"
+      ]
+    },
+    {
+      "mnemonic": "CVTSI2SD",
+      "category": "浮点与 SIMD",
+      "summary": "把有符号整数转换为双精度浮点。",
+      "description": "CVTSI2SD 把 32/64 位整数转换为 double，写入 XMM 低 64 位。转换按当前 MXCSR 舍入模式取整。",
+      "syntax": "cvtsi2sd xmm, r32/r64",
+      "example": "cvtsi2sd xmm0, rax\nmovsd [rcx], xmm0    ; 把 double 结果存回内存",
+      "pseudocode": "xmm0 = (double)rax; // 整数转 double"
+    },
+    {
+      "mnemonic": "CVTTSD2SI",
+      "category": "浮点与 SIMD",
+      "summary": "把双精度浮点向零截断为有符号整数。",
+      "description": "CVTTSD2SI 把 double 转换为 int32/int64，小数部分直接丢弃（向零截断）。超出范围时返回最小值（0x80000000）。",
+      "syntax": "cvttsd2si r32/r64, xmm",
+      "example": "cvttsd2si rax, xmm0",
+      "pseudocode": "rax = (long)xmm0; // 向零截断取整",
+      "notes": "需要四舍五入语义时应使用 CVTSD2SI 并结合 MXCSR 设置。"
+    }
+  ]
+}

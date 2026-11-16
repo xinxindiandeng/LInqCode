@@ -1,0 +1,131 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Lp</AssemblyName>
+    <RootNamespace>Lp.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\Lp.UI\Assets\app.ico</ApplicationIcon>
+    <!-- 用户包只保留程序与稳定资源；符号单独进符号包。 -->
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    <AllowedReferenceRelatedFileExtensions>.pri</AllowedReferenceRelatedFileExtensions>
+    <!-- 默认精简包不携带转换示例库（347 个文件）；完整包用 -p:IncludeSampleLibrary=true。
+         开发期输出目录始终保留，便于直接调试示例库。 -->
+    <IncludeSampleLibrary Condition="'$(IncludeSampleLibrary)' == ''">false</IncludeSampleLibrary>
+    <SampleLibraryPublish Condition="'$(IncludeSampleLibrary)' == 'true'">PreserveNewest</SampleLibraryPublish>
+    <SampleLibraryPublish Condition="'$(SampleLibraryPublish)' == ''">Never</SampleLibraryPublish>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Lp.App.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Lp.Core\Lp.Core.csproj" />
+    <ProjectReference Include="..\Lp.Abstractions\Lp.Abstractions.csproj" />
+    <ProjectReference Include="..\Lp.Protocol\Lp.Protocol.csproj" />
+    <ProjectReference Include="..\Lp.Runtime\Lp.Runtime.csproj" />
+    <ProjectReference Include="..\Lp.UI\Lp.UI.csproj" />
+    <ProjectReference Include="..\Lp.Diagnostics\Lp.Diagnostics.csproj" />
+    <ProjectReference Include="..\Lp.Localization\Lp.Localization.csproj" />
+    <ProjectReference Include="..\Lp.Platform.Windows\Lp.Platform.Windows.csproj" />
+    <ProjectReference Include="..\Lp.PluginHost\Lp.PluginHost.csproj" />
+    <ProjectReference Include="..\Lp.Modularity\Lp.Modularity.csproj" />
+    <ProjectReference Include="..\Lp.Host\Lp.Host.csproj" />
+    <ProjectReference Include="..\Lp.Drivers.EFCore\Lp.Drivers.EFCore.csproj" />
+    <ProjectReference Include="..\Lp.Debugger\Lp.Debugger.csproj" />
+    <ProjectReference Include="..\Lp.AI\Lp.AI.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 只发布自研示例脚本；上游示例库导出包与整理文档仅作本地验证输入。 -->
+    <None Include="..\..\samples\*.linq" LinkBase="samples" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\samples\*.cs" LinkBase="samples" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- 已转换为本程序支持格式的示例库；发布与否由 IncludeSampleLibrary 控制。 -->
+    <None Include="..\..\samples\示例库\**\*.linq"
+          LinkBase="samples"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="$(SampleLibraryPublish)" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 示例插件只参与构建，不进入引用集；构建后复制到 plugins 根目录。 -->
+    <ProjectReference Include="..\..\samples\plugins\Sample.InsertTemplate\Sample.InsertTemplate.csproj"
+                      ReferenceOutputAssembly="false" />
+    <!-- 指令助手是独立 exe：只参与构建，不进入引用集，避免把工具程序集加载进主进程。 -->
+    <ProjectReference Include="..\Lp.InstructionAssistant\Lp.InstructionAssistant.csproj"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <Target Name="CopySamplePluginsToOutput" AfterTargets="Build">
+    <MSBuild Projects="..\..\samples\plugins\Sample.InsertTemplate\Sample.InsertTemplate.csproj"
+             Targets="Build"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir;PublishReadyToRun;PublishSingleFile"
+             Properties="Configuration=$(Configuration)" />
+    <MSBuild Projects="..\..\samples\plugins\Sample.InsertTemplate\Sample.InsertTemplate.csproj"
+             Targets="GetTargetPath"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir;PublishReadyToRun;PublishSingleFile"
+             Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_SamplePluginAssembly" />
+    </MSBuild>
+    <Copy SourceFiles="@(_SamplePluginAssembly)"
+          DestinationFolder="$(OutDir)plugins\Sample.InsertTemplate"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\..\samples\plugins\Sample.InsertTemplate\plugin.json"
+          DestinationFolder="$(OutDir)plugins\Sample.InsertTemplate"
+          SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopySamplePluginsToPublish" AfterTargets="Publish">
+    <MSBuild Projects="..\..\samples\plugins\Sample.InsertTemplate\Sample.InsertTemplate.csproj"
+             Targets="Build"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir;PublishReadyToRun;PublishSingleFile"
+             Properties="Configuration=$(Configuration)" />
+    <MSBuild Projects="..\..\samples\plugins\Sample.InsertTemplate\Sample.InsertTemplate.csproj"
+             Targets="GetTargetPath"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir;PublishReadyToRun;PublishSingleFile"
+             Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_SamplePluginAssembly" />
+    </MSBuild>
+    <Copy SourceFiles="@(_SamplePluginAssembly)"
+          DestinationFolder="$(PublishDir)plugins\Sample.InsertTemplate"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\..\samples\plugins\Sample.InsertTemplate\plugin.json"
+          DestinationFolder="$(PublishDir)plugins\Sample.InsertTemplate"
+          SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="TrimPublishPayload" AfterTargets="Publish">
+    <ItemGroup>
+      <_UnusedWebView2 Include="$(PublishDir)Microsoft.Web.WebView2.WinForms.*" />
+      <_KeepSatellite Include="$(PublishDir)zh-Hans\Lp.Localization.resources.dll" />
+      <_DropSatellite Include="$(PublishDir)zh-Hans\*" Exclude="@(_KeepSatellite)" />
+      <_StrayManifest Include="$(PublishDir)plugin.json" />
+    </ItemGroup>
+    <Delete Files="@(_UnusedWebView2);@(_DropSatellite);@(_StrayManifest)" />
+  </Target>
+  <Target Name="CopyInstructionAssistantToOutput" AfterTargets="Build">
+    <MSBuild Projects="..\Lp.InstructionAssistant\Lp.InstructionAssistant.csproj"
+             Targets="Build"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir;PublishReadyToRun;PublishSingleFile"
+             Properties="Configuration=$(Configuration)" />
+    <ItemGroup>
+      <_InstructionAssistantFiles Include="$(ArtifactsPath)\bin\Lp.InstructionAssistant\$(Configuration.ToLowerInvariant())\**\*.*"
+                                  Exclude="$(ArtifactsPath)\bin\Lp.InstructionAssistant\$(Configuration.ToLowerInvariant())\**\*.pdb;$(ArtifactsPath)\bin\Lp.InstructionAssistant\$(Configuration.ToLowerInvariant())\**\*.xml" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_InstructionAssistantFiles)"
+          DestinationFolder="$(OutDir)tools\Lp.InstructionAssistant\%(RecursiveDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyInstructionAssistantToPublish" AfterTargets="Publish">
+    <MSBuild Projects="..\Lp.InstructionAssistant\Lp.InstructionAssistant.csproj"
+             Targets="Build"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir;PublishReadyToRun;PublishSingleFile"
+             Properties="Configuration=$(Configuration)" />
+    <ItemGroup>
+      <_InstructionAssistantFiles Include="$(ArtifactsPath)\bin\Lp.InstructionAssistant\$(Configuration.ToLowerInvariant())\**\*.*"
+                                  Exclude="$(ArtifactsPath)\bin\Lp.InstructionAssistant\$(Configuration.ToLowerInvariant())\**\*.pdb;$(ArtifactsPath)\bin\Lp.InstructionAssistant\$(Configuration.ToLowerInvariant())\**\*.xml" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_InstructionAssistantFiles)"
+          DestinationFolder="$(PublishDir)tools\Lp.InstructionAssistant\%(RecursiveDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+</Project>

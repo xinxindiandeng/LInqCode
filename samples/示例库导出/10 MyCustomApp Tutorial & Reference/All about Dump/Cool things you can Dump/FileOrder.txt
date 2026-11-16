@@ -1,0 +1,19 @@
+Dumping 2-D arrays.linq
+Dumping Images, Bitmaps, JPEGs, PNGs, etc.linq
+Raw HTML (Util.RawHtml).linq
+Dumping XDocument and XElement XML.linq
+Dumping JsonDocument and JsonNode.linq
+Syntax highlighting.linq
+Dumping markdown & converting markdown to HTML.linq
+Latex formulae.linq
+Dumping Tasks.linq
+Dumping Tasks - sequence.linq
+IAsyncEnumerable and asynchronous streams.linq
+Dumping WPF controls.linq
+Dumping Windows Forms controls.linq
+Dynamic objects.linq
+ExpandoObject for dynamically building objects.linq
+ToExpando.linq
+ToExpando - forcing object expansion.linq
+Lazy and OnDemand.linq
+Roslyn Syntax Trees.linq

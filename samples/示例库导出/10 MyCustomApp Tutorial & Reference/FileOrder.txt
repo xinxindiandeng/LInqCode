@@ -1,0 +1,25 @@
+5-minute induction
+Essential UI Features
+AI Walkthrough
+References & Namespaces
+Script Properties
+All about Dump
+Charting with Chart()
+Using Advanced C# Features in LINQPad
+Runtime Services
+Using AI at Runtime
+Scripting and Automation Features
+Database Querying Features
+Exporting Data
+LINQPad Controls
+Fluent Reflection with Uncapsulate()
+Decompile and Disassemble
+Customization and Extensibility
+Using the Integrated Debugger
+Benchmarking Your Code
+xunit testing with LINQPad.linq
+Using LINQPad for demos and presentations.linq
+Including LINQPad samples in NuGet packages.linq
+Portable (xcopy) deployment.linq
+Code fix walkthrough.linq
+LINQPad GUI command-line arguments and switches.linq

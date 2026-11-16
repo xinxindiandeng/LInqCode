@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Lp.Debugger\Lp.Debugger.csproj" />
+    <ProjectReference Include="..\..\src\Lp.Abstractions\Lp.Abstractions.csproj" />
+    <!-- 真实链路验证：测试内编译查询，并由 netcoredbg 调试 Lp.Host 执行该查询。 -->
+    <ProjectReference Include="..\..\src\Lp.Core\Lp.Core.csproj" />
+    <ProjectReference Include="..\..\src\Lp.Runtime\Lp.Runtime.csproj" />
+    <ProjectReference Include="..\..\src\Lp.Host\Lp.Host.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,8 @@
+Static lambdas.linq
+Attributes on local functions.linq
+Skip localsinit.linq
+Function pointers.linq
+Function pointers - interop.linq
+Function pointers - maximizing interop performance.linq
+Function pointers - calling conventions.linq
+Function pointers - non-interop benchmark.linq

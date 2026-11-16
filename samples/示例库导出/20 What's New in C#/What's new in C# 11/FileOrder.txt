@@ -1,0 +1,19 @@
+Newlines in string interpolations.linq
+Raw string literals.linq
+Raw string literals - indentation removal.linq
+Raw string literals - interpolation.linq
+Raw string literals - escaping.linq
+UTF-8 string literals.linq
+List patterns.linq
+Required members.linq
+Required members - with constructors.linq
+Native-sized integers - recap.linq
+Native-sized integers - Breaking change to IntPtr.linq
+Checked and unchecked operators.linq
+Unsigned shift-right operator.linq
+Static abstract interface members.linq
+Static abstract interface members - operators.linq
+Generic math.linq
+Auto-default structs.linq
+File-local types.linq
+nameof enhancement.linq

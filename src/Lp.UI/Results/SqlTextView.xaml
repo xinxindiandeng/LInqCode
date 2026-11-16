@@ -1,0 +1,16 @@
+<UserControl x:Class="Lp.UI.Results.SqlTextView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <RichTextBox x:Name="Viewer"
+                 IsReadOnly="True"
+                 IsUndoEnabled="False"
+                 IsDocumentEnabled="False"
+                 BorderThickness="0"
+                 Background="{DynamicResource WindowBackgroundBrush}"
+                 Foreground="{DynamicResource ForegroundBrush}"
+                 FontFamily="Cascadia Mono, Consolas"
+                 FontSize="12"
+                 Padding="12"
+                 VerticalScrollBarVisibility="Auto"
+                 HorizontalScrollBarVisibility="Auto" />
+</UserControl>

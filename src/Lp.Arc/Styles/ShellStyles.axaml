@@ -1,0 +1,699 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:arc="https://github.com/AIDotNet/TKCode.Arc">
+
+  <!--
+    壳层样式：尺寸与 WPF 版 Themes/BaseTheme.xaml 对齐（标题栏按钮 46×38、图标按钮 28×22、
+    标签条 36 高、状态栏 11px 文字…），颜色一律走 Arc 设计令牌，
+    这样换主题不用改这里一行。
+  -->
+
+  <!--
+    少量颜色 Arc 令牌里没有对应项（例如「选中行」的浅蓝底），用主题字典补：
+    DynamicResource 会在切主题时重新查一遍，写死色值等于只对一种主题有效。
+  -->
+  <Styles.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="DisassemblySelectionBrush" Color="#FFCCE8FF" />
+          <SolidColorBrush x:Key="DisassemblyHoverBrush" Color="#FFEAEAEA" />
+          <!-- 语法关系图：节点=蓝、标记=红、琐碎=灰，与表格「种类」一列的观感对应（色值取自 WPF 浅色主题）。 -->
+          <SolidColorBrush x:Key="SyntaxGraphBackgroundBrush" Color="#FFFFFFFF" />
+          <SolidColorBrush x:Key="SyntaxGraphEdgeBrush" Color="#FFB9C9D8" />
+          <SolidColorBrush x:Key="SyntaxNodeFillBrush" Color="#FFEAF3FC" />
+          <SolidColorBrush x:Key="SyntaxNodeBorderBrush" Color="#FFA9CDEB" />
+          <SolidColorBrush x:Key="SyntaxNodeTextBrush" Color="#FF14406B" />
+          <SolidColorBrush x:Key="SyntaxTokenFillBrush" Color="#FFFDECEC" />
+          <SolidColorBrush x:Key="SyntaxTokenBorderBrush" Color="#FFEBB8B8" />
+          <SolidColorBrush x:Key="SyntaxTokenTextBrush" Color="#FFA31515" />
+          <SolidColorBrush x:Key="SyntaxTriviaFillBrush" Color="#FFF4F4F4" />
+          <SolidColorBrush x:Key="SyntaxTriviaBorderBrush" Color="#FFDCDCDC" />
+          <SolidColorBrush x:Key="SyntaxTriviaTextBrush" Color="#FF6E6E6E" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="DisassemblySelectionBrush" Color="#FF264F78" />
+          <SolidColorBrush x:Key="DisassemblyHoverBrush" Color="#FF37373D" />
+          <!-- 深色下节点用深海军蓝、标记用暗红，避免和编辑器底色糊在一起。 -->
+          <SolidColorBrush x:Key="SyntaxGraphBackgroundBrush" Color="#FF1E1E1E" />
+          <SolidColorBrush x:Key="SyntaxGraphEdgeBrush" Color="#FF4A5A6A" />
+          <SolidColorBrush x:Key="SyntaxNodeFillBrush" Color="#FF1B3A5C" />
+          <SolidColorBrush x:Key="SyntaxNodeBorderBrush" Color="#FF3E6E9E" />
+          <SolidColorBrush x:Key="SyntaxNodeTextBrush" Color="#FFBFDDF7" />
+          <SolidColorBrush x:Key="SyntaxTokenFillBrush" Color="#FF4A2226" />
+          <SolidColorBrush x:Key="SyntaxTokenBorderBrush" Color="#FF8A4A4A" />
+          <SolidColorBrush x:Key="SyntaxTokenTextBrush" Color="#FFE8A0A0" />
+          <SolidColorBrush x:Key="SyntaxTriviaFillBrush" Color="#FF2A2A2E" />
+          <SolidColorBrush x:Key="SyntaxTriviaBorderBrush" Color="#FF44444A" />
+          <SolidColorBrush x:Key="SyntaxTriviaTextBrush" Color="#FF9A9A9A" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Styles.Resources>
+
+  <!-- 标题栏按钮：46×38，指针悬停给一层柔和底，关闭按钮悬停变红（与 WPF 一致）。 -->
+  <Style Selector="Button.titleBar">
+    <Setter Property="Width" Value="46" />
+    <Setter Property="Height" Value="38" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Root"
+                Background="{TemplateBinding Background}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.titleBar:pointerover">
+    <Setter Property="Background" Value="{DynamicResource PanelAltBrush}" />
+  </Style>
+
+  <Style Selector="Button.titleBarClose:pointerover">
+    <Setter Property="Background" Value="{DynamicResource ErrorBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource WindowBackgroundBrush}" />
+  </Style>
+
+  <Style Selector="Button.titleBarClose:pointerover Path">
+    <Setter Property="Fill" Value="{DynamicResource WindowBackgroundBrush}" />
+  </Style>
+
+  <!-- 工具栏图标按钮：28×22（WPF 是 28×28，但那边工具栏行高 36，Arc 的字号更松，22 更贴。）。 -->
+  <Style Selector="Button.toolIcon">
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Root"
+                Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.toolIcon:pointerover">
+    <Setter Property="Background" Value="{DynamicResource PanelAltBrush}" />
+  </Style>
+
+  <Style Selector="Button.toolIcon:disabled">
+    <Setter Property="Opacity" Value="0.35" />
+  </Style>
+
+  <!-- 标签上的关闭钮：16×16，悬停才显形，免得撑大标签。 -->
+  <Style Selector="Button.tabClose">
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Root"
+                Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.tabClose:pointerover">
+    <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+  </Style>
+
+  <!--
+    文档标签：WPF 的激活标签是同底色的「白块」，与内容区连成一片。
+    这里保持同样的语义：选中 = 页面底色 + 三边细线，未选中 = 透明并把文字压暗。
+  -->
+  <Style Selector="Border.docTab">
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Padding" Value="10,0,6,0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="6,6,0,0" />
+  </Style>
+
+  <Style Selector="Border.docTab:pointerover">
+    <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+  </Style>
+
+  <Style Selector="Border.docTab.selected">
+    <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+  </Style>
+
+  <!--
+    未选中的标签只改「不透明度」，不改前景色：
+    颜色由窗口继承下来，换主题时自动跟着变；写死一个令牌色的话，
+    样式在解析期就把当时的色值钉住了，切到深色后未选中标签会暗成一团。
+  -->
+  <Style Selector="Border.docTab > StackPanel > TextBlock">
+    <Setter Property="Opacity" Value="0.62" />
+  </Style>
+
+  <Style Selector="Border.docTab.selected > StackPanel > TextBlock">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!-- 状态栏里的文字按钮（全部设置）：不固定宽高，内容有多宽就多宽。 -->
+  <Style Selector="Button.chromeButton">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="6,2" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Root"
+                Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.chromeButton:pointerover">
+    <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+  </Style>
+
+  <!-- 状态栏文字：11px，与 WPF 的 StatusBarTextStyle 一致。 -->
+  <Style Selector="TextBlock.statusText">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource StatusBarForegroundBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+  </Style>
+
+  <!-- 资源管理器的两个页签（我的脚本 / 示例）：下沿 2px 强调条，与 WPF SidebarTabStyle 同构。 -->
+  <Style Selector="ToggleButton.sidebarTab">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Padding" Value="10,5" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0,0,0,2" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Root"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="ToggleButton.sidebarTab:pointerover">
+    <Setter Property="Background" Value="{DynamicResource PanelAltBrush}" />
+  </Style>
+
+  <Style Selector="ToggleButton.sidebarTab:checked">
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+  </Style>
+
+  <!-- 状态栏开关：34×18 的跑道 + 14px 圆点，WPF SwitchToggleStyle 的同尺寸版本。 -->
+  <Style Selector="ToggleButton.switch">
+    <Setter Property="Width" Value="34" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid>
+          <Border Name="Track"
+                  CornerRadius="9"
+                  Background="{DynamicResource BorderBrush}" />
+          <Ellipse Name="Thumb"
+                   Width="14"
+                   Height="14"
+                   HorizontalAlignment="Left"
+                   Margin="2,0,0,0"
+                   Fill="{DynamicResource WindowBackgroundBrush}" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="ToggleButton.switch:checked /template/ Border#Track">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+  </Style>
+
+  <Style Selector="ToggleButton.switch:checked /template/ Ellipse#Thumb">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Margin" Value="0,0,2,0" />
+  </Style>
+
+  <!-- 分隔条：WPF 是「透明 5px + 居中 1px 线」。 -->
+  <Style Selector="GridSplitter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="GridSplitter.horizontal">
+    <Setter Property="Height" Value="5" />
+  </Style>
+
+  <Style Selector="GridSplitter.vertical">
+    <Setter Property="Width" Value="5" />
+  </Style>
+
+  <!-- 工具栏下拉：高 28，边框走 BorderSubtle，跟 WPF ToolbarComboBoxStyle 同尺寸。 -->
+  <Style Selector="ComboBox.toolbar">
+    <Setter Property="Height" Value="26" />
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!--
+    输出区页签：WPF 是 RadioButton + 圆角 3 的底。
+    未选中用 Opacity 而不是写死前景色——写死会在解析期把当时的色值钉住，切深色后文字几乎看不见。
+  -->
+  <Style Selector="Button.outputTab">
+    <Setter Property="Height" Value="22" />
+    <Setter Property="Margin" Value="2,0" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Opacity" Value="0.62" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.outputTab:pointerover">
+    <Setter Property="Background" Value="{DynamicResource PanelAltBrush}" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <Style Selector="Button.outputTab.selected">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource WindowBackgroundBrush}" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <!-- 输出区里的普通按钮（复制 / 导出 / 翻页）：比工具图标宽，高度与工具栏一致。 -->
+  <Style Selector="Button.outputButton">
+    <Setter Property="Height" Value="22" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.outputButton:pointerover">
+    <Setter Property="Background" Value="{DynamicResource PanelAltBrush}" />
+  </Style>
+
+  <!-- 反汇编/语法行的列表项：整行铺满、无边框，选中给一层浅底（与 WPF DisassemblyRowStyle 同观感）。 -->
+  <Style Selector="ListBox.disassembly ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <!-- 行内边距放在模板根上：方法标题要一条整宽底色，不能只染到文字后面。 -->
+  <Style Selector="Border.disassemblyRow">
+    <Setter Property="Padding" Value="10,1" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="Border.disassemblyRow.header">
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="Background" Value="{DynamicResource PanelAltBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,1" />
+  </Style>
+
+  <!--
+    标题行自带底色，会盖住 ListBoxItem 的选中/悬停底；这里按祖先伪类再染一次，
+    否则点方法标题时三栏都同步了、屏幕上却看不出选了哪一条。
+    悬停在前、选中在后，同时满足时选中优先。
+  -->
+  <Style Selector="ListBox.disassembly ListBoxItem:pointerover Border.disassemblyRow.header">
+    <Setter Property="Background" Value="{DynamicResource DisassemblyHoverBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.disassembly ListBoxItem:selected Border.disassemblyRow.header">
+    <Setter Property="Background" Value="{DynamicResource DisassemblySelectionBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.disassemblyGutter">
+    <Setter Property="FontFamily" Value="{DynamicResource MonoFontFamily}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="Margin" Value="0,0,8,0" />
+  </Style>
+
+  <Style Selector="TextBlock.disassemblyCode">
+    <Setter Property="FontFamily" Value="{DynamicResource MonoFontFamily}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
+  <Style Selector="TextBlock.disassemblyMnemonic">
+    <Setter Property="FontFamily" Value="{DynamicResource MonoFontFamily}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource DisassemblyHeaderBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="Margin" Value="0,0,10,0" />
+  </Style>
+
+  <Style Selector="TextBlock.disassemblyComment">
+    <Setter Property="FontFamily" Value="{DynamicResource MonoFontFamily}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontStyle" Value="Italic" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
+  <!-- 方法标题与「生成中/失败」提示：整行纯文本，不显示偏移和助记符列。 -->
+  <Style Selector="TextBlock.disassemblyPlain">
+    <Setter Property="FontFamily" Value="{DynamicResource MonoFontFamily}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
+  <Style Selector="TextBlock.disassemblyPlain.header">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource DisassemblyHeaderBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.disassemblyPlain.comment">
+    <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+    <Setter Property="FontStyle" Value="Italic" />
+  </Style>
+
+  <!--
+    选中态不能用 Arc 的 Accent 实心底：Arc 主题的 ListBoxItem 只换底色、不动前景色，
+    深色文字压在大面积强调蓝上，等宽指令行基本读不出来（实机截图里 C# 栏第一行就是这样）。
+    所以照 WPF 的 SelectionBrush 自己给两个主题各配一个浅底，前景色保持原样。
+  -->
+  <Style Selector="ListBox.disassembly ListBoxItem:pointerover">
+    <Setter Property="Background" Value="{DynamicResource DisassemblyHoverBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.disassembly ListBoxItem:selected">
+    <Setter Property="Background" Value="{DynamicResource DisassemblySelectionBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.disassembly ListBoxItem:selected:pointerover">
+    <Setter Property="Background" Value="{DynamicResource DisassemblySelectionBrush}" />
+  </Style>
+
+  <!-- 结果表格：行高与表头高度对齐 WPF DataGrid 的默认观感，横线走 BorderSubtle。 -->
+  <Style Selector="DataGrid.results">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="RowHeight" Value="24" />
+    <Setter Property="ColumnHeaderHeight" Value="28" />
+    <Setter Property="GridLinesVisibility" Value="Horizontal" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}" />
+  </Style>
+
+  <!--
+    语法树表格：行是自绘的（列宽固定、缩进用占位条），所以列表项不能带内边距，
+    选中态照反汇编栏用同一个浅底，免得深色文字压在强调蓝上读不出来。
+  -->
+  <Style Selector="ListBox.syntaxTree ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="ListBox.syntaxTree ListBoxItem:pointerover">
+    <Setter Property="Background" Value="{DynamicResource DisassemblyHoverBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.syntaxTree ListBoxItem:selected">
+    <Setter Property="Background" Value="{DynamicResource DisassemblySelectionBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.syntaxTree ListBoxItem:selected:pointerover">
+    <Setter Property="Background" Value="{DynamicResource DisassemblySelectionBrush}" />
+  </Style>
+
+  <!-- 语法页的视图模式（表格 / 并排 / 关系图）：一小段分段按钮，选中项用强调色填实。 -->
+  <Style Selector="RadioButton.syntaxMode">
+    <Setter Property="Height" Value="22" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="Margin" Value="1,0" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Root"
+                Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            VerticalAlignment="Center"
+                            HorizontalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="RadioButton.syntaxMode:pointerover">
+    <Setter Property="Background" Value="{DynamicResource PanelAltBrush}" />
+  </Style>
+
+  <Style Selector="RadioButton.syntaxMode:checked">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource WindowBackgroundBrush}" />
+  </Style>
+
+  <!-- 路径栏里的面包屑：看起来像链接、只有当行文字，不要边框和底色。 -->
+  <Style Selector="Button.link">
+    <Setter Property="Padding" Value="1,0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource StatusBarForegroundBrush}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.link:pointerover">
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+  </Style>
+
+  <!--
+    以下是「与 WPF 同一套控件观感」的通用样式：
+    菜单、右键菜单、提示、输入框、下拉、勾选、单选都只改颜色/字号/内边距，
+    模板仍交给 Arc / Fluent，避免为了对齐而复制一整套模板（那样跨平台主题适配会失控）。
+  -->
+  <Style Selector="Menu.topMenu">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="MenuItem">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Padding" Value="8,5" />
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+  </Style>
+
+  <!-- 顶部菜单项：WPF MenuBarButtonStyle 是 9,3 内边距 + 3 圆角。 -->
+  <Style Selector="Menu.topMenu > MenuItem">
+    <Setter Property="Padding" Value="9,3" />
+    <Setter Property="CornerRadius" Value="3" />
+  </Style>
+
+  <Style Selector="Menu.topMenu > MenuItem:pointerover">
+    <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+  </Style>
+
+  <Style Selector="Menu.topMenu > MenuItem:pressed">
+    <Setter Property="Background" Value="{DynamicResource SelectedItemBackgroundBrush}" />
+  </Style>
+
+  <Style Selector="Menu.topMenu > MenuItem:disabled">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+
+  <Style Selector="ContextMenu">
+    <Setter Property="Background" Value="{DynamicResource MenuPopupBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="4" />
+  </Style>
+
+  <Style Selector="MenuFlyoutPresenter">
+    <Setter Property="Background" Value="{DynamicResource MenuPopupBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="4" />
+  </Style>
+
+  <Style Selector="Separator">
+    <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+  </Style>
+
+  <Style Selector="ToolTip">
+    <Setter Property="Background" Value="{DynamicResource MenuPopupBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="FontSize" Value="11" />
+  </Style>
+
+  <Style Selector="TextBox">
+    <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="Padding" Value="6,3" />
+  </Style>
+
+  <Style Selector="ComboBox">
+    <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+
+  <Style Selector="CheckBox">
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+
+  <Style Selector="RadioButton">
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+
+  <!-- 分隔条：WPF 是「透明 5px + 居中 1px 线」，方向决定线怎么放。 -->
+  <Style Selector="GridSplitter.vertical">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid Background="Transparent">
+          <Border Width="1"
+                  Background="{DynamicResource BorderBrush}"
+                  HorizontalAlignment="Center" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="GridSplitter.horizontal">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid Background="Transparent">
+          <Border Height="1"
+                  Background="{DynamicResource BorderBrush}"
+                  VerticalAlignment="Center" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- 对话框按钮：与 WPF 版同样的中性按钮 + 强调主按钮，模板交给 Arc，只定观感。 -->
+  <Style Selector="Button.dialog">
+    <Setter Property="Background" Value="{DynamicResource PanelAltBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+    <Setter Property="Padding" Value="14,5" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="MinWidth" Value="88" />
+  </Style>
+
+  <Style Selector="Button.dialog:pointerover">
+    <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+  </Style>
+
+  <Style Selector="Button.dialogAccent">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+    <Setter Property="Padding" Value="14,5" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="MinWidth" Value="88" />
+  </Style>
+
+  <Style Selector="Button.dialogAccent:pointerover">
+    <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}" />
+  </Style>
+
+  <!-- 对话框三件套：标题 / 字段名 / 辅助说明。两个 AI 对话框与连接对话框共用，避免各写一套字号。 -->
+  <Style Selector="TextBlock.dialogTitle">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <Style Selector="TextBlock.fieldLabel">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.hint">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+  </Style>
+
+</Styles>

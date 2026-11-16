@@ -1,0 +1,24 @@
+{
+  "manifestVersion": 2,
+  "id": "sample.process-command",
+  "name": "Process Command Sample",
+  "version": "1.0.0",
+  "apiVersion": "1.0",
+  "kind": "process",
+  "unload": "idle",
+  "activation": ["onCommand:sample.uppercase"],
+  "publisher": "Lp Samples",
+  "description": "Runs a command in a separate process over a named pipe",
+  "entryExecutable": "Sample.ProcessCommand.exe",
+  "capabilities": ["commands"],
+  "permissions": ["process"],
+  "contributions": [
+    {
+      "kind": "commands",
+      "id": "sample.uppercase",
+      "textKey": "Plugin.ProcessSample.Uppercase",
+      "name": "Uppercase Script"
+    }
+  ],
+  "requires": { "host": ">=1.0 <2.0", "runtime": "net10.0" }
+}

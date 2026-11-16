@@ -1,0 +1,698 @@
+<Window x:Class="Lp.UI.Shell.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:Lp.UI.Localization"
+        xmlns:editor="clr-namespace:Lp.UI.Editor"
+        xmlns:results="clr-namespace:Lp.UI.Results"
+        xmlns:converters="clr-namespace:Lp.UI.Converters"
+        xmlns:schema="clr-namespace:Lp.UI.Schema"
+        xmlns:shell="clr-namespace:Lp.UI.Shell"
+        xmlns:chrome="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="{loc:Loc Key=App.Title}"
+        Icon="pack://application:,,,/Lp.UI;component/Assets/app.ico"
+        Width="1360"
+        Height="860"
+        MinWidth="900"
+        MinHeight="540"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource ForegroundBrush}"
+        FontFamily="Segoe UI, Microsoft YaHei UI"
+        FontSize="12"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+
+    <chrome:WindowChrome.WindowChrome>
+        <chrome:WindowChrome CaptionHeight="0"
+                             ResizeBorderThickness="6"
+                             GlassFrameThickness="0"
+                             CornerRadius="0"
+                             UseAeroCaptionButtons="False" />
+    </chrome:WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <converters:EmptyStringToVisibilityConverter x:Key="EmptyToVisible" />
+        <converters:EmptyStringToVisibilityConverter x:Key="NonEmptyToVisible" Invert="True" />
+        <converters:BooleanToVisibilityConverter x:Key="BoolToVisible" />
+        <converters:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVisible" />
+        <converters:NullToVisibilityConverter x:Key="NullToVisible" Invert="True" />
+        <converters:BooleanToResultRowHeightConverter x:Key="ResultRowHeight" />
+
+        <!-- 连接下拉：图标 + 名称，选中态和列表项共用同一个模板。
+             横向 StackPanel 按无限宽测量，TextTrimming 不会生效；用 Grid 星号列把文本宽度约束住。 -->
+        <DataTemplate x:Key="ConnectionItemTemplate">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Path Data="{StaticResource Icon.Database}"
+                      Style="{StaticResource SmallIconPathStyle}"
+                      Fill="{DynamicResource IconMutedBrush}"
+                      Margin="0,0,6,0"
+                      VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding Name}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="38" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="28" />
+        </Grid.RowDefinitions>
+
+        <!-- 自绘标题栏：应用图标 + 菜单 + 居中标题 + 全局搜索 + 窗口按钮 -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource TitleBarBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,0,1"
+                MouseLeftButtonDown="OnTitleBarMouseLeftButtonDown">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Image Grid.Column="0"
+                       Source="pack://application:,,,/Lp.UI;component/Assets/app-icon.png"
+                       Width="18"
+                       Height="18"
+                       Margin="12,0,8,0"
+                       VerticalAlignment="Center"
+                       ToolTip="{loc:Loc Key=App.Title}" />
+
+                <shell:MenuBar Grid.Column="1" VerticalAlignment="Center" />
+
+                <TextBlock Grid.Column="2"
+                           Text="{loc:Loc Key=App.Title}"
+                           IsHitTestVisible="False"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource MutedForegroundBrush}" />
+
+                <Border Grid.Column="3"
+                        chrome:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Width="252"
+                        Height="26"
+                        Margin="0,0,12,0"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource InputBackgroundBrush}"
+                        BorderBrush="{DynamicResource InputBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        ToolTip="{loc:Loc Key=Search.Placeholder}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Path Grid.Column="0"
+                              Data="{StaticResource Icon.Search}"
+                              Style="{StaticResource SmallIconPathStyle}"
+                              Fill="{DynamicResource MutedForegroundBrush}"
+                              Margin="8,0,2,0"
+                              VerticalAlignment="Center" />
+                        <TextBox Grid.Column="1"
+                                 x:Name="GlobalSearch"
+                                 Style="{StaticResource SearchTextBoxStyle}"
+                                 FontSize="11"
+                                 VerticalContentAlignment="Center"
+                                 KeyDown="OnGlobalSearchKeyDown" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{loc:Loc Key=Search.Placeholder}"
+                                   Margin="4,0,8,0"
+                                   VerticalAlignment="Center"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource MutedForegroundBrush}"
+                                   IsHitTestVisible="False"
+                                   Visibility="{Binding Text, ElementName=GlobalSearch, Converter={StaticResource EmptyToVisible}}" />
+                        <Button Grid.Column="2"
+                                x:Name="ClearSearchButton"
+                                Width="18"
+                                Height="18"
+                                Margin="0,0,2,0"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource CloseTabButtonStyle}"
+                                ToolTip="{loc:Loc Key=Search.Clear}"
+                                Click="OnClearGlobalSearchClick"
+                                Visibility="{Binding Text, ElementName=GlobalSearch, Converter={StaticResource NonEmptyToVisible}}">
+                            <Path Data="{StaticResource Icon.Close}"
+                                  Style="{StaticResource SmallIconPathStyle}"
+                                  Fill="{DynamicResource MutedForegroundBrush}"
+                                  Width="8"
+                                  Height="8" />
+                        </Button>
+                        <TextBlock Grid.Column="3"
+                                   Text="{loc:Loc Key=Search.Shortcut}"
+                                   Margin="2,0,8,0"
+                                   VerticalAlignment="Center"
+                                   FontSize="10"
+                                   Foreground="{DynamicResource MutedForegroundBrush}"
+                                   Visibility="{Binding Text, ElementName=GlobalSearch, Converter={StaticResource EmptyToVisible}}" />
+                    </Grid>
+                </Border>
+
+                <StackPanel Grid.Column="4"
+                            Orientation="Horizontal"
+                            chrome:WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button x:Name="MinimizeButton"
+                            Style="{StaticResource TitleBarButtonStyle}"
+                            Content="&#xE921;"
+                            ToolTip="{loc:Loc Key=Window.Minimize}"
+                            Click="OnMinimizeClick" />
+                    <Button x:Name="MaximizeButton"
+                            Style="{StaticResource TitleBarButtonStyle}"
+                            Content="&#xE922;"
+                            ToolTip="{loc:Loc Key=Window.Maximize}"
+                            Click="OnMaximizeClick" />
+                    <Button x:Name="CloseButton"
+                            Style="{StaticResource CloseTitleBarButtonStyle}"
+                            Content="&#xE8BB;"
+                            ToolTip="{loc:Loc Key=Window.Close}"
+                            Click="OnCloseClick" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 主区域 -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{Binding ExplorerColumnWidth, Mode=TwoWay}" MinWidth="220" />
+                <ColumnDefinition Width="5" />
+                <ColumnDefinition Width="*" MinWidth="420" />
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0"
+                  Background="{DynamicResource PanelBrush}"
+                  Visibility="{Binding IsExplorerVisible, Converter={StaticResource BoolToVisible}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" MinHeight="140" />
+                    <RowDefinition Height="5" />
+                    <RowDefinition Height="*" MinHeight="150" />
+                </Grid.RowDefinitions>
+
+                <schema:SchemaTreeView x:Name="SchemaView"
+                                       Grid.Row="0"
+                                       Connections="{Binding Connections}"
+                                       SelectedConnection="{Binding SelectedConnection, Mode=TwoWay}"
+                                       Loader="{Binding SchemaLoader}"
+                                       NodeActivated="OnSchemaNodeActivated" />
+
+                <GridSplitter Grid.Row="1"
+                              Style="{StaticResource HorizontalSplitterStyle}"
+                              ResizeBehavior="PreviousAndNext" />
+
+                <Grid Grid.Row="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Background="{DynamicResource PanelAltBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="0,1,0,1">
+                        <StackPanel Orientation="Horizontal" Margin="4,0">
+                            <RadioButton Content="{loc:Loc Key=Explorer.MyScripts}"
+                                         Style="{StaticResource SidebarTabStyle}"
+                                         GroupName="ExplorerMode"
+                                         IsChecked="{Binding IsMyScripts, Mode=OneWay}"
+                                         Command="{Binding ShowMyScriptsCommand}"
+                                         Padding="10,5" />
+                            <RadioButton Content="{loc:Loc Key=Explorer.Samples}"
+                                         Style="{StaticResource SidebarTabStyle}"
+                                         GroupName="ExplorerMode"
+                                         IsChecked="{Binding IsSamples, Mode=OneWay}"
+                                         Command="{Binding ShowSamplesCommand}"
+                                         Padding="10,5" />
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Grid.Row="1" Margin="8,5,8,3">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button Command="{Binding OpenScriptsFolderCommand}"
+                                Style="{StaticResource ToolButtonStyle}"
+                                Padding="6,3"
+                                FontSize="11"
+                                ToolTip="{loc:Loc Key=Explorer.OpenFolder}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource Icon.FolderOpen}"
+                                      Style="{StaticResource SmallIconPathStyle}"
+                                      Fill="{DynamicResource FolderBrush}"
+                                      Margin="0,0,6,0"
+                                      VerticalAlignment="Center" />
+                                <TextBlock Text="{loc:Loc Key=Explorer.OpenFolder}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock Grid.Column="2"
+                                   Text="{loc:Loc Key=Explorer.DoubleClickHint}"
+                                   FontSize="11"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource MutedForegroundBrush}" />
+                    </Grid>
+
+                    <TreeView x:Name="ExplorerTree"
+                              Grid.Row="2"
+                              ItemsSource="{Binding ExplorerItems}"
+                              Background="Transparent"
+                              BorderThickness="0"
+                              Padding="2,0,2,6"
+                              MouseDoubleClick="OnExplorerDoubleClick">
+                        <TreeView.ItemContainerStyle>
+                            <Style TargetType="TreeViewItem">
+                                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                <Setter Property="Padding" Value="1,3" />
+                            </Style>
+                        </TreeView.ItemContainerStyle>
+                        <TreeView.ItemTemplate>
+                            <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                                <StackPanel Orientation="Horizontal" ToolTip="{Binding Path}">
+                                    <Path Data="{Binding IconKey, Converter={StaticResource IconGeometry}}"
+                                          Fill="{Binding IconBrushKey, Converter={StaticResource IconBrush}}"
+                                          Width="14"
+                                          Height="14"
+                                          Stretch="Uniform"
+                                          Margin="0,0,6,0"
+                                          VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </HierarchicalDataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>
+                </Grid>
+            </Grid>
+
+            <GridSplitter Grid.Column="1"
+                          Style="{StaticResource VerticalSplitterStyle}"
+                          Visibility="{Binding IsExplorerVisible, Converter={StaticResource BoolToVisible}}" />
+
+            <TabControl Grid.Column="2"
+                        x:Name="DocumentTabs"
+                        ItemsSource="{Binding Tabs}"
+                        SelectedItem="{Binding SelectedTab}"
+                        Style="{StaticResource DocumentTabControlStyle}">
+                <TabControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource Icon.File}"
+                                  Style="{StaticResource SmallIconPathStyle}"
+                                  Fill="{DynamicResource FileCodeBrush}"
+                                  Margin="0,0,6,0"
+                                  VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Title}" FontSize="12" VerticalAlignment="Center" />
+                            <Button Style="{StaticResource CloseTabButtonStyle}"
+                                    Margin="7,0,0,0"
+                                    ToolTip="{loc:Loc Key=Tab.Close}"
+                                    Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                    CommandParameter="{Binding}">
+                                <Path Data="{StaticResource Icon.Close}"
+                                      Style="{StaticResource SmallIconPathStyle}"
+                                      Width="8"
+                                      Height="8" />
+                            </Button>
+                        </StackPanel>
+                    </DataTemplate>
+                </TabControl.ItemTemplate>
+                <TabControl.ContentTemplate>
+                    <DataTemplate>
+                        <Grid Background="{DynamicResource EditorBackgroundBrush}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" MinHeight="120" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="{Binding IsResultsPanelShown, Converter={StaticResource ResultRowHeight}}" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <!-- 查询工具栏 -->
+                            <Border Grid.Row="0"
+                                    Background="{DynamicResource ToolbarBackgroundBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="0,0,0,1">
+                                <Grid Margin="6,4,8,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Button Grid.Column="0"
+                                            Style="{StaticResource IconButtonStyle}"
+                                            ToolTip="{loc:Loc Key=Toolbar.Run}"
+                                            Command="{Binding DataContext.RunCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                        <Path Data="{StaticResource Icon.Play}"
+                                              Style="{StaticResource IconPathStyle}"
+                                              Fill="{DynamicResource RunBrush}" />
+                                    </Button>
+                                    <Button Grid.Column="1"
+                                            Style="{StaticResource IconButtonStyle}"
+                                            ToolTip="{loc:Loc Key=Toolbar.Cancel}"
+                                            Command="{Binding DataContext.CancelCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                        <Path Data="{StaticResource Icon.Stop}"
+                                              Style="{StaticResource IconPathStyle}"
+                                              Fill="{DynamicResource StopBrush}" />
+                                    </Button>
+                                    <Button Grid.Column="2"
+                                            Style="{StaticResource IconButtonStyle}"
+                                            ToolTip="{loc:Loc Key=Toolbar.Debug}"
+                                            Command="{Binding DataContext.StartDebugCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                        <Path Data="{StaticResource Icon.Bug}"
+                                              Style="{StaticResource IconPathStyle}"
+                                              Fill="{DynamicResource WarningBrush}" />
+                                    </Button>
+                                    <Button Grid.Column="8"
+                                            Style="{StaticResource IconButtonStyle}"
+                                            ToolTip="{loc:Loc Key=Toolbar.Assistants}"
+                                            Click="OnAssistantsMenuClick">
+                                        <Path Data="{StaticResource Icon.Syntax}"
+                                              Style="{StaticResource IconPathStyle}"
+                                              Fill="{DynamicResource MutedForegroundBrush}" />
+                                        <Button.ContextMenu>
+                                            <!-- 菜单从图标按钮继承 Segoe MDL2 字体，必须显式指回正文字体。 -->
+                                            <ContextMenu FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="12">
+                                                <ContextMenu.ItemContainerStyle>
+                                                    <Style TargetType="MenuItem">
+                                                        <Setter Property="Header" Value="{Binding Title}" />
+                                                        <Setter Property="Command" Value="{Binding Command}" />
+                                                    </Style>
+                                                </ContextMenu.ItemContainerStyle>
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                    </Button>
+                                    <Button Grid.Column="9"
+                                            Style="{StaticResource IconButtonStyle}"
+                                            ToolTip="{loc:Loc Key=Toolbar.Grid}"
+                                            Click="OnShowGridClick">
+                                        <Path Data="{StaticResource Icon.Grid}"
+                                              Style="{StaticResource IconPathStyle}"
+                                              Fill="{DynamicResource MutedForegroundBrush}" />
+                                    </Button>
+                                    <Border Grid.Column="3"
+                                            Width="1"
+                                            Margin="8,7"
+                                            Background="{DynamicResource BorderBrush}" />
+
+                                    <TextBlock Grid.Column="4"
+                                               Text="{loc:Loc Key=Toolbar.Language}"
+                                               VerticalAlignment="Center"
+                                               Margin="2,0,6,0"
+                                               Foreground="{DynamicResource MutedForegroundBrush}" />
+                                    <ComboBox Grid.Column="5"
+                                              Width="126"
+                                              Style="{StaticResource ToolbarComboBoxStyle}"
+                                              ItemsSource="{x:Static shell:QueryTabViewModel.LanguageOptions}"
+                                              SelectedItem="{Binding Language, Mode=TwoWay}" />
+                                    <TextBlock Grid.Column="6"
+                                               Text=".NET"
+                                               VerticalAlignment="Center"
+                                               Margin="10,0,6,0"
+                                               Foreground="{DynamicResource MutedForegroundBrush}"
+                                               Visibility="{Binding IsFrameworkSelectorVisible, Converter={StaticResource BoolToVisible}}" />
+                                    <ComboBox Grid.Column="7"
+                                              Width="132"
+                                              Style="{StaticResource ToolbarComboBoxStyle}"
+                                              ItemsSource="{x:Static shell:QueryTabViewModel.RuntimeOptions}"
+                                              DisplayMemberPath="DisplayLabel"
+                                              SelectedItem="{Binding Runtime, Mode=TwoWay}"
+                                              ToolTip="{loc:Loc Key=Toolbar.RuntimeTip}"
+                                              Visibility="{Binding IsFrameworkSelectorVisible, Converter={StaticResource BoolToVisible}}" />
+                                    <Grid Grid.Column="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{loc:Loc Key=Toolbar.Connection}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="12,0,4,0"
+                                                   Foreground="{DynamicResource MutedForegroundBrush}" />
+                                        <Grid Grid.Column="1">
+                                            <!-- 星号列里的 Stretch 元素被 MaxWidth 限制后会居中排列，
+                                                 而占位文本左对齐，导致文字跑到下拉框外面；显式左对齐让两者重合。 -->
+                                            <ComboBox MinWidth="180"
+                                                      MaxWidth="320"
+                                                      HorizontalAlignment="Left"
+                                                      Style="{StaticResource ToolbarComboBoxStyle}"
+                                                      ItemsSource="{Binding DataContext.Connections, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                      SelectedItem="{Binding DataContext.SelectedConnection, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}"
+                                                      ItemTemplate="{StaticResource ConnectionItemTemplate}"
+                                                      ToolTip="{loc:Loc Key=Toolbar.ConnectionTip}" />
+                                            <TextBlock Text="{loc:Loc Key=Schema.NoConnection}"
+                                                       Margin="10,0,24,0"
+                                                       VerticalAlignment="Center"
+                                                       FontSize="12"
+                                                       Foreground="{DynamicResource MutedForegroundBrush}"
+                                                       IsHitTestVisible="False"
+                                                       Visibility="{Binding DataContext.SelectedConnection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource NullToVisible}}" />
+                                        </Grid>
+                                        <Button Grid.Column="2"
+                                                Style="{StaticResource IconButtonStyle}"
+                                                Margin="4,0,0,0"
+                                                ToolTip="{loc:Loc Key=Toolbar.ClearConnection}"
+                                                Click="OnClearConnectionClick">
+                                            <Path Data="{StaticResource Icon.Close}"
+                                                  Style="{StaticResource SmallIconPathStyle}" />
+                                        </Button>
+                                        <Button Grid.Column="3"
+                                                x:Name="QueryMoreButton"
+                                                Style="{StaticResource IconButtonStyle}"
+                                                Click="OnConnectionMenuClick"
+                                                ToolTip="{loc:Loc Key=Toolbar.ConnectionMenu}">
+                                            <Path Data="{StaticResource Icon.ChevronDown}"
+                                                  Style="{StaticResource SmallIconPathStyle}" />
+                                        </Button>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+
+                            <editor:CodeEditor Grid.Row="1"
+                                               Text="{Binding Code, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                               Document="{Binding Document, Mode=OneWay}"
+                                               SemanticService="{Binding DataContext.SemanticService, RelativeSource={RelativeSource AncestorType=Window}}"
+                                               Placeholder="{loc:Loc Key=Editor.Placeholder}"
+                                               WordWrap="{Binding DataContext.WordWrap, RelativeSource={RelativeSource AncestorType=Window}}"
+                                               EditorFontSize="{Binding DataContext.EditorFontSize, RelativeSource={RelativeSource AncestorType=Window}}"
+                                               Breakpoints="{Binding Breakpoints}"
+                                               VerifiedBreakpoints="{Binding VerifiedBreakpoints}"
+                                               ExecutionLine="{Binding ExecutionLine, Mode=OneWay}"
+                                               NavigationLine="{Binding NavigationLine, Mode=OneWay}"
+                                               CaretPositionChanged="OnCaretPositionChanged" />
+
+                            <GridSplitter Grid.Row="2"
+                                          Height="5"
+                                          Style="{StaticResource HorizontalSplitterStyle}"
+                                          Visibility="{Binding IsResultsPanelShown, Converter={StaticResource BoolToVisible}}" />
+
+                            <results:ResultsView Grid.Row="3"
+                                                 Chunks="{Binding Chunks}"
+                                                 IsRunning="{Binding IsRunning}"
+                                                 AiServices="{Binding DataContext.AiPanelServices, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                 SyntaxSpanSelected="OnSyntaxSpanSelected"
+                                                 AiPromptRequested="OnAiPromptRequested"
+                                                 Visibility="{Binding IsResultsPanelShown, Converter={StaticResource BoolToVisible}}" />
+
+                            <Border Grid.Row="4"
+                                    Background="{DynamicResource PanelAltBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="0,1,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="10,2">
+                                    <TextBlock Text="{Binding DataContext.EditorStatusText, RelativeSource={RelativeSource AncestorType=Window}}"
+                                               FontSize="11"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource MutedForegroundBrush}" />
+                                    <Path Data="{StaticResource Icon.File}"
+                                          Style="{StaticResource SmallIconPathStyle}"
+                                          Fill="{DynamicResource MutedForegroundBrush}"
+                                          Width="10"
+                                          Height="10"
+                                          Margin="6,0,0,0"
+                                          VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </DataTemplate>
+                </TabControl.ContentTemplate>
+            </TabControl>
+        </Grid>
+
+        <!-- 全局状态栏 -->
+        <Border Grid.Row="2"
+                Background="{DynamicResource StatusStripBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,1,0,0">
+            <Grid Margin="10,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding StatusText}" Style="{StaticResource StatusBarTextStyle}" />
+                    <TextBlock Text="{Binding ElapsedText}"
+                               Style="{StaticResource StatusBarTextStyle}"
+                               Margin="14,0,0,0"
+                               Opacity="0.75" />
+                </StackPanel>
+
+                <TextBlock Grid.Column="1"
+                           Text="{loc:Loc Key=Status.HotReload}"
+                           Style="{StaticResource StatusBarTextStyle}"
+                           Margin="0,0,6,0" />
+                <ToggleButton Grid.Column="2"
+                              Style="{StaticResource SwitchToggleStyle}"
+                              IsChecked="{Binding HotReload, Mode=TwoWay}"
+                              Margin="0,0,16,0" />
+
+                <TextBlock Grid.Column="3"
+                           Text="{loc:Loc Key=Status.WordWrap}"
+                           Style="{StaticResource StatusBarTextStyle}"
+                           Margin="0,0,6,0" />
+                <ToggleButton Grid.Column="4"
+                              Style="{StaticResource SwitchToggleStyle}"
+                              IsChecked="{Binding WordWrap, Mode=TwoWay}"
+                              Margin="0,0,16,0" />
+
+                <TextBlock Grid.Column="5"
+                           Text="{loc:Loc Key=Status.DarkMode}"
+                           Style="{StaticResource StatusBarTextStyle}"
+                           Margin="0,0,6,0" />
+                <StackPanel Grid.Column="6" Orientation="Horizontal">
+                    <ToggleButton Style="{StaticResource SwitchToggleStyle}"
+                                  IsChecked="{Binding IsDarkTheme, Mode=OneWay}"
+                                  Command="{Binding ToggleThemeCommand}"
+                                  Margin="0,0,14,0" />
+                    <Button Command="{Binding OptionsCommand}"
+                            Style="{StaticResource LinkButtonStyle}"
+                            FontSize="11"
+                            Padding="2,0"
+                            ToolTip="{loc:Loc Key=Status.AllSettings}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource Icon.Settings}"
+                                  Style="{StaticResource SmallIconPathStyle}"
+                                  Fill="{DynamicResource MutedForegroundBrush}"
+                                  Margin="0,0,5,0"
+                                  VerticalAlignment="Center" />
+                            <TextBlock Text="{loc:Loc Key=Status.AllSettings}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!--
+            连接管理菜单：代码里按需打开并把 PlacementTarget 指向工具栏的 chevron。
+            放在窗口根节点而不是工具栏模板里，是为了拿到稳定的字段引用和 MainViewModel 的命令。
+        -->
+        <Popup x:Name="ConnectionMenuPopup"
+               Placement="Bottom"
+               HorizontalOffset="-182"
+               StaysOpen="False"
+               AllowsTransparency="True"
+               PopupAnimation="Fade">
+            <Border Width="210"
+                    Margin="0,4,0,0"
+                    Padding="6"
+                    Background="{DynamicResource MenuPopupBackgroundBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    SnapsToDevicePixels="True">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.2" Color="#000000" />
+                </Border.Effect>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="8,4,8,6">
+                        <Path Data="{StaticResource Icon.Database}"
+                              Style="{StaticResource SmallIconPathStyle}"
+                              Fill="{DynamicResource MutedForegroundBrush}"
+                              Margin="0,0,6,0"
+                              VerticalAlignment="Center" />
+                        <TextBlock Text="{loc:Loc Key=Toolbar.ConnectionMenu}"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource MutedForegroundBrush}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Button Style="{StaticResource PopupMenuButtonStyle}"
+                            Command="{Binding AddConnectionCommand}"
+                            Click="OnConnectionMenuActionClick">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource Icon.Add}"
+                                  Style="{StaticResource MutedIconPathStyle}"
+                                  Margin="0,0,8,0"
+                                  VerticalAlignment="Center" />
+                            <TextBlock Text="{loc:Loc Key=Schema.AddConnection}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource PopupMenuButtonStyle}"
+                            Command="{Binding EditConnectionCommand}"
+                            Click="OnConnectionMenuActionClick">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource Icon.Edit}"
+                                  Style="{StaticResource MutedIconPathStyle}"
+                                  Margin="0,0,8,0"
+                                  VerticalAlignment="Center" />
+                            <TextBlock Text="{loc:Loc Key=Schema.EditConnection}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource PopupMenuButtonStyle}"
+                            Command="{Binding DeleteConnectionCommand}"
+                            Click="OnConnectionMenuActionClick">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource Icon.Trash}"
+                                  Style="{StaticResource MutedIconPathStyle}"
+                                  Margin="0,0,8,0"
+                                  VerticalAlignment="Center" />
+                            <TextBlock Text="{loc:Loc Key=Schema.DeleteConnection}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Border Height="1"
+                            Margin="6,4"
+                            Background="{DynamicResource BorderBrush}" />
+                    <Button Style="{StaticResource PopupMenuButtonStyle}"
+                            Command="{Binding RefreshSchemaCommand}"
+                            Click="OnConnectionMenuActionClick">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource Icon.Refresh}"
+                                  Style="{StaticResource MutedIconPathStyle}"
+                                  Margin="0,0,8,0"
+                                  VerticalAlignment="Center" />
+                            <TextBlock Text="{loc:Loc Key=Schema.Refresh}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Grid>
+</Window>

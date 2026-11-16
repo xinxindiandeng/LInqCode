@@ -1,0 +1,22 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+    <Version>0.1.0</Version>
+    <Company>Lp</Company>
+    <Product>Lp Query Workbench</Product>
+    <NeutralLanguage>en</NeutralLanguage>
+    <SatelliteResourceLanguages>en;zh-Hans</SatelliteResourceLanguages>
+    <!-- 分析器噪声：本仓库以功能与结构验收为主，规则通过评审而非全量 NoWarn 放行。 -->
+    <!-- WPF0001：ThemeMode 为预览 API，本项目有意用它同步 Fluent 控件主题。 -->
+    <NoWarn>$(NoWarn);WPF0001;CA1000;CA1002;CA1031;CA1054;CA1056;CA1062;CA1303;CA1305;CA1307;CA1310;CA1720;CA1721;CA1724;CA1812;CA1822;CA1845;CA1846;CA1848;CA1859;CA1860;CA1861;CA1873;CA2000;CA2007;CA2254;IDE0058;IDE0060;IDE0063;IDE0290</NoWarn>
+  </PropertyGroup>
+</Project>

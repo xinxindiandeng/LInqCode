@@ -1,0 +1,2192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="App.Title" xml:space="preserve">
+    <value>LINQPad 复刻</value>
+  </data>
+  <data name="App.Untitled" xml:space="preserve">
+    <value>无标题</value>
+  </data>
+  <data name="Menu.File" xml:space="preserve">
+    <value>文件(_F)</value>
+  </data>
+  <data name="Menu.File.New" xml:space="preserve">
+    <value>新建查询</value>
+  </data>
+  <data name="Menu.File.Open" xml:space="preserve">
+    <value>打开查询...</value>
+  </data>
+  <data name="Menu.File.Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Menu.File.SaveAs" xml:space="preserve">
+    <value>另存为...</value>
+  </data>
+  <data name="Menu.File.Exit" xml:space="preserve">
+    <value>退出</value>
+  </data>
+  <data name="Menu.Edit" xml:space="preserve">
+    <value>编辑(_E)</value>
+  </data>
+  <data name="Menu.Edit.Undo" xml:space="preserve">
+    <value>撤销</value>
+  </data>
+  <data name="Menu.Edit.Redo" xml:space="preserve">
+    <value>重做</value>
+  </data>
+  <data name="Menu.Edit.Cut" xml:space="preserve">
+    <value>剪切</value>
+  </data>
+  <data name="Menu.Edit.Copy" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="Menu.Edit.Paste" xml:space="preserve">
+    <value>粘贴</value>
+  </data>
+  <data name="Menu.View" xml:space="preserve">
+    <value>视图(_V)</value>
+  </data>
+  <data name="Menu.View.Explorer" xml:space="preserve">
+    <value>资源管理器</value>
+  </data>
+  <data name="Menu.View.Results" xml:space="preserve">
+    <value>结果</value>
+  </data>
+  <data name="Menu.View.HideResults" xml:space="preserve">
+    <value>隐藏结果面板</value>
+  </data>
+  <data name="Menu.View.ShowResults" xml:space="preserve">
+    <value>显示结果面板</value>
+  </data>
+  <data name="Menu.Run" xml:space="preserve">
+    <value>查询(_Q)</value>
+  </data>
+  <data name="Menu.Run.Execute" xml:space="preserve">
+    <value>运行 (F5)</value>
+  </data>
+  <data name="Menu.Run.Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Menu.Tools" xml:space="preserve">
+    <value>工具(_T)</value>
+  </data>
+  <data name="Menu.Tools.Options" xml:space="preserve">
+    <value>选项...</value>
+  </data>
+  <data name="Menu.Tools.CommandPalette" xml:space="preserve">
+    <value>命令面板...</value>
+  </data>
+  <data name="Menu.Tools.InstructionAssistant" xml:space="preserve">
+    <value>指令助手</value>
+  </data>
+  <data name="Toolbar.InstructionAssistant" xml:space="preserve">
+    <value>指令助手</value>
+  </data>
+  <data name="Toolbar.Assistants" xml:space="preserve">
+    <value>辅助工具</value>
+  </data>
+  <data name="InstructionAssistant.WindowTitle" xml:space="preserve">
+    <value>指令助手</value>
+  </data>
+  <data name="Tool.Launched" xml:space="preserve">
+    <value>已启动{0}。</value>
+  </data>
+  <data name="Tool.LaunchFailed" xml:space="preserve">
+    <value>无法启动{0}：找不到程序文件。</value>
+  </data>
+  <data name="InstructionAssistant.SearchHint" xml:space="preserve">
+    <value>搜索指令、分类或说明</value>
+  </data>
+  <data name="InstructionAssistant.AllSets" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="InstructionAssistant.Empty" xml:space="preserve">
+    <value>没有匹配的指令</value>
+  </data>
+  <data name="InstructionAssistant.EmptyDetail" xml:space="preserve">
+    <value>输入关键字搜索 IL 或 x64 指令</value>
+  </data>
+  <data name="InstructionAssistant.Count" xml:space="preserve">
+    <value>共 {0} 条</value>
+  </data>
+  <data name="InstructionAssistant.Syntax" xml:space="preserve">
+    <value>用法</value>
+  </data>
+  <data name="InstructionAssistant.Example" xml:space="preserve">
+    <value>示例</value>
+  </data>
+  <data name="InstructionAssistant.Walkthrough" xml:space="preserve">
+    <value>示例讲解</value>
+  </data>
+  <data name="InstructionAssistant.Pseudocode" xml:space="preserve">
+    <value>伪代码</value>
+  </data>
+  <data name="InstructionAssistant.Notes" xml:space="preserve">
+    <value>备注</value>
+  </data>
+  <data name="InstructionAssistant.Aliases" xml:space="preserve">
+    <value>别名</value>
+  </data>
+  <data name="InstructionAssistant.CopyExample" xml:space="preserve">
+    <value>复制示例</value>
+  </data>
+  <data name="InstructionAssistant.Copied" xml:space="preserve">
+    <value>已复制到剪贴板</value>
+  </data>
+  <data name="InstructionAssistant.CopyFailed" xml:space="preserve">
+    <value>复制失败</value>
+  </data>
+  <data name="InstructionAssistant.Set.Il" xml:space="preserve">
+    <value>IL</value>
+  </data>
+  <data name="InstructionAssistant.Set.X64" xml:space="preserve">
+    <value>x64</value>
+  </data>
+  <data name="CommandPalette.Empty" xml:space="preserve">
+    <value>没有匹配的命令</value>
+  </data>
+  <data name="Menu.Help" xml:space="preserve">
+    <value>帮助(_H)</value>
+  </data>
+  <data name="Menu.Help.About" xml:space="preserve">
+    <value>关于</value>
+  </data>
+  <data name="Toolbar.New" xml:space="preserve">
+    <value>新建</value>
+  </data>
+  <data name="Toolbar.Open" xml:space="preserve">
+    <value>打开</value>
+  </data>
+  <data name="Toolbar.Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Toolbar.Run" xml:space="preserve">
+    <value>运行</value>
+  </data>
+  <data name="Toolbar.Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Explorer.Schema" xml:space="preserve">
+    <value>架构</value>
+  </data>
+  <data name="Explorer.MyScripts" xml:space="preserve">
+    <value>我的脚本</value>
+  </data>
+  <data name="Explorer.Samples" xml:space="preserve">
+    <value>示例</value>
+  </data>
+  <data name="Explorer.NoConnection" xml:space="preserve">
+    <value>未选择连接</value>
+  </data>
+  <data name="Explorer.EmptyFolder" xml:space="preserve">
+    <value>（空）</value>
+  </data>
+  <data name="Explorer.Untitled" xml:space="preserve">
+    <value>脚本 {0}</value>
+  </data>
+  <data name="Editor.Status.LineColumn" xml:space="preserve">
+    <value>行 {0}，列 {1}</value>
+  </data>
+  <data name="Editor.Placeholder" xml:space="preserve">
+    <value>// 在此编写 C#，按 F5 运行。例如：1 + 1</value>
+  </data>
+  <data name="Results.Empty" xml:space="preserve">
+    <value>运行查询后，结果将显示在这里。</value>
+  </data>
+  <data name="Results.Running" xml:space="preserve">
+    <value>正在运行...</value>
+  </data>
+  <data name="Results.ReportId" xml:space="preserve">
+    <value>报告 ID：{0}</value>
+  </data>
+  <data name="Results.NoOutput" xml:space="preserve">
+    <value>查询已完成，但没有输出。</value>
+  </data>
+  <data name="Results.Cancelled" xml:space="preserve">
+    <value>查询已取消。</value>
+  </data>
+  <data name="Results.Collapse" xml:space="preserve">
+    <value>折叠结果</value>
+  </data>
+  <data name="Results.Tab.Results" xml:space="preserve">
+    <value>结果</value>
+  </data>
+  <data name="Results.Tab.Expression" xml:space="preserve">
+    <value>λ</value>
+  </data>
+  <data name="Results.Tab.Sql" xml:space="preserve">
+    <value>SQL</value>
+  </data>
+  <data name="Results.Tab.Inspection" xml:space="preserve">
+    <value>IL+Native</value>
+  </data>
+  <data name="Results.Tab.Syntax" xml:space="preserve">
+    <value>Syntax</value>
+  </data>
+  <data name="Results.Tab.Ai" xml:space="preserve">
+    <value>AI</value>
+  </data>
+  <data name="Results.ShowCSharp" xml:space="preserve">
+    <value>Show C# 1</value>
+  </data>
+  <data name="Results.ShowNative" xml:space="preserve">
+    <value>Show Native Disassembly</value>
+  </data>
+  <data name="Results.Inspection.CSharpHeader" xml:space="preserve">
+    <value>C# 1.0</value>
+  </data>
+  <data name="Results.Inspection.IlHeader" xml:space="preserve">
+    <value>IL</value>
+  </data>
+  <data name="Results.Inspection.NativeHeader" xml:space="preserve">
+    <value>X64</value>
+  </data>
+  <data name="Results.Inspection.Empty" xml:space="preserve">
+    <value>运行查询后，可在此查看 IL 与原生代码。</value>
+  </data>
+  <data name="Results.Inspection.NativePending" xml:space="preserve">
+    <value>正在生成原生反汇编...</value>
+  </data>
+  <data name="Results.Inspection.ILSpyFooter" xml:space="preserve">
+    <value>Press Shift+Alt+R to open in ILSpy</value>
+  </data>
+  <data name="Results.Expression.Empty" xml:space="preserve">
+    <value>λ 视图仅适用于 C# Expression 查询。</value>
+  </data>
+  <data name="Results.Sql.Empty" xml:space="preserve">
+    <value>本次查询未使用 SQL。</value>
+  </data>
+  <data name="Results.Syntax.Empty" xml:space="preserve">
+    <value>运行查询后可查看语法树。</value>
+  </data>
+  <data name="Results.Syntax.Nodes" xml:space="preserve">
+    <value>节点</value>
+  </data>
+  <data name="Results.Syntax.Tokens" xml:space="preserve">
+    <value>标记</value>
+  </data>
+  <data name="Results.Syntax.Summary" xml:space="preserve">
+    <value>节点 {0} · 标记 {1} · 琐碎 {2}</value>
+  </data>
+  <data name="Results.Syntax.Trivia" xml:space="preserve">
+    <value>琐碎</value>
+  </data>
+  <data name="Results.Syntax.ExpandAll" xml:space="preserve">
+    <value>全部展开</value>
+  </data>
+  <data name="Results.Syntax.CollapseAll" xml:space="preserve">
+    <value>全部折叠</value>
+  </data>
+  <data name="Results.Syntax.Properties" xml:space="preserve">
+    <value>属性</value>
+  </data>
+  <data name="Results.Syntax.SelectRow" xml:space="preserve">
+    <value>选择一行查看属性。</value>
+  </data>
+  <data name="Results.Syntax.Truncated" xml:space="preserve">
+    <value>为保证响应速度，语法树已截断。</value>
+  </data>
+  <data name="Results.Syntax.Kind" xml:space="preserve">
+    <value>种类</value>
+  </data>
+  <data name="Results.Syntax.PropertyName" xml:space="preserve">
+    <value>属性名</value>
+  </data>
+  <data name="Results.Syntax.Span" xml:space="preserve">
+    <value>范围</value>
+  </data>
+  <data name="Results.Syntax.Text" xml:space="preserve">
+    <value>文本</value>
+  </data>
+  <data name="Results.Syntax.Length" xml:space="preserve">
+    <value>长度</value>
+  </data>
+  <data name="Results.Syntax.Type" xml:space="preserve">
+    <value>类型</value>
+  </data>
+  <data name="Results.Syntax.Depth" xml:space="preserve">
+    <value>深度</value>
+  </data>
+  <data name="Results.Syntax.Children" xml:space="preserve">
+    <value>子项</value>
+  </data>
+  <data name="Results.Syntax.RawKind" xml:space="preserve">
+    <value>原始种类</value>
+  </data>
+  <data name="Results.Syntax.Missing" xml:space="preserve">
+    <value>缺失</value>
+  </data>
+  <data name="Results.Syntax.Type.Node" xml:space="preserve">
+    <value>节点</value>
+  </data>
+  <data name="Results.Syntax.Type.Token" xml:space="preserve">
+    <value>标记</value>
+  </data>
+  <data name="Results.Syntax.Type.Trivia" xml:space="preserve">
+    <value>琐碎</value>
+  </data>
+  <data name="Results.Syntax.TypeName" xml:space="preserve">
+    <value>Roslyn 类型</value>
+  </data>
+  <data name="Results.Syntax.SyntaxKind" xml:space="preserve">
+    <value>SyntaxKind</value>
+  </data>
+  <data name="Results.Syntax.Path" xml:space="preserve">
+    <value>路径</value>
+  </data>
+  <data name="Results.Syntax.Search" xml:space="preserve">
+    <value>筛选种类、属性或文本</value>
+  </data>
+  <data name="Results.Syntax.View.Table" xml:space="preserve">
+    <value>表格</value>
+  </data>
+  <data name="Results.Syntax.View.Split" xml:space="preserve">
+    <value>并排</value>
+  </data>
+  <data name="Results.Syntax.View.Graph" xml:space="preserve">
+    <value>关系图</value>
+  </data>
+  <data name="Results.Syntax.Graph.Empty" xml:space="preserve">
+    <value>没有可绘制的关系图。</value>
+  </data>
+  <data name="Results.Syntax.Graph.Hint" xml:space="preserve">
+    <value>提示：这棵树可用 Roslyn 的 SyntaxFactory 工厂方法重建。</value>
+  </data>
+  <data name="Results.Syntax.Graph.Fit" xml:space="preserve">
+    <value>适应窗口</value>
+  </data>
+  <data name="Results.Syntax.Graph.FitShort" xml:space="preserve">
+    <value>适应</value>
+  </data>
+  <data name="Results.Syntax.Graph.ZoomIn" xml:space="preserve">
+    <value>放大</value>
+  </data>
+  <data name="Results.Syntax.Graph.ZoomOut" xml:space="preserve">
+    <value>缩小</value>
+  </data>
+  <data name="Results.Ai.Title" xml:space="preserve">
+    <value>AI 助手</value>
+  </data>
+  <data name="Results.Ai.Description" xml:space="preserve">
+    <value>围绕当前脚本和最近一次运行输出提问。</value>
+  </data>
+  <data name="Results.Ai.ContextHint" xml:space="preserve">
+    <value>默认带上编辑器选区和最近一次运行输出作为上下文。</value>
+  </data>
+  <data name="Results.Ai.Explain" xml:space="preserve">
+    <value>解释输出</value>
+  </data>
+  <data name="Results.Ai.Prompt.Explain" xml:space="preserve">
+    <value>请解释最近一次运行输出的含义和关键结论。</value>
+  </data>
+  <data name="Results.Ai.Fix" xml:space="preserve">
+    <value>诊断错误</value>
+  </data>
+  <data name="Results.Ai.Prompt.Fix" xml:space="preserve">
+    <value>请分析最近一次运行中的错误，说明原因并给出修复建议。</value>
+  </data>
+  <data name="Results.Ai.Next" xml:space="preserve">
+    <value>建议下一步</value>
+  </data>
+  <data name="Results.Ai.Prompt.Next" xml:space="preserve">
+    <value>基于当前脚本和最近一次运行输出，建议下一步可以验证的查询。</value>
+  </data>
+  <data name="Results.Ai.Open" xml:space="preserve">
+    <value>打开 AI 助手</value>
+  </data>
+  <data name="Status.Ready" xml:space="preserve">
+    <value>就绪</value>
+  </data>
+  <data name="Status.Running" xml:space="preserve">
+    <value>正在运行</value>
+  </data>
+  <data name="Status.Restoring" xml:space="preserve">
+    <value>正在还原包</value>
+  </data>
+  <data name="Error.NuGetFailed" xml:space="preserve">
+    <value>NuGet 还原失败。</value>
+  </data>
+  <data name="Status.Elapsed" xml:space="preserve">
+    <value>{0:0.0} 秒</value>
+  </data>
+  <data name="Error.Unexpected" xml:space="preserve">
+    <value>发生未预期的错误。</value>
+  </data>
+  <data name="Error.CommandFailed" xml:space="preserve">
+    <value>命令执行失败。</value>
+  </data>
+  <data name="Error.CompileFailed" xml:space="preserve">
+    <value>编译失败。</value>
+  </data>
+  <data name="Error.HostFailed" xml:space="preserve">
+    <value>查询宿主进程意外退出。</value>
+  </data>
+  <data name="Error.QueryFailed" xml:space="preserve">
+    <value>查询执行失败。</value>
+  </data>
+  <data name="Error.OpenFailed" xml:space="preserve">
+    <value>无法打开文件：{0}</value>
+  </data>
+  <data name="Error.AlreadyRunning" xml:space="preserve">
+    <value>{0} 已在运行。</value>
+  </data>
+  <data name="Error.SqlNeedsConnection" xml:space="preserve">
+    <value>SQL 查询需要选择连接。</value>
+  </data>
+  <data name="Error.SqlNeedsConnectionDetail" xml:space="preserve">
+    <value>请在侧栏选择数据库连接后重新运行。</value>
+  </data>
+  <data name="Error.ConnectionResolveFailed" xml:space="preserve">
+    <value>无法解析所选连接。</value>
+  </data>
+  <data name="Error.NuGetUnavailable" xml:space="preserve">
+    <value>未启用 NuGet 还原：{0}</value>
+  </data>
+  <data name="Error.MissingReferences" xml:space="preserve">
+    <value>缺少引用：{0}</value>
+  </data>
+  <data name="Result.DirectiveWarnings" xml:space="preserve">
+    <value>以下文件级指令已忽略：{0}</value>
+  </data>
+  <data name="Error.SchemaUnavailable" xml:space="preserve">
+    <value>驱动 {0} 没有可用的 Schema 提供方。</value>
+  </data>
+  <data name="Editor.RenameFailed" xml:space="preserve">
+    <value>无法重命名。</value>
+  </data>
+  <data name="Dialog.About.Title" xml:space="preserve">
+    <value>关于</value>
+  </data>
+  <data name="Dialog.About.Text" xml:space="preserve">
+    <value>基于项目文档、运行于 .NET 10 的 LINQPad 复刻。</value>
+  </data>
+  <data name="Dialog.OpenQuery" xml:space="preserve">
+    <value>LINQPad 查询</value>
+  </data>
+  <data name="Dialog.SaveQuery" xml:space="preserve">
+    <value>保存查询</value>
+  </data>
+  <data name="Dialog.Filter.AllFiles" xml:space="preserve">
+    <value>所有文件 (*.*)|*.*</value>
+  </data>
+  <data name="Dialog.UnsavedClose.Title" xml:space="preserve">
+    <value>未保存的更改</value>
+  </data>
+  <data name="Dialog.UnsavedClose.Message" xml:space="preserve">
+    <value>“{0}”有未保存的更改。仍要关闭并放弃这些更改吗？</value>
+  </data>
+  <data name="Dialog.UnsavedClose.SaveMessage" xml:space="preserve">
+    <value>“{0}”有未保存的更改。关闭前要保存吗？</value>
+  </data>
+  <data name="Dialog.Discard" xml:space="preserve">
+    <value>放弃</value>
+  </data>
+  <data name="Dialog.Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Dialog.Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Dialog.Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Dialog.Find.Title" xml:space="preserve">
+    <value>查找</value>
+  </data>
+  <data name="Dialog.Find.Prompt" xml:space="preserve">
+    <value>查找内容</value>
+  </data>
+  <data name="Dialog.Find.NotFound" xml:space="preserve">
+    <value>未找到匹配项。</value>
+  </data>
+  <data name="Dialog.GoToLine.Title" xml:space="preserve">
+    <value>转到行</value>
+  </data>
+  <data name="Dialog.GoToLine.Range" xml:space="preserve">
+    <value>行号（1–{0}）</value>
+  </data>
+  <data name="Dialog.GoToLine.Invalid" xml:space="preserve">
+    <value>请输入有效的行号。</value>
+  </data>
+  <data name="Dialog.About.Version" xml:space="preserve">
+    <value>版本 {0}</value>
+  </data>
+  <data name="Dialog.Options.Title" xml:space="preserve">
+    <value>选项</value>
+  </data>
+  <data name="Dialog.Options.Language" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="Dialog.Options.Language.System" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="Dialog.Options.ProcessIsolation" xml:space="preserve">
+    <value>在独立进程中运行查询</value>
+  </data>
+  <data name="Dialog.Options.ShowResultsPanel" xml:space="preserve">
+    <value>运行后显示结果面板</value>
+  </data>
+  <data name="Dialog.Options.SoftCancelMs" xml:space="preserve">
+    <value>软取消超时（毫秒）</value>
+  </data>
+  <data name="Dialog.Options.HardCancelMs" xml:space="preserve">
+    <value>硬取消超时（毫秒）</value>
+  </data>
+  <data name="Dialog.Options.RestartNote" xml:space="preserve">
+    <value>部分更改将在重启后生效。</value>
+  </data>
+  <data name="Dialog.Options.InvalidTimeout" xml:space="preserve">
+    <value>超时必须为正整数，且硬取消不得短于软取消。</value>
+  </data>
+  <data name="Dialog.Connection.Title" xml:space="preserve">
+    <value>连接</value>
+  </data>
+  <data name="Dialog.Connection.NewTitle" xml:space="preserve">
+    <value>新建连接</value>
+  </data>
+  <data name="Dialog.Connection.EditTitle" xml:space="preserve">
+    <value>编辑连接</value>
+  </data>
+  <data name="Dialog.Connection.Name" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="Dialog.Connection.Driver" xml:space="preserve">
+    <value>驱动</value>
+  </data>
+  <data name="Dialog.Connection.ConnectionString" xml:space="preserve">
+    <value>连接字符串</value>
+  </data>
+  <data name="Dialog.Connection.ConnectionStringRequired" xml:space="preserve">
+    <value>连接字符串不能为空。</value>
+  </data>
+  <data name="Dialog.Connection.AttachFile" xml:space="preserve">
+    <value>数据库文件</value>
+  </data>
+  <data name="Dialog.Connection.Browse" xml:space="preserve">
+    <value>浏览...</value>
+  </data>
+  <data name="Dialog.Connection.Password" xml:space="preserve">
+    <value>密码</value>
+  </data>
+  <data name="Dialog.Connection.PasswordHint" xml:space="preserve">
+    <value>密码仅保存在平台密钥库；连接文件只记录 secret:// 引用，不会写入明文。</value>
+  </data>
+  <data name="Dialog.Connection.Test" xml:space="preserve">
+    <value>测试</value>
+  </data>
+  <data name="Dialog.Connection.Testing" xml:space="preserve">
+    <value>正在测试...</value>
+  </data>
+  <data name="Dialog.Connection.TestSucceeded" xml:space="preserve">
+    <value>连接成功。</value>
+  </data>
+  <data name="Dialog.Connection.TestFailed" xml:space="preserve">
+    <value>连接失败：{0}</value>
+  </data>
+  <data name="Dialog.Connection.NameRequired" xml:space="preserve">
+    <value>名称不能为空。</value>
+  </data>
+  <data name="Dialog.Connection.DriverRequired" xml:space="preserve">
+    <value>请选择驱动。</value>
+  </data>
+  <data name="Dialog.Connection.SaveFailed" xml:space="preserve">
+    <value>无法保存：{0}</value>
+  </data>
+  <data name="Dialog.Connection.SecretStoreUnavailable" xml:space="preserve">
+    <value>当前平台没有可用的密钥库。请移除密码，或安装平台密钥后端。</value>
+  </data>
+  <data name="Dialog.Connection.NoTester" xml:space="preserve">
+    <value>当前不可测试连接。</value>
+  </data>
+  <data name="Schema.Header" xml:space="preserve">
+    <value>数据库</value>
+  </data>
+  <data name="Schema.NoConnectionHint" xml:space="preserve">
+    <value>添加连接后即可浏览表、视图和函数。</value>
+  </data>
+  <data name="Schema.Search" xml:space="preserve">
+    <value>筛选架构...</value>
+  </data>
+  <data name="Schema.Refresh" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="Schema.AddConnection" xml:space="preserve">
+    <value>添加连接</value>
+  </data>
+  <data name="Schema.EditConnection" xml:space="preserve">
+    <value>编辑连接</value>
+  </data>
+  <data name="Schema.DeleteConnection" xml:space="preserve">
+    <value>删除连接</value>
+  </data>
+  <data name="Schema.ConfirmDelete" xml:space="preserve">
+    <value>删除连接“{0}”？</value>
+  </data>
+  <data name="Schema.NoConnection" xml:space="preserve">
+    <value>未选择连接</value>
+  </data>
+  <data name="Schema.NoMatches" xml:space="preserve">
+    <value>没有匹配的对象</value>
+  </data>
+  <data name="Schema.Loading" xml:space="preserve">
+    <value>正在加载...</value>
+  </data>
+  <data name="Schema.Error" xml:space="preserve">
+    <value>无法加载架构：{0}</value>
+  </data>
+  <data name="Schema.NewDatabase" xml:space="preserve">
+    <value>新建数据库…</value>
+  </data>
+  <data name="Schema.OpenDatabase" xml:space="preserve">
+    <value>打开数据库…</value>
+  </data>
+  <data name="Schema.NewTable" xml:space="preserve">
+    <value>新建表…</value>
+  </data>
+  <data name="Schema.EditData" xml:space="preserve">
+    <value>查看/编辑数据…</value>
+  </data>
+  <data name="Schema.RenameTable" xml:space="preserve">
+    <value>重命名表…</value>
+  </data>
+  <data name="Schema.DropTable" xml:space="preserve">
+    <value>删除表…</value>
+  </data>
+  <data name="Schema.ConfirmDropTable" xml:space="preserve">
+    <value>确定删除表“{0}”？表中的数据会一并删除，且无法恢复。</value>
+  </data>
+  <data name="Schema.DatabaseCreated" xml:space="preserve">
+    <value>已创建数据库：{0}</value>
+  </data>
+  <data name="Schema.DatabaseOpened" xml:space="preserve">
+    <value>已添加数据库：{0}</value>
+  </data>
+  <data name="Schema.TableCreated" xml:space="preserve">
+    <value>已创建表：{0}</value>
+  </data>
+  <data name="Schema.TableRenamed" xml:space="preserve">
+    <value>已重命名表：{0}</value>
+  </data>
+  <data name="Schema.TableDropped" xml:space="preserve">
+    <value>已删除表：{0}</value>
+  </data>
+  <data name="Schema.RowsSaved" xml:space="preserve">
+    <value>已保存行修改。</value>
+  </data>
+  <data name="Schema.ConnectionRequired" xml:space="preserve">
+    <value>请先选择一个 SQLite 连接。</value>
+  </data>
+  <data name="Schema.SelectTable" xml:space="preserve">
+    <value>请先选择表或视图。</value>
+  </data>
+  <data name="Schema.SqliteOnly" xml:space="preserve">
+    <value>仅 SQLite 连接支持表结构编辑。</value>
+  </data>
+  <data name="Schema.DatabaseCreateFailed" xml:space="preserve">
+    <value>创建数据库失败：{0}</value>
+  </data>
+  <data name="Schema.DatabaseOpenFailed" xml:space="preserve">
+    <value>打开数据库失败：{0}</value>
+  </data>
+  <data name="Schema.TableOperationFailed" xml:space="preserve">
+    <value>操作失败：{0}</value>
+  </data>
+  <data name="Dialog.TableData.Title" xml:space="preserve">
+    <value>编辑数据 - {0}</value>
+  </data>
+  <data name="Dialog.TableData.AddRow" xml:space="preserve">
+    <value>新增行</value>
+  </data>
+  <data name="Dialog.TableData.DeleteRow" xml:space="preserve">
+    <value>删除行</value>
+  </data>
+  <data name="Dialog.TableData.Save" xml:space="preserve">
+    <value>保存更改</value>
+  </data>
+  <data name="Dialog.TableData.Refresh" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="Dialog.TableData.Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Dialog.TableData.DiscardPrompt" xml:space="preserve">
+    <value>有未保存的修改，确定放弃？</value>
+  </data>
+  <data name="Dialog.TableData.ReadOnly" xml:space="preserve">
+    <value>该表没有主键或 rowid，只能只读查看。</value>
+  </data>
+  <data name="Dialog.TableData.KeyRequired" xml:space="preserve">
+    <value>该行缺少定位键，无法修改。</value>
+  </data>
+  <data name="Dialog.TableData.DeleteRowPrompt" xml:space="preserve">
+    <value>确定删除选中的行？保存更改后生效。</value>
+  </data>
+  <data name="Dialog.TableData.SaveFailed" xml:space="preserve">
+    <value>保存修改失败：{0}</value>
+  </data>
+  <data name="Dialog.TableData.LoadFailed" xml:space="preserve">
+    <value>加载表数据失败：{0}</value>
+  </data>
+  <data name="Dialog.TableData.PageIndex" xml:space="preserve">
+    <value>第 {0}/{1} 页</value>
+  </data>
+  <data name="Dialog.CreateTable.Title" xml:space="preserve">
+    <value>新建表</value>
+  </data>
+  <data name="Dialog.CreateTable.Create" xml:space="preserve">
+    <value>创建</value>
+  </data>
+  <data name="Dialog.CreateTable.Name" xml:space="preserve">
+    <value>表名</value>
+  </data>
+  <data name="Dialog.CreateTable.Columns" xml:space="preserve">
+    <value>列</value>
+  </data>
+  <data name="Dialog.CreateTable.AddColumn" xml:space="preserve">
+    <value>添加列</value>
+  </data>
+  <data name="Dialog.CreateTable.RemoveColumn" xml:space="preserve">
+    <value>删除列</value>
+  </data>
+  <data name="Dialog.CreateTable.ColumnName" xml:space="preserve">
+    <value>列名</value>
+  </data>
+  <data name="Dialog.CreateTable.ColumnType" xml:space="preserve">
+    <value>类型</value>
+  </data>
+  <data name="Dialog.CreateTable.Nullable" xml:space="preserve">
+    <value>允许空</value>
+  </data>
+  <data name="Dialog.CreateTable.PrimaryKey" xml:space="preserve">
+    <value>主键</value>
+  </data>
+  <data name="Dialog.CreateTable.AutoIncrement" xml:space="preserve">
+    <value>自增</value>
+  </data>
+  <data name="Dialog.CreateTable.Hint" xml:space="preserve">
+    <value>整数主键可设置自增；没有主键的表也能通过 rowid 编辑数据。</value>
+  </data>
+  <data name="Dialog.CreateTable.NameRequired" xml:space="preserve">
+    <value>请输入表名。</value>
+  </data>
+  <data name="Dialog.CreateTable.ColumnNameRequired" xml:space="preserve">
+    <value>每列都必须有名称。</value>
+  </data>
+  <data name="Dialog.CreateTable.CreateFailed" xml:space="preserve">
+    <value>建表失败：{0}</value>
+  </data>
+  <data name="Dialog.RenameTable.Title" xml:space="preserve">
+    <value>重命名表</value>
+  </data>
+  <data name="Dialog.RenameTable.Prompt" xml:space="preserve">
+    <value>输入新的表名：</value>
+  </data>
+  <data name="Grid.Copy" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="Grid.Copied" xml:space="preserve">
+    <value>已复制到剪贴板。</value>
+  </data>
+  <data name="Grid.ExportCsv" xml:space="preserve">
+    <value>导出 CSV</value>
+  </data>
+  <data name="Grid.Exported" xml:space="preserve">
+    <value>已导出。</value>
+  </data>
+  <data name="Grid.Rows" xml:space="preserve">
+    <value>{0} 行</value>
+  </data>
+  <data name="Grid.RowsOfTotal" xml:space="preserve">
+    <value>第 {0}/{1} 行</value>
+  </data>
+  <data name="Grid.Loading" xml:space="preserve">
+    <value>正在加载...</value>
+  </data>
+  <data name="Grid.NoData" xml:space="preserve">
+    <value>无数据</value>
+  </data>
+  <data name="Grid.Previous" xml:space="preserve">
+    <value>上一页</value>
+  </data>
+  <data name="Grid.Next" xml:space="preserve">
+    <value>下一页</value>
+  </data>
+  <data name="Grid.PageOfTotal" xml:space="preserve">
+    <value>第 {0}–{1} 行，共 {2} 行</value>
+  </data>
+  <data name="Grid.PageRange" xml:space="preserve">
+    <value>第 {0}–{1} 行</value>
+  </data>
+  <data name="Grid.ResultSet" xml:space="preserve">
+    <value>结果集</value>
+  </data>
+  <data name="Menu.Navigate" xml:space="preserve">
+    <value>导航(_G)</value>
+  </data>
+  <data name="Menu.Navigate.Back" xml:space="preserve">
+    <value>后退</value>
+  </data>
+  <data name="Menu.Navigate.Forward" xml:space="preserve">
+    <value>前进</value>
+  </data>
+  <data name="Menu.Navigate.GoToQuery" xml:space="preserve">
+    <value>转到查询...</value>
+  </data>
+  <data name="Menu.Script" xml:space="preserve">
+    <value>脚本(_S)</value>
+  </data>
+  <data name="Menu.Debug" xml:space="preserve">
+    <value>调试(_D)</value>
+  </data>
+  <data name="Menu.AI" xml:space="preserve">
+    <value>AI</value>
+  </data>
+  <data name="Menu.AI.Assistant" xml:space="preserve">
+    <value>AI 助手</value>
+  </data>
+  <data name="Dialog.AI.Title" xml:space="preserve">
+    <value>AI 助手</value>
+  </data>
+  <data name="Dialog.AI.Send" xml:space="preserve">
+    <value>发送</value>
+  </data>
+  <data name="Dialog.AI.Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Dialog.AI.InputHint" xml:space="preserve">
+    <value>询问当前脚本…</value>
+  </data>
+  <data name="Dialog.AI.ApprovalTitle" xml:space="preserve">
+    <value>需要 AI 操作审批</value>
+  </data>
+  <data name="Dialog.AI.ApprovalHint" xml:space="preserve">
+    <value>是 = 允许一次 · 否 = 拒绝 · 取消 = 本次会话允许</value>
+  </data>
+  <data name="Dialog.AI.Proposal" xml:space="preserve">
+    <value>编辑提案（{0} 处）</value>
+  </data>
+  <data name="Dialog.AI.Accept" xml:space="preserve">
+    <value>接受</value>
+  </data>
+  <data name="Dialog.AI.Reject" xml:space="preserve">
+    <value>拒绝</value>
+  </data>
+  <data name="Dialog.AI.Applied" xml:space="preserve">
+    <value>提案已应用。</value>
+  </data>
+  <data name="Dialog.AI.Stale" xml:space="preserve">
+    <value>文档已变化，请重新生成提案。</value>
+  </data>
+  <data name="Dialog.AI.Unavailable" xml:space="preserve">
+    <value>AI 尚未配置。</value>
+  </data>
+  <data name="Dialog.AI.Settings" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="Dialog.AI.Skills" xml:space="preserve">
+    <value>技能</value>
+  </data>
+  <data name="Dialog.AI.Memory" xml:space="preserve">
+    <value>记忆</value>
+  </data>
+  <data name="Dialog.AI.IncludeSelection" xml:space="preserve">
+    <value>选区</value>
+  </data>
+  <data name="Dialog.AI.IncludeLastRun" xml:space="preserve">
+    <value>上次运行</value>
+  </data>
+  <data name="Dialog.AI.NewChat" xml:space="preserve">
+    <value>新对话</value>
+  </data>
+  <data name="Dialog.AI.Sessions" xml:space="preserve">
+    <value>会话</value>
+  </data>
+  <data name="Dialog.AI.SessionsEmpty" xml:space="preserve">
+    <value>还没有保存的会话。发送一条消息即可开始。</value>
+  </data>
+  <data name="Dialog.AI.SessionNew" xml:space="preserve">
+    <value>新建会话</value>
+  </data>
+  <data name="Dialog.AI.SessionRename" xml:space="preserve">
+    <value>重命名会话</value>
+  </data>
+  <data name="Dialog.AI.SessionRenameTitle" xml:space="preserve">
+    <value>重命名会话</value>
+  </data>
+  <data name="Dialog.AI.SessionRenamePrompt" xml:space="preserve">
+    <value>会话名称</value>
+  </data>
+  <data name="Dialog.AI.SessionDelete" xml:space="preserve">
+    <value>删除会话</value>
+  </data>
+  <data name="Dialog.AI.SessionDeleteTitle" xml:space="preserve">
+    <value>删除会话</value>
+  </data>
+  <data name="Dialog.AI.SessionDeleteConfirm" xml:space="preserve">
+    <value>删除「{0}」？此操作不可撤销。</value>
+  </data>
+  <data name="Dialog.AI.SessionDeleted" xml:space="preserve">
+    <value>会话已删除。</value>
+  </data>
+  <data name="Dialog.AI.SessionRenamed" xml:space="preserve">
+    <value>会话已重命名。</value>
+  </data>
+  <data name="Dialog.AI.SessionNameRequired" xml:space="preserve">
+    <value>会话名称不能为空。</value>
+  </data>
+  <data name="Dialog.AI.SessionUntitled" xml:space="preserve">
+    <value>未命名会话</value>
+  </data>
+  <data name="Dialog.AI.SessionNoDocument" xml:space="preserve">
+    <value>未关联文档</value>
+  </data>
+  <data name="Dialog.AI.SessionItemFormat" xml:space="preserve">
+    <value>{0:MM-dd HH:mm} · {1} 轮</value>
+  </data>
+  <data name="Dialog.AI.SessionHeaderFormat" xml:space="preserve">
+    <value>{0} · {1} 轮</value>
+  </data>
+  <data name="Dialog.AI.InputFooter" xml:space="preserve">
+    <value>Enter 发送 · Shift+Enter 换行</value>
+  </data>
+  <data name="Dialog.AI.Assistant" xml:space="preserve">
+    <value>助手</value>
+  </data>
+  <data name="Dialog.AI.SaveFailed" xml:space="preserve">
+    <value>会话未保存：</value>
+  </data>
+  <data name="Dialog.AI.Retry" xml:space="preserve">
+    <value>重试</value>
+  </data>
+  <data name="Dialog.AI.Working" xml:space="preserve">
+    <value>生成中…</value>
+  </data>
+  <data name="Dialog.AI.Reasoning" xml:space="preserve">
+    <value>思考</value>
+  </data>
+  <data name="Dialog.AI.NoAnswer" xml:space="preserve">
+    <value>（无回答）</value>
+  </data>
+  <data name="Dialog.AI.Cancelled" xml:space="preserve">
+    <value>已取消。</value>
+  </data>
+  <data name="Dialog.AI.You" xml:space="preserve">
+    <value>你</value>
+  </data>
+  <data name="Dialog.AI.Welcome" xml:space="preserve">
+    <value>可以询问当前脚本、数据库结构或示例库。</value>
+  </data>
+  <data name="Dialog.AI.SettingsTitle" xml:space="preserve">
+    <value>AI 设置</value>
+  </data>
+  <data name="Dialog.AI.SettingsHint" xml:space="preserve">
+    <value>配置只保存端点和模型；API Key 写入系统凭据库，不会进入设置文件。</value>
+  </data>
+  <data name="Dialog.AI.Add" xml:space="preserve">
+    <value>新增</value>
+  </data>
+  <data name="Dialog.AI.Delete" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="Dialog.AI.Name" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="Dialog.AI.Endpoint" xml:space="preserve">
+    <value>端点</value>
+  </data>
+  <data name="Dialog.AI.Model" xml:space="preserve">
+    <value>模型</value>
+  </data>
+  <data name="Dialog.AI.KeyReference" xml:space="preserve">
+    <value>密钥引用</value>
+  </data>
+  <data name="Dialog.AI.Temperature" xml:space="preserve">
+    <value>温度</value>
+  </data>
+  <data name="Dialog.AI.TemperatureHint" xml:space="preserve">
+    <value>留空则使用服务默认值；部分推理模型仅在省略温度时返回推理内容。</value>
+  </data>
+  <data name="Dialog.AI.MaxTokens" xml:space="preserve">
+    <value>最大输出</value>
+  </data>
+  <data name="Dialog.AI.TimeoutSeconds" xml:space="preserve">
+    <value>超时（秒）</value>
+  </data>
+  <data name="Dialog.AI.Enabled" xml:space="preserve">
+    <value>启用</value>
+  </data>
+  <data name="Dialog.AI.ActiveProfile" xml:space="preserve">
+    <value>当前配置</value>
+  </data>
+  <data name="Dialog.AI.ApiKey" xml:space="preserve">
+    <value>API Key</value>
+  </data>
+  <data name="Dialog.AI.SetKey" xml:space="preserve">
+    <value>保存密钥</value>
+  </data>
+  <data name="Dialog.AI.Test" xml:space="preserve">
+    <value>测试</value>
+  </data>
+  <data name="Dialog.AI.Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Dialog.AI.Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Dialog.AI.Saved" xml:space="preserve">
+    <value>设置已保存。</value>
+  </data>
+  <data name="Dialog.AI.Testing" xml:space="preserve">
+    <value>正在测试连接…</value>
+  </data>
+  <data name="Dialog.AI.KeySaved" xml:space="preserve">
+    <value>API Key 已保存。</value>
+  </data>
+  <data name="Dialog.AI.KeyPresent" xml:space="preserve">
+    <value>已保存 API Key。</value>
+  </data>
+  <data name="Dialog.AI.KeyMissing" xml:space="preserve">
+    <value>当前配置没有可用的 API Key。</value>
+  </data>
+  <data name="Dialog.AI.AtLeastOneProfile" xml:space="preserve">
+    <value>至少需要保留一套配置。</value>
+  </data>
+  <data name="Dialog.AI.NewProfile" xml:space="preserve">
+    <value>新配置</value>
+  </data>
+  <data name="Dialog.AI.SkillsTitle" xml:space="preserve">
+    <value>AI 技能</value>
+  </data>
+  <data name="Dialog.AI.SkillsHint" xml:space="preserve">
+    <value>技能只提供提示词。启用后会列入模型路由表；在对话输入 /id 可显式加载。</value>
+  </data>
+  <data name="Dialog.AI.Refresh" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="Dialog.AI.SkillsLoaded" xml:space="preserve">
+    <value>{0} 个技能 · 目录：{1}</value>
+  </data>
+  <data name="Dialog.AI.SkillEnabled" xml:space="preserve">
+    <value>已启用：{0}</value>
+  </data>
+  <data name="Dialog.AI.SkillDisabled" xml:space="preserve">
+    <value>已停用：{0}</value>
+  </data>
+  <data name="Dialog.AI.Builtin" xml:space="preserve">
+    <value>内置</value>
+  </data>
+  <data name="Dialog.AI.UserSkill" xml:space="preserve">
+    <value>用户</value>
+  </data>
+  <data name="Dialog.AI.Triggers" xml:space="preserve">
+    <value>触发词</value>
+  </data>
+  <data name="Dialog.AI.MemoryTitle" xml:space="preserve">
+    <value>AI 记忆</value>
+  </data>
+  <data name="Dialog.AI.MemoryHint" xml:space="preserve">
+    <value>长期记忆会注入系统提示词；替换与删除都需要确认。</value>
+  </data>
+  <data name="Dialog.AI.MemoryFile" xml:space="preserve">
+    <value>记忆</value>
+  </data>
+  <data name="Dialog.AI.NewName" xml:space="preserve">
+    <value>新记忆名称</value>
+  </data>
+  <data name="Dialog.AI.New" xml:space="preserve">
+    <value>新建</value>
+  </data>
+  <data name="Dialog.AI.SaveReplace" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Dialog.AI.Append" xml:space="preserve">
+    <value>追加</value>
+  </data>
+  <data name="Dialog.AI.SetActive" xml:space="preserve">
+    <value>设为当前</value>
+  </data>
+  <data name="Dialog.AI.Active" xml:space="preserve">
+    <value>当前</value>
+  </data>
+  <data name="Dialog.AI.MemoryLoaded" xml:space="preserve">
+    <value>{0} 个记忆文件 · 上限 {1} 字符</value>
+  </data>
+  <data name="Dialog.AI.NewNameRequired" xml:space="preserve">
+    <value>请输入记忆名称。</value>
+  </data>
+  <data name="Dialog.AI.MemoryCreated" xml:space="preserve">
+    <value>记忆已创建。</value>
+  </data>
+  <data name="Dialog.AI.ConfirmReplace" xml:space="preserve">
+    <value>覆盖记忆“{0}”？</value>
+  </data>
+  <data name="Dialog.AI.ContentRequired" xml:space="preserve">
+    <value>内容为空。</value>
+  </data>
+  <data name="Dialog.AI.MemorySaved" xml:space="preserve">
+    <value>记忆已保存。</value>
+  </data>
+  <data name="Dialog.AI.MemoryAppended" xml:space="preserve">
+    <value>记忆已追加。</value>
+  </data>
+  <data name="Dialog.AI.MemoryActive" xml:space="preserve">
+    <value>当前记忆已切换。</value>
+  </data>
+  <data name="Dialog.AI.ConfirmDelete" xml:space="preserve">
+    <value>删除记忆“{0}”？</value>
+  </data>
+  <data name="Dialog.AI.MemoryDeleted" xml:space="preserve">
+    <value>记忆已删除。</value>
+  </data>
+  <data name="Dialog.AI.CharCount" xml:space="preserve">
+    <value>{0} 字符</value>
+  </data>
+  <data name="Dialog.AI.Chars" xml:space="preserve">
+    <value>字符</value>
+  </data>
+  <data name="Dialog.AI.Mcp" xml:space="preserve">
+    <value>MCP</value>
+  </data>
+  <data name="Dialog.AI.McpButtonHint" xml:space="preserve">
+    <value>管理 Model Context Protocol 服务器</value>
+  </data>
+  <data name="Dialog.AI.McpTitle" xml:space="preserve">
+    <value>MCP 服务器</value>
+  </data>
+  <data name="Dialog.AI.McpHint" xml:space="preserve">
+    <value>MCP 服务器按需启动，每次启动都会请求审批。配置只保存命令、参数与端点，不会写入环境变量或密钥。</value>
+  </data>
+  <data name="Dialog.AI.McpEmpty" xml:space="preserve">
+    <value>还没有 MCP 服务器。点击“新增”添加，或直接编辑 mcp.json。</value>
+  </data>
+  <data name="Dialog.AI.McpName" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="Dialog.AI.McpTransport" xml:space="preserve">
+    <value>传输方式</value>
+  </data>
+  <data name="Dialog.AI.McpEnabled" xml:space="preserve">
+    <value>启用</value>
+  </data>
+  <data name="Dialog.AI.McpCommand" xml:space="preserve">
+    <value>命令</value>
+  </data>
+  <data name="Dialog.AI.McpBrowse" xml:space="preserve">
+    <value>浏览...</value>
+  </data>
+  <data name="Dialog.AI.McpArguments" xml:space="preserve">
+    <value>参数（每行一个）</value>
+  </data>
+  <data name="Dialog.AI.McpWorkingDirectory" xml:space="preserve">
+    <value>工作目录</value>
+  </data>
+  <data name="Dialog.AI.McpEndpoint" xml:space="preserve">
+    <value>端点</value>
+  </data>
+  <data name="Dialog.AI.McpToolsTitle" xml:space="preserve">
+    <value>工具</value>
+  </data>
+  <data name="Dialog.AI.McpEnableHint" xml:space="preserve">
+    <value>改动在点击“保存”后生效。修改命令或端点会断开正在运行的进程，并在下次使用时重新请求审批。</value>
+  </data>
+  <data name="Dialog.AI.McpAdd" xml:space="preserve">
+    <value>新增</value>
+  </data>
+  <data name="Dialog.AI.McpRemove" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="Dialog.AI.McpTest" xml:space="preserve">
+    <value>测试</value>
+  </data>
+  <data name="Dialog.AI.McpRefresh" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="Dialog.AI.McpSave" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Dialog.AI.McpLoaded" xml:space="preserve">
+    <value>已加载 {0} 个服务器 · 配置文件：{1}</value>
+  </data>
+  <data name="Dialog.AI.McpSaved" xml:space="preserve">
+    <value>配置已保存。</value>
+  </data>
+  <data name="Dialog.AI.McpRemoved" xml:space="preserve">
+    <value>已删除 {0}。</value>
+  </data>
+  <data name="Dialog.AI.McpNewHint" xml:space="preserve">
+    <value>填好表单后点击“保存”。</value>
+  </data>
+  <data name="Dialog.AI.McpNoSelection" xml:space="preserve">
+    <value>请先选择一个服务器。</value>
+  </data>
+  <data name="Dialog.AI.McpTesting" xml:space="preserve">
+    <value>正在连接...</value>
+  </data>
+  <data name="Dialog.AI.McpToolCount" xml:space="preserve">
+    <value>{0} 个工具</value>
+  </data>
+  <data name="Dialog.AI.McpState.On" xml:space="preserve">
+    <value>已启用</value>
+  </data>
+  <data name="Dialog.AI.McpState.Off" xml:space="preserve">
+    <value>已停用</value>
+  </data>
+  <data name="Dialog.AI.McpState.Starting" xml:space="preserve">
+    <value>启动中</value>
+  </data>
+  <data name="Dialog.AI.McpState.Ready" xml:space="preserve">
+    <value>已连接</value>
+  </data>
+  <data name="Dialog.AI.McpState.Failed" xml:space="preserve">
+    <value>失败</value>
+  </data>
+  <data name="Dialog.AI.McpState.Stopped" xml:space="preserve">
+    <value>未启动</value>
+  </data>
+  <data name="Toolbar.Grid" xml:space="preserve">
+    <value>以网格显示结果</value>
+  </data>
+  <data name="Toolbar.Language" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="Toolbar.Connection" xml:space="preserve">
+    <value>连接</value>
+  </data>
+  <data name="Toolbar.RuntimeTip" xml:space="preserve">
+    <value>按所选 .NET 版本的引用程序集编译（本机未安装该版本时回退到宿主运行时）；运行仍在宿主进程上进行。</value>
+  </data>
+  <data name="Toolbar.ConnectionTip" xml:space="preserve">
+    <value>连接随查询保存到 .linq 头部；密码永远不会写入文件。</value>
+  </data>
+  <data name="Toolbar.More" xml:space="preserve">
+    <value>更多运行选项</value>
+  </data>
+  <data name="Toolbar.ClearConnection" xml:space="preserve">
+    <value>清除连接</value>
+  </data>
+  <data name="Toolbar.ConnectionMenu" xml:space="preserve">
+    <value>连接管理</value>
+  </data>
+  <data name="Window.Minimize" xml:space="preserve">
+    <value>最小化</value>
+  </data>
+  <data name="Window.Maximize" xml:space="preserve">
+    <value>最大化</value>
+  </data>
+  <data name="Window.Restore" xml:space="preserve">
+    <value>还原</value>
+  </data>
+  <data name="Window.Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Search.Placeholder" xml:space="preserve">
+    <value>搜索 LINQPad</value>
+  </data>
+  <data name="Search.Clear" xml:space="preserve">
+    <value>清除</value>
+  </data>
+  <data name="Search.Shortcut" xml:space="preserve">
+    <value>Ctrl+Q</value>
+  </data>
+  <data name="Schema.Manage" xml:space="preserve">
+    <value>整理...</value>
+  </data>
+  <data name="Schema.ConnectionManager" xml:space="preserve">
+    <value>连接管理</value>
+  </data>
+  <data name="Schema.ConnectionCountHint" xml:space="preserve">
+    <value>{0} 个连接；新增或修改后会重建左侧架构树。</value>
+  </data>
+  <data name="Schema.ConnectionSaved" xml:space="preserve">
+    <value>已保存连接：{0}</value>
+  </data>
+  <data name="Schema.ConnectionUpdated" xml:space="preserve">
+    <value>已更新连接：{0}</value>
+  </data>
+  <data name="Schema.ConnectionDeleted" xml:space="preserve">
+    <value>已删除连接：{0}</value>
+  </data>
+  <data name="Schema.SelectConnection" xml:space="preserve">
+    <value>先选择一个连接。</value>
+  </data>
+  <data name="Schema.TestingConnection" xml:space="preserve">
+    <value>正在测试 {0}…</value>
+  </data>
+  <data name="Schema.TestResult" xml:space="preserve">
+    <value>{0}：{1}</value>
+  </data>
+  <data name="Schema.InitializeSample" xml:space="preserve">
+    <value>初始化示例数据库</value>
+  </data>
+  <data name="Menu.Script.NuGet" xml:space="preserve">
+    <value>NuGet 管理...</value>
+  </data>
+  <data name="Dialog.NuGet.Title" xml:space="preserve">
+    <value>NuGet 包管理</value>
+  </data>
+  <data name="Dialog.NuGet.SearchHint" xml:space="preserve">
+    <value>搜索 NuGet.org，回车开始</value>
+  </data>
+  <data name="Dialog.NuGet.Search" xml:space="preserve">
+    <value>搜索</value>
+  </data>
+  <data name="Dialog.NuGet.Version" xml:space="preserve">
+    <value>版本</value>
+  </data>
+  <data name="Dialog.NuGet.Package" xml:space="preserve">
+    <value>包</value>
+  </data>
+  <data name="Dialog.NuGet.Description" xml:space="preserve">
+    <value>说明</value>
+  </data>
+  <data name="Dialog.NuGet.Installed" xml:space="preserve">
+    <value>当前查询引用</value>
+  </data>
+  <data name="Dialog.NuGet.Download" xml:space="preserve">
+    <value>下载</value>
+  </data>
+  <data name="Dialog.NuGet.Install" xml:space="preserve">
+    <value>安装</value>
+  </data>
+  <data name="Dialog.NuGet.Remove" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="Dialog.NuGet.NoResults" xml:space="preserve">
+    <value>没有找到包。</value>
+  </data>
+  <data name="Dialog.NuGet.NoQuery" xml:space="preserve">
+    <value>请先打开一个查询页签再安装包。</value>
+  </data>
+  <data name="Dialog.NuGet.NoRestorer" xml:space="preserve">
+    <value>当前运行环境没有配置 NuGet 还原器，无法管理包引用。</value>
+  </data>
+  <data name="Dialog.NuGet.Searching" xml:space="preserve">
+    <value>搜索中...</value>
+  </data>
+  <data name="Dialog.NuGet.Downloaded" xml:space="preserve">
+    <value>已下载 {0}</value>
+  </data>
+  <data name="Dialog.NuGet.InstalledDone" xml:space="preserve">
+    <value>已安装 {0}</value>
+  </data>
+  <data name="Dialog.NuGet.Removed" xml:space="preserve">
+    <value>已删除 {0}</value>
+  </data>
+  <data name="Status.SampleInitialized" xml:space="preserve">
+    <value>示例数据库已初始化。</value>
+  </data>
+  <data name="Schema.SearchToggle" xml:space="preserve">
+    <value>筛选架构</value>
+  </data>
+  <data name="Explorer.DoubleClickHint" xml:space="preserve">
+    <value>双击打开脚本</value>
+  </data>
+  <data name="Explorer.ManageFolders" xml:space="preserve">
+    <value>添加/管理文件夹...</value>
+  </data>
+  <data name="Explorer.OpenFolder" xml:space="preserve">
+    <value>打开文件夹</value>
+  </data>
+  <data name="Explorer.Navigate" xml:space="preserve">
+    <value>导航/搜索</value>
+  </data>
+  <data name="Status.Optimize" xml:space="preserve">
+    <value>优化</value>
+  </data>
+  <data name="Status.WordWrap" xml:space="preserve">
+    <value>换行</value>
+  </data>
+  <data name="Status.DarkMode" xml:space="preserve">
+    <value>深色</value>
+  </data>
+  <data name="Status.HotReload" xml:space="preserve">
+    <value>热重载</value>
+  </data>
+  <data name="Status.AllSettings" xml:space="preserve">
+    <value>全部设置</value>
+  </data>
+  <data name="Tab.New" xml:space="preserve">
+    <value>新建查询</value>
+  </data>
+  <data name="Tab.Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Dialog.Ok" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="Dialog.Yes" xml:space="preserve">
+    <value>是</value>
+  </data>
+  <data name="Dialog.No" xml:space="preserve">
+    <value>否</value>
+  </data>
+  <data name="Dialog.Rename.Title" xml:space="preserve">
+    <value>重命名</value>
+  </data>
+  <data name="Dialog.Rename.Prompt" xml:space="preserve">
+    <value>输入新名称：</value>
+  </data>
+  <data name="Editor.Format" xml:space="preserve">
+    <value>格式化</value>
+  </data>
+  <data name="Editor.Completion" xml:space="preserve">
+    <value>显示补全</value>
+  </data>
+  <data name="Editor.Rename" xml:space="preserve">
+    <value>重命名符号</value>
+  </data>
+  <data name="Editor.QuickInfo" xml:space="preserve">
+    <value>悬停信息</value>
+  </data>
+  <data name="Editor.Diagnostics" xml:space="preserve">
+    <value>诊断</value>
+  </data>
+  <data name="Recovery.Title" xml:space="preserve">
+    <value>恢复未保存的查询</value>
+  </data>
+  <data name="Recovery.Prompt" xml:space="preserve">
+    <value>发现未保存的查询：{0}。是否恢复？</value>
+  </data>
+  <data name="Recovery.Restored" xml:space="preserve">
+    <value>已从自动保存恢复</value>
+  </data>
+  <data name="Results.Tab.Debug" xml:space="preserve">
+    <value>调试</value>
+  </data>
+  <data name="Toolbar.Debug" xml:space="preserve">
+    <value>启动调试</value>
+  </data>
+  <data name="Menu.Debug.Start" xml:space="preserve">
+    <value>启动调试</value>
+  </data>
+  <data name="Menu.Debug.Continue" xml:space="preserve">
+    <value>继续</value>
+  </data>
+  <data name="Menu.Debug.Pause" xml:space="preserve">
+    <value>暂停</value>
+  </data>
+  <data name="Menu.Debug.StepOver" xml:space="preserve">
+    <value>单步跳过</value>
+  </data>
+  <data name="Menu.Debug.StepInto" xml:space="preserve">
+    <value>单步进入</value>
+  </data>
+  <data name="Menu.Debug.StepOut" xml:space="preserve">
+    <value>单步跳出</value>
+  </data>
+  <data name="Menu.Debug.Stop" xml:space="preserve">
+    <value>停止调试</value>
+  </data>
+  <data name="Debug.Continue" xml:space="preserve">
+    <value>继续</value>
+  </data>
+  <data name="Debug.Continue.Tip" xml:space="preserve">
+    <value>继续 (F5)</value>
+  </data>
+  <data name="Debug.Pause" xml:space="preserve">
+    <value>暂停</value>
+  </data>
+  <data name="Debug.Pause.Tip" xml:space="preserve">
+    <value>暂停执行</value>
+  </data>
+  <data name="Debug.StepOver" xml:space="preserve">
+    <value>单步跳过</value>
+  </data>
+  <data name="Debug.StepOver.Tip" xml:space="preserve">
+    <value>单步跳过 (F10)</value>
+  </data>
+  <data name="Debug.StepInto" xml:space="preserve">
+    <value>单步进入</value>
+  </data>
+  <data name="Debug.StepInto.Tip" xml:space="preserve">
+    <value>单步进入 (F11)</value>
+  </data>
+  <data name="Debug.StepOut" xml:space="preserve">
+    <value>单步跳出</value>
+  </data>
+  <data name="Debug.StepOut.Tip" xml:space="preserve">
+    <value>单步跳出 (Shift+F11)</value>
+  </data>
+  <data name="Debug.Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="Debug.Stop.Tip" xml:space="preserve">
+    <value>停止调试 (Shift+F5)</value>
+  </data>
+  <data name="Debug.Breakpoints" xml:space="preserve">
+    <value>断点</value>
+  </data>
+  <data name="Debug.CallStack" xml:space="preserve">
+    <value>调用堆栈</value>
+  </data>
+  <data name="Debug.Locals" xml:space="preserve">
+    <value>局部变量</value>
+  </data>
+  <data name="Debug.Output" xml:space="preserve">
+    <value>输出</value>
+  </data>
+  <data name="Debug.Source" xml:space="preserve">
+    <value>源代码</value>
+  </data>
+  <data name="Debug.Panels" xml:space="preserve">
+    <value>面板</value>
+  </data>
+  <data name="Debug.Panels.Tip" xml:space="preserve">
+    <value>显示或隐藏调试面板板块</value>
+  </data>
+  <data name="Debug.RemoveBreakpoint" xml:space="preserve">
+    <value>移除断点</value>
+  </data>
+  <data name="Debug.ClearOutput" xml:space="preserve">
+    <value>清空</value>
+  </data>
+  <data name="Debug.Empty.Breakpoints" xml:space="preserve">
+    <value>暂无断点。在编辑器左侧边栏点击，或按 F9 添加。</value>
+  </data>
+  <data name="Debug.Empty.CallStack" xml:space="preserve">
+    <value>执行暂停后将在此显示调用堆栈。</value>
+  </data>
+  <data name="Debug.Empty.Locals" xml:space="preserve">
+    <value>执行暂停后将在此显示局部变量。</value>
+  </data>
+  <data name="Debug.Empty.Output" xml:space="preserve">
+    <value>程序运行输出与调试信息会显示在这里。</value>
+  </data>
+  <data name="Debug.State.Idle" xml:space="preserve">
+    <value>未在调试</value>
+  </data>
+  <data name="Debug.State.Starting" xml:space="preserve">
+    <value>正在启动调试器…</value>
+  </data>
+  <data name="Debug.State.Running" xml:space="preserve">
+    <value>调试中</value>
+  </data>
+  <data name="Debug.State.Paused" xml:space="preserve">
+    <value>已暂停</value>
+  </data>
+  <data name="Debug.State.Terminated" xml:space="preserve">
+    <value>调试已停止</value>
+  </data>
+  <data name="Error.DebugFailed" xml:space="preserve">
+    <value>调试失败</value>
+  </data>
+  <data name="Error.DebugUnsupported" xml:space="preserve">
+    <value>SQL 查询不支持调试</value>
+  </data>
+  <data name="Error.DebugUnsupportedDetail" xml:space="preserve">
+    <value>请切换到 C# 查询后再调试。</value>
+  </data>
+  <data name="Menu.Tools.Plugins" xml:space="preserve">
+    <value>插件管理(&amp;P)...</value>
+  </data>
+  <data name="Menu.Tools.Diagnostics" xml:space="preserve">
+    <value>诊断(&amp;D)...</value>
+  </data>
+  <data name="Menu.Plugins.Commands" xml:space="preserve">
+    <value>插件命令</value>
+  </data>
+  <data name="Dialog.Plugins.Title" xml:space="preserve">
+    <value>插件</value>
+  </data>
+  <data name="Dialog.Plugins.Name" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="Dialog.Plugins.Id" xml:space="preserve">
+    <value>标识</value>
+  </data>
+  <data name="Dialog.Plugins.Version" xml:space="preserve">
+    <value>版本</value>
+  </data>
+  <data name="Dialog.Plugins.State" xml:space="preserve">
+    <value>状态</value>
+  </data>
+  <data name="Dialog.Plugins.Error" xml:space="preserve">
+    <value>错误</value>
+  </data>
+  <data name="Dialog.Plugins.Refresh" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="Dialog.Plugins.Enable" xml:space="preserve">
+    <value>启用</value>
+  </data>
+  <data name="Dialog.Plugins.Disable" xml:space="preserve">
+    <value>停用</value>
+  </data>
+  <data name="Dialog.Plugins.Unload" xml:space="preserve">
+    <value>卸载</value>
+  </data>
+  <data name="Dialog.Diagnostics.Title" xml:space="preserve">
+    <value>诊断</value>
+  </data>
+  <data name="Dialog.Diagnostics.Time" xml:space="preserve">
+    <value>时间</value>
+  </data>
+  <data name="Dialog.Diagnostics.Source" xml:space="preserve">
+    <value>来源</value>
+  </data>
+  <data name="Dialog.Diagnostics.Component" xml:space="preserve">
+    <value>组件</value>
+  </data>
+  <data name="Dialog.Diagnostics.ReportId" xml:space="preserve">
+    <value>报告 ID</value>
+  </data>
+  <data name="Dialog.Diagnostics.Message" xml:space="preserve">
+    <value>消息</value>
+  </data>
+  <data name="Dialog.Diagnostics.Refresh" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="Dialog.Diagnostics.CopyReportId" xml:space="preserve">
+    <value>复制报告 ID</value>
+  </data>
+  <data name="Dialog.Diagnostics.Export" xml:space="preserve">
+    <value>导出...</value>
+  </data>
+  <data name="Dialog.Diagnostics.ExportTitle" xml:space="preserve">
+    <value>导出诊断信息</value>
+  </data>
+  <data name="Dialog.Diagnostics.Exported" xml:space="preserve">
+    <value>已导出：{0}</value>
+  </data>
+  <data name="Dialog.Diagnostics.Copied" xml:space="preserve">
+    <value>已复制报告 ID：{0}</value>
+  </data>
+  <data name="Dialog.Diagnostics.Empty" xml:space="preserve">
+    <value>暂无错误记录。</value>
+  </data>
+  <data name="Dialog.Plugins.State.Discovered" xml:space="preserve">
+    <value>已发现</value>
+  </data>
+  <data name="Dialog.Plugins.State.Rejected" xml:space="preserve">
+    <value>已拒绝</value>
+  </data>
+  <data name="Dialog.Plugins.State.Loaded" xml:space="preserve">
+    <value>已载入</value>
+  </data>
+  <data name="Dialog.Plugins.State.Registered" xml:space="preserve">
+    <value>已注册（未激活）</value>
+  </data>
+  <data name="Dialog.Plugins.State.Active" xml:space="preserve">
+    <value>运行中</value>
+  </data>
+  <data name="Dialog.Plugins.State.Faulted" xml:space="preserve">
+    <value>故障</value>
+  </data>
+  <data name="Dialog.Plugins.State.Disabled" xml:space="preserve">
+    <value>已禁用</value>
+  </data>
+  <data name="Dialog.Plugins.State.Unloaded" xml:space="preserve">
+    <value>已卸载</value>
+  </data>
+  <data name="Dialog.Plugins.PermissionTitle" xml:space="preserve">
+    <value>插件权限请求</value>
+  </data>
+  <data name="Dialog.Plugins.PermissionIntro" xml:space="preserve">
+    <value>{0}（{1}）请求以下权限：</value>
+  </data>
+  <data name="Dialog.Plugins.Permission.FileRead" xml:space="preserve">
+    <value>读取插件数据目录之外的文件</value>
+  </data>
+  <data name="Dialog.Plugins.Permission.FileWrite" xml:space="preserve">
+    <value>写入插件数据目录之外的文件</value>
+  </data>
+  <data name="Dialog.Plugins.Permission.Network" xml:space="preserve">
+    <value>访问网络</value>
+  </data>
+  <data name="Dialog.Plugins.Permission.Process" xml:space="preserve">
+    <value>启动外部进程</value>
+  </data>
+  <data name="Dialog.Plugins.Permission.Clipboard" xml:space="preserve">
+    <value>读取和写入剪贴板</value>
+  </data>
+  <data name="Dialog.Plugins.Allow" xml:space="preserve">
+    <value>允许</value>
+  </data>
+  <data name="Dialog.Plugins.AllowForSession" xml:space="preserve">
+    <value>仅本次会话允许</value>
+  </data>
+  <data name="Dialog.Plugins.Deny" xml:space="preserve">
+    <value>拒绝</value>
+  </data>
+  <data name="Plugin.InsertTemplate.Hello" xml:space="preserve">
+    <value>插入 Hello 模板</value>
+  </data>
+  <data name="Menu.File.NewSameProperties" xml:space="preserve">
+    <value>新建同属性查询</value>
+  </data>
+  <data name="Menu.File.OpenRecent" xml:space="preserve">
+    <value>最近打开</value>
+  </data>
+  <data name="Menu.File.Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Menu.File.CloseAll" xml:space="preserve">
+    <value>全部关闭</value>
+  </data>
+  <data name="Menu.File.CloseUnmodified" xml:space="preserve">
+    <value>关闭未修改项</value>
+  </data>
+  <data name="Menu.File.SaveAll" xml:space="preserve">
+    <value>全部保存</value>
+  </data>
+  <data name="Menu.File.Revert" xml:space="preserve">
+    <value>还原到已保存版本</value>
+  </data>
+  <data name="Menu.File.Rename" xml:space="preserve">
+    <value>重命名...</value>
+  </data>
+  <data name="Menu.File.OpenContainingFolder" xml:space="preserve">
+    <value>打开所在文件夹</value>
+  </data>
+  <data name="Menu.Edit.FindMenu" xml:space="preserve">
+    <value>查找</value>
+  </data>
+  <data name="Menu.Edit.Find" xml:space="preserve">
+    <value>查找...</value>
+  </data>
+  <data name="Menu.Edit.FindNext" xml:space="preserve">
+    <value>查找下一个</value>
+  </data>
+  <data name="Menu.Edit.FindPrevious" xml:space="preserve">
+    <value>查找上一个</value>
+  </data>
+  <data name="Find.Title" xml:space="preserve">
+    <value>查找</value>
+  </data>
+  <data name="Find.Placeholder" xml:space="preserve">
+    <value>输入查找内容</value>
+  </data>
+  <data name="Find.MatchCase" xml:space="preserve">
+    <value>区分大小写</value>
+  </data>
+  <data name="Find.WholeWord" xml:space="preserve">
+    <value>全字匹配</value>
+  </data>
+  <data name="Find.Regex" xml:space="preserve">
+    <value>使用正则表达式</value>
+  </data>
+  <data name="Find.Previous" xml:space="preserve">
+    <value>上一个匹配项 (Shift+F3)</value>
+  </data>
+  <data name="Find.Next" xml:space="preserve">
+    <value>下一个匹配项 (F3)</value>
+  </data>
+  <data name="Find.Close" xml:space="preserve">
+    <value>关闭查找条 (Esc)</value>
+  </data>
+  <data name="Find.NoMatches" xml:space="preserve">
+    <value>未找到匹配项</value>
+  </data>
+  <data name="Find.Error" xml:space="preserve">
+    <value>正则表达式无效：</value>
+  </data>
+  <data name="Menu.Edit.Replace" xml:space="preserve">
+    <value>替换...</value>
+  </data>
+  <data name="Menu.Edit.Replace.Tip" xml:space="preserve">
+    <value>内置编辑器目前只提供查找面板。</value>
+  </data>
+  <data name="Menu.Edit.Advanced" xml:space="preserve">
+    <value>高级</value>
+  </data>
+  <data name="Menu.Edit.DuplicateLine" xml:space="preserve">
+    <value>复制当前行</value>
+  </data>
+  <data name="Menu.Edit.MoveLineUp" xml:space="preserve">
+    <value>上移当前行</value>
+  </data>
+  <data name="Menu.Edit.MoveLineDown" xml:space="preserve">
+    <value>下移当前行</value>
+  </data>
+  <data name="Menu.Edit.FormatDocument" xml:space="preserve">
+    <value>格式化文档</value>
+  </data>
+  <data name="Menu.Edit.ToggleComment" xml:space="preserve">
+    <value>切换注释</value>
+  </data>
+  <data name="Menu.Edit.Comment" xml:space="preserve">
+    <value>注释选中行</value>
+  </data>
+  <data name="Menu.Edit.Uncomment" xml:space="preserve">
+    <value>取消注释选中行</value>
+  </data>
+  <data name="Menu.Edit.SelectAll" xml:space="preserve">
+    <value>全选</value>
+  </data>
+  <data name="Menu.Navigate.GoToLine" xml:space="preserve">
+    <value>转到行...</value>
+  </data>
+  <data name="Menu.Navigate.GoToDefinition" xml:space="preserve">
+    <value>转到定义</value>
+  </data>
+  <data name="Menu.Navigate.MyScripts" xml:space="preserve">
+    <value>我的查询</value>
+  </data>
+  <data name="Menu.Navigate.Samples" xml:space="preserve">
+    <value>示例</value>
+  </data>
+  <data name="Menu.View.HideExplorer" xml:space="preserve">
+    <value>隐藏资源管理器</value>
+  </data>
+  <data name="Menu.View.ShowExplorer" xml:space="preserve">
+    <value>显示资源管理器</value>
+  </data>
+  <data name="Menu.View.FontSize" xml:space="preserve">
+    <value>编辑器字号</value>
+  </data>
+  <data name="Menu.View.IncreaseFont" xml:space="preserve">
+    <value>增大</value>
+  </data>
+  <data name="Menu.View.DecreaseFont" xml:space="preserve">
+    <value>减小</value>
+  </data>
+  <data name="Menu.View.ResetFont" xml:space="preserve">
+    <value>重置</value>
+  </data>
+  <data name="Menu.View.ExplorerMenu" xml:space="preserve">
+    <value>资源管理器</value>
+  </data>
+  <data name="Menu.Script.ExecuteSelection" xml:space="preserve">
+    <value>执行选中代码</value>
+  </data>
+  <data name="Menu.Script.ExecuteSelection.Tip" xml:space="preserve">
+    <value>暂不支持只执行选中的代码。</value>
+  </data>
+  <data name="Menu.Script.CancelAndRun" xml:space="preserve">
+    <value>取消并重新运行</value>
+  </data>
+  <data name="Menu.Script.Language" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="Menu.Script.Language.Program" xml:space="preserve">
+    <value>C# 程序</value>
+  </data>
+  <data name="Menu.Script.Language.Statements" xml:space="preserve">
+    <value>C# 语句</value>
+  </data>
+  <data name="Menu.Script.Language.Expression" xml:space="preserve">
+    <value>C# 表达式</value>
+  </data>
+  <data name="Menu.Script.Language.Sql" xml:space="preserve">
+    <value>SQL</value>
+  </data>
+  <data name="Menu.Script.References" xml:space="preserve">
+    <value>引用和属性...</value>
+  </data>
+  <data name="Menu.Script.References.Tip" xml:space="preserve">
+    <value>请在查询头部编辑引用；暂无独立的属性对话框。</value>
+  </data>
+  <data name="Menu.Script.ClearResults" xml:space="preserve">
+    <value>清空结果</value>
+  </data>
+  <data name="Menu.Script.TriggerGc" xml:space="preserve">
+    <value>触发垃圾回收</value>
+  </data>
+  <data name="Menu.Debug.ToggleBreakpoint" xml:space="preserve">
+    <value>切换断点</value>
+  </data>
+  <data name="Menu.Debug.RunWithoutDebugging" xml:space="preserve">
+    <value>不调试运行</value>
+  </data>
+  <data name="Menu.Debug.RunToCursor" xml:space="preserve">
+    <value>运行到光标处</value>
+  </data>
+  <data name="Menu.Debug.RunToCursor.Tip" xml:space="preserve">
+    <value>当前调试器不支持运行到光标处。</value>
+  </data>
+  <data name="Menu.Tools.Connections" xml:space="preserve">
+    <value>连接</value>
+  </data>
+  <data name="Menu.Help.Shortcuts" xml:space="preserve">
+    <value>键盘快捷键</value>
+  </data>
+  <data name="Help.Shortcuts.Text" xml:space="preserve">
+    <value>Ctrl+N  新建查询
+Ctrl+Shift+N  新建同类查询
+Ctrl+O  打开查询
+Ctrl+S  保存
+Ctrl+Shift+S  另存为
+Ctrl+W  关闭标签页
+Ctrl+R  显示/隐藏结果
+Ctrl+Shift+P  命令面板
+Ctrl+F  查找
+F3 / Shift+F3  查找下一个 / 上一个
+Ctrl+/  切换注释
+Ctrl+G  转到行
+F5  运行或继续
+Ctrl+F5  不调试运行
+Alt+F5  开始调试
+F9  切换断点
+F10 / F11  单步跳过 / 单步进入
+Ctrl+OemPlus / Ctrl+OemMinus  增大 / 减小字号</value>
+  </data>
+  <data name="Dialog.GoToLine.Prompt" xml:space="preserve">
+    <value>行号：</value>
+  </data>
+  <data name="Dialog.Revert.Title" xml:space="preserve">
+    <value>还原到已保存版本</value>
+  </data>
+  <data name="Dialog.Revert.Message" xml:space="preserve">
+    <value>放弃对 {0} 的未保存修改？</value>
+  </data>
+  <data name="Dialog.Rename.Exists" xml:space="preserve">
+    <value>已存在名为 {0} 的文件。</value>
+  </data>
+  <data name="Status.GcDone" xml:space="preserve">
+    <value>垃圾回收已完成</value>
+  </data>
+  <data name="Declaration.Back" xml:space="preserve">
+    <value>← 返回</value>
+  </data>
+  <data name="Declaration.Back.Tip" xml:space="preserve">
+    <value>回到上一屏（Alt+←）</value>
+  </data>
+  <data name="Declaration.Copy" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="Declaration.Hover.Click" xml:space="preserve">
+    <value>{0}　单击查看</value>
+  </data>
+  <data name="Declaration.Meta.Assembly" xml:space="preserve">
+    <value>来自程序集 {0}</value>
+  </data>
+  <data name="Declaration.Meta.AssemblyUnknown" xml:space="preserve">
+    <value>来自引用的程序集</value>
+  </data>
+  <data name="Declaration.Meta.DeclarationsOnly" xml:space="preserve">
+    <value>仅声明，不含实现</value>
+  </data>
+  <data name="Declaration.Meta.CurrentQuery" xml:space="preserve">
+    <value>当前查询</value>
+  </data>
+  <data name="Declaration.Meta.MembersClickable" xml:space="preserve">
+    <value>成员可点击</value>
+  </data>
+  <data name="Declaration.Meta.Trimmed" xml:space="preserve">
+    <value>成员过多，已省略部分</value>
+  </data>
+  <data name="Declaration.Meta.Unresolved" xml:space="preserve">
+    <value>{0}  ·  无法解析 {1}</value>
+  </data>
+  <data name="Declaration.Meta.ResolveFailed" xml:space="preserve">
+    <value>{0}  ·  解析 {1} 失败</value>
+  </data>
+  <data name="QuickInfo.Assembly" xml:space="preserve">
+    <value>程序集 {0}</value>
+  </data>
+  <data name="QuickInfo.GoToDefinition" xml:space="preserve">
+    <value>Ctrl+单击 转到定义</value>
+  </data>
+  <data name="ParameterHint.OverloadSwitch" xml:space="preserve">
+    <value>↑↓ 切换重载　{0} / {1}</value>
+  </data>
+  <data name="Menu.File.NewSameProperties.Tip" xml:space="preserve">
+    <value>按当前文档的语言与运行时新建。</value>
+  </data>
+  <data name="Menu.File.NoRecent" xml:space="preserve">
+    <value>（暂无最近文件）</value>
+  </data>
+  <data name="Menu.Edit.FormatDocument.Tip" xml:space="preserve">
+    <value>用 Roslyn Formatter 按默认规则格式化整个脚本（Ctrl+Shift+F）。</value>
+  </data>
+  <data name="Menu.Tools.NoPlugins" xml:space="preserve">
+    <value>（未加载插件）</value>
+  </data>
+  <data name="Toolbar.New.Tip" xml:space="preserve">
+    <value>新建查询（Ctrl+T）</value>
+  </data>
+  <data name="Toolbar.Run.Tip" xml:space="preserve">
+    <value>运行（F5）</value>
+  </data>
+  <data name="Toolbar.Cancel.Tip" xml:space="preserve">
+    <value>取消（Shift+F5）</value>
+  </data>
+  <data name="Toolbar.Debug.Tip" xml:space="preserve">
+    <value>启动调试（Alt+F5）</value>
+  </data>
+  <data name="Toolbar.NoConnection" xml:space="preserve">
+    <value>未选择连接</value>
+  </data>
+  <data name="Toolbar.ConnectionUsageTip" xml:space="preserve">
+    <value>SQL 查询使用该连接；C# 查询会把它交给运行时。</value>
+  </data>
+  <data name="Toolbar.EditConnection" xml:space="preserve">
+    <value>新增 / 编辑连接</value>
+  </data>
+  <data name="Status.HotReload.Tip" xml:space="preserve">
+    <value>热重载尚未接入执行器，开关只保留状态。</value>
+  </data>
+  <data name="Status.WordWrap.Tip" xml:space="preserve">
+    <value>编辑器自动换行</value>
+  </data>
+  <data name="Status.DarkMode.Tip" xml:space="preserve">
+    <value>切换深色 / 浅色</value>
+  </data>
+  <data name="Results.ToggleTip" xml:space="preserve">
+    <value>折叠 / 展开输出区</value>
+  </data>
+  <data name="Results.ResultSets" xml:space="preserve">
+    <value>结果集</value>
+  </data>
+  <data name="Results.ExportCsv" xml:space="preserve">
+    <value>导出 CSV</value>
+  </data>
+  <data name="Results.ExportCsv.Tip" xml:space="preserve">
+    <value>把当前页导出为 CSV（带表头，UTF-8）</value>
+  </data>
+  <data name="Results.Copy" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="Results.Copy.Tip" xml:space="preserve">
+    <value>复制选中行；没有选中就复制整页（列之间用制表符）</value>
+  </data>
+  <data name="Results.PreviousPage" xml:space="preserve">
+    <value>上一页</value>
+  </data>
+  <data name="Results.NextPage" xml:space="preserve">
+    <value>下一页</value>
+  </data>
+  <data name="Results.Syntax.Graph.Controls" xml:space="preserve">
+    <value>滚轮缩放 · 拖动空白处平移 · 双击展开或折叠</value>
+  </data>
+  <data name="Results.Ai.Ask" xml:space="preserve">
+    <value>向 AI 提问</value>
+  </data>
+  <data name="Results.Ai.WriteHint" xml:space="preserve">
+    <value>可以让它解释结果、定位报错、生成 SQL；写脚本前会先给出修改建议，确认后才写回当前标签。</value>
+  </data>
+  <data name="Results.Ai.Proposal" xml:space="preserve">
+    <value>AI 修改建议</value>
+  </data>
+  <data name="Debug.AdapterMissing" xml:space="preserve">
+    <value>未找到 netcoredbg：请放到程序目录 netcoredbg\ 或设置 LP_NETCOREDBG_PATH</value>
+  </data>
+  <data name="Dialog.AI.ApprovalFooter" xml:space="preserve">
+    <value>允许后 AI 才会继续执行；拒绝不会影响当前脚本。</value>
+  </data>
+  <data name="Dialog.AI.AllowSession" xml:space="preserve">
+    <value>本会话允许</value>
+  </data>
+  <data name="Dialog.AI.AllowOnce" xml:space="preserve">
+    <value>允许一次</value>
+  </data>
+  <data name="Dialog.AI.RequestWrite" xml:space="preserve">
+    <value>AI 请求修改脚本</value>
+  </data>
+  <data name="Dialog.AI.RequestRun" xml:space="preserve">
+    <value>AI 请求执行脚本</value>
+  </data>
+  <data name="Dialog.AI.NoDiff" xml:space="preserve">
+    <value>（没有提供差异内容）</value>
+  </data>
+  <data name="Dialog.AI.EndpointCompat" xml:space="preserve">
+    <value>OpenAI 兼容端点</value>
+  </data>
+  <data name="Dialog.AI.KeyMemoryPlaceholder" xml:space="preserve">
+    <value>只写入本次会话内存，重启后需重新输入</value>
+  </data>
+  <data name="Dialog.AI.KeySessionHint" xml:space="preserve">
+    <value>密钥不会写进 settings.json；磁盘上只保留 secret:// 引用，退出应用即失效。</value>
+  </data>
+  <data name="Dialog.AI.SavedForSession" xml:space="preserve">
+    <value>已保存。密钥只保留在本次会话内。</value>
+  </data>
+  <data name="Dialog.AI.TestSucceeded" xml:space="preserve">
+    <value>连接成功：{0}</value>
+  </data>
+  <data name="Dialog.AI.TestFailed" xml:space="preserve">
+    <value>连接失败：{0}</value>
+  </data>
+  <data name="Dialog.AI.TestError" xml:space="preserve">
+    <value>测试失败：{0}</value>
+  </data>
+  <data name="Dialog.AI.NoService" xml:space="preserve">
+    <value>AI 服务尚未装配。</value>
+  </data>
+  <data name="Dialog.AI.EndpointRequired" xml:space="preserve">
+    <value>端点和模型都不能为空。</value>
+  </data>
+  <data name="Dialog.AI.KeySessionPresent" xml:space="preserve">
+    <value>本次会话已提供密钥</value>
+  </data>
+  <data name="Dialog.AI.KeySessionMissing" xml:space="preserve">
+    <value>尚未提供密钥</value>
+  </data>
+  <data name="Dialog.AI.NotConfigured" xml:space="preserve">
+    <value>尚未配置</value>
+  </data>
+  <data name="Dialog.AI.Clear" xml:space="preserve">
+    <value>清空</value>
+  </data>
+  <data name="Dialog.Connection.StringPlaceholder" xml:space="preserve">
+    <value>Data Source=... 或 Server=...;Database=...</value>
+  </data>
+  <data name="Dialog.Connection.PasswordPlaceholder" xml:space="preserve">
+    <value>可选；仅写入会话密钥库，不落盘</value>
+  </data>
+  <data name="Dialog.Connection.PasswordPlaceholderExisting" xml:space="preserve">
+    <value>已保存密码引用；留空保持不变</value>
+  </data>
+  <data name="Editor.Caret" xml:space="preserve">
+    <value>行 {0}，列 {1}</value>
+  </data>
+  <data name="Grid.SortedBy" xml:space="preserve">
+    <value>按「{0}」{1}排序（当前页）</value>
+  </data>
+  <data name="Grid.SortAscending" xml:space="preserve">
+    <value>升序</value>
+  </data>
+  <data name="Grid.SortDescending" xml:space="preserve">
+    <value>降序</value>
+  </data>
+  <data name="Grid.CopiedRows" xml:space="preserve">
+    <value>已复制 {0} 行</value>
+  </data>
+  <data name="Grid.ExportedRows" xml:space="preserve">
+    <value>已导出 {0} 行到 {1}</value>
+  </data>
+  <data name="Grid.ExportFailed" xml:space="preserve">
+    <value>导出失败：{0}</value>
+  </data>
+  <data name="Grid.FileTypeCsv" xml:space="preserve">
+    <value>CSV 文件</value>
+  </data>
+  <data name="Grid.FileTypeAll" xml:space="preserve">
+    <value>所有文件</value>
+  </data>
+  <data name="Status.ResultsCleared" xml:space="preserve">
+    <value>结果已清空</value>
+  </data>
+  <data name="Status.Renamed" xml:space="preserve">
+    <value>已重命名为 {0}</value>
+  </data>
+  <data name="Status.GcDoneMb" xml:space="preserve">
+    <value>GC 完成：{0:F1} MB → {1:F1} MB</value>
+  </data>
+  <data name="Schema.NoConnectionSelected" xml:space="preserve">
+    <value>当前标签没有选择连接。请先在工具栏连接下拉里选一个，或使用「连接管理」。</value>
+  </data>
+  <data name="Schema.NoConnectionForDelete" xml:space="preserve">
+    <value>当前标签没有选择连接，无法删除。请使用「连接管理」选择要删除的连接。</value>
+  </data>
+  <data name="Schema.DeleteConnectionNote" xml:space="preserve">
+    <value>删除连接“{0}”？密码引用也会一并移除。</value>
+  </data>
+  <data name="Menu.Tools.RescanPlugins" xml:space="preserve">
+    <value>重新扫描插件</value>
+  </data>
+  <data name="Dialog.Connection.ServiceMissing" xml:space="preserve">
+    <value>连接服务未初始化。</value>
+  </data>
+</root>

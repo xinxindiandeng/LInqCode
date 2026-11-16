@@ -1,0 +1,42 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="[4.14.0]" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="[4.14.0]" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="[10.0.15]" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="[10.0.15]" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="[10.0.15]" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="[10.0.15]" />
+    <PackageVersion Include="Microsoft.Extensions.AI" Version="[10.11.0]" />
+    <PackageVersion Include="ModelContextProtocol.Core" Version="[2.4.0]" />
+    <PackageVersion Include="StreamJsonRpc" Version="[2.26.150]" />
+    <PackageVersion Include="Microsoft.Web.WebView2" Version="[1.0.4314.35]" />
+    <PackageVersion Include="AvalonEdit" Version="[6.3.1.120]" />
+    <!-- Avalonia 前端（Lp.Arc）：TKCode.Arc 要求 Avalonia 12.1.5 及以上，这里统一钉 12.1.6。 -->
+    <PackageVersion Include="Avalonia" Version="[12.1.6]" />
+    <PackageVersion Include="Avalonia.Desktop" Version="[12.1.6]" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="[12.1.6]" />
+    <PackageVersion Include="Avalonia.Diagnostics" Version="[12.1.6]" />
+    <PackageVersion Include="Avalonia.Fonts.Inter" Version="[12.1.6]" />
+    <PackageVersion Include="Avalonia.Headless" Version="[12.1.6]" />
+    <PackageVersion Include="Avalonia.Headless.XUnit" Version="[12.1.6]" />
+    <PackageVersion Include="Avalonia.AvaloniaEdit" Version="[12.0.0]" />
+    <!-- 结果表格：列宽拖动/列重排/多选/虚拟化全由控件提供，和 WPF 版 DataGrid 同源用法。 -->
+    <PackageVersion Include="Avalonia.Controls.DataGrid" Version="[12.1.2]" />
+    <PackageVersion Include="TKCode.Arc" Version="[1.1.0]" />
+    <PackageVersion Include="TKCode.Arc.Fonts" Version="[1.1.0]" />
+    <PackageVersion Include="Mono.Cecil" Version="[0.11.6]" />
+    <PackageVersion Include="ICSharpCode.Decompiler" Version="[9.1.0.7988]" />
+    <PackageVersion Include="Iced" Version="[1.17.0]" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="[10.0.15]" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="[10.0.15]" />
+    <PackageVersion Include="Microsoft.Data.SqlClient" Version="[7.1.2]" />
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="[10.0.15]" />
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="[10.0.15]" />
+    <PackageVersion Include="xunit" Version="[2.9.3]" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="[2.8.2]" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="[17.14.2]" />
+  </ItemGroup>
+</Project>

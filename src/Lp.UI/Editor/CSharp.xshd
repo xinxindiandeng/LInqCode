@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  AvalonEdit 的 C# 语法定义（本仓库自建，替换它内置的 CSharp-Mode）。
+
+  【为什么不用内置定义】内置 xshd 把颜色写死在文件里（关键字是纯蓝 #0000FF），
+  深色主题下对比度极低。命名颜色 + 运行时注入是唯一能跟随主题的办法：
+  这里只声明"叫什么"，色值由 SyntaxHighlightingTheme 按当前主题写进 HighlightingColor.Foreground。
+
+  【默认值的作用】下面的 foreground 是深色主题的取值，只作为"没接上主题时"的兜底。
+
+  【顺序】RuleSet 内按"从当前位置依次尝试"匹配，因此注释/字符串必须排在关键字之前，
+  否则 `"http://x"` 会被 // 规则截断；而字符串 span 一旦进入就只找结束符，内部的 // 不受影响。
+-->
+<SyntaxDefinition name="C#" extensions=".cs" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+    <Color name="EditorComment" foreground="#FF6A9955" fontStyle="italic" />
+    <Color name="EditorString" foreground="#FFCE9178" />
+    <Color name="EditorNumber" foreground="#FFB5CEA8" />
+    <Color name="EditorKeyword" foreground="#FF569CD6" />
+    <Color name="EditorControlKeyword" foreground="#FFC586C0" />
+    <Color name="EditorTypeKeyword" foreground="#FF569CD6" />
+    <Color name="EditorLiteral" foreground="#FF569CD6" />
+    <Color name="EditorPreprocessor" foreground="#FF9B9B9B" />
+    <Color name="EditorTypeName" foreground="#FF4EC9B0" />
+    <Color name="EditorMethod" foreground="#FFDCDCAA" />
+
+    <RuleSet>
+        <!-- 注释 -->
+        <Span color="EditorComment" begin="//" />
+        <Span color="EditorComment" multiline="true" begin="/\*" end="\*/" />
+
+        <!-- 预处理指令：整行只在行首是 #word 时着色（#if / #region / #nullable …） -->
+        <Rule color="EditorPreprocessor">^\s*\#[a-zA-Z]+</Rule>
+
+        <!-- 原始字符串 """..."""：先于普通字符串，否则会在第一个引号处提前结束 -->
+        <Rule color="EditorString">&quot;{3,}.*?&quot;{3,}</Rule>
+
+        <!-- 逐字字符串 @"…"：内部 "" 是转义，不能提前结束 -->
+        <Rule color="EditorString">@&quot;(?:[^&quot;]|&quot;&quot;)*&quot;</Rule>
+
+        <!-- 插值字符串 $"…" / $@"…" / @$"…"：孔洞内不细分，整体按字符串着色 -->
+        <Rule color="EditorString">(?:\$@|@\$|\$)@?&quot;(?:[^&quot;]|&quot;&quot;)*&quot;</Rule>
+
+        <!-- 普通字符串：允许 \" 转义，未闭合时停在本行末尾 -->
+        <Span color="EditorString">
+            <Begin>"</Begin>
+            <End>"</End>
+            <RuleSet>
+                <Span begin="\\" end="." />
+            </RuleSet>
+        </Span>
+
+        <!-- 字符字面量 -->
+        <Rule color="EditorString">'(?:\\.|[^'\\])'</Rule>
+
+        <!-- 数字：十六进制/二进制/浮点/十进制后缀 -->
+        <Rule color="EditorNumber">\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)[uUlLfFdDmM]{0,2}\b</Rule>
+
+        <!-- 字面量 -->
+        <Keywords color="EditorLiteral">
+            <Word>true</Word>
+            <Word>false</Word>
+            <Word>null</Word>
+        </Keywords>
+
+        <!-- 流程控制关键字 -->
+        <Keywords color="EditorControlKeyword">
+            <Word>if</Word>
+            <Word>else</Word>
+            <Word>switch</Word>
+            <Word>case</Word>
+            <Word>while</Word>
+            <Word>do</Word>
+            <Word>for</Word>
+            <Word>foreach</Word>
+            <Word>break</Word>
+            <Word>continue</Word>
+            <Word>return</Word>
+            <Word>goto</Word>
+            <Word>throw</Word>
+            <Word>try</Word>
+            <Word>catch</Word>
+            <Word>finally</Word>
+            <Word>yield</Word>
+        </Keywords>
+
+        <!-- 内置类型关键字 -->
+        <Keywords color="EditorTypeKeyword">
+            <Word>bool</Word>
+            <Word>byte</Word>
+            <Word>char</Word>
+            <Word>decimal</Word>
+            <Word>double</Word>
+            <Word>float</Word>
+            <Word>int</Word>
+            <Word>long</Word>
+            <Word>object</Word>
+            <Word>sbyte</Word>
+            <Word>short</Word>
+            <Word>string</Word>
+            <Word>uint</Word>
+            <Word>ulong</Word>
+            <Word>ushort</Word>
+            <Word>void</Word>
+            <Word>var</Word>
+            <Word>dynamic</Word>
+            <Word>nint</Word>
+            <Word>nuint</Word>
+        </Keywords>
+
+        <!-- 声明/修饰/上下文关键字：LINQ 的 from/where/select 也在这一组，用户最需要一眼认出的就是它们 -->
+        <Keywords color="EditorKeyword">
+            <Word>abstract</Word>
+            <Word>as</Word>
+            <Word>async</Word>
+            <Word>await</Word>
+            <Word>base</Word>
+            <Word>by</Word>
+            <Word>checked</Word>
+            <Word>class</Word>
+            <Word>const</Word>
+            <Word>default</Word>
+            <Word>delegate</Word>
+            <Word>descending</Word>
+            <Word>enum</Word>
+            <Word>equals</Word>
+            <Word>event</Word>
+            <Word>explicit</Word>
+            <Word>extern</Word>
+            <Word>fixed</Word>
+            <Word>from</Word>
+            <Word>get</Word>
+            <Word>global</Word>
+            <Word>group</Word>
+            <Word>implicit</Word>
+            <Word>in</Word>
+            <Word>init</Word>
+            <Word>interface</Word>
+            <Word>internal</Word>
+            <Word>into</Word>
+            <Word>is</Word>
+            <Word>join</Word>
+            <Word>let</Word>
+            <Word>lock</Word>
+            <Word>nameof</Word>
+            <Word>namespace</Word>
+            <Word>new</Word>
+            <Word>on</Word>
+            <Word>operator</Word>
+            <Word>orderby</Word>
+            <Word>out</Word>
+            <Word>override</Word>
+            <Word>params</Word>
+            <Word>partial</Word>
+            <Word>private</Word>
+            <Word>protected</Word>
+            <Word>public</Word>
+            <Word>readonly</Word>
+            <Word>record</Word>
+            <Word>ref</Word>
+            <Word>required</Word>
+            <Word>sealed</Word>
+            <Word>select</Word>
+            <Word>set</Word>
+            <Word>sizeof</Word>
+            <Word>stackalloc</Word>
+            <Word>static</Word>
+            <Word>struct</Word>
+            <Word>this</Word>
+            <Word>typeof</Word>
+            <Word>unchecked</Word>
+            <Word>unsafe</Word>
+            <Word>using</Word>
+            <Word>value</Word>
+            <Word>virtual</Word>
+            <Word>volatile</Word>
+            <Word>when</Word>
+            <Word>where</Word>
+            <Word>with</Word>
+        </Keywords>
+
+        <!-- 方法调用：标识符后紧跟左括号。必须排在"大写开头=类型名"之前，
+             否则 WriteLine/Sum/Select 这些首字母大写的方法名会一律被涂成类型色。
+             if/for 这类已在关键字组命中，不会走到这里。 -->
+        <Rule color="EditorMethod">\b[A-Za-z_][A-Za-z0-9_]*(?=\s*\()</Rule>
+
+        <!-- 类型名：首字母大写的标识符。近似判断，但比"全不上色"有用得多。 -->
+        <Rule color="EditorTypeName">\b[A-Z][A-Za-z0-9_]*\b</Rule>
+    </RuleSet>
+</SyntaxDefinition>

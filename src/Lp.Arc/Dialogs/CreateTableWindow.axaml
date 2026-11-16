@@ -1,0 +1,94 @@
+﻿<Window x:Class="Lp.Arc.Dialogs.CreateTableWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:Lp.Arc.Localization"
+        xmlns:dialogs="using:Lp.Arc.Dialogs"
+        Title="{loc:Loc Dialog.CreateTable.Title}"
+        Width="680"
+        Height="520"
+        MinWidth="560"
+        MinHeight="420"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource ForegroundBrush}"
+        FontFamily="{DynamicResource UiFontFamily}"
+        FontSize="12">
+    <Grid Margin="20,16" RowDefinitions="Auto,Auto,*,Auto,Auto,Auto" RowSpacing="10">
+
+        <TextBlock Grid.Row="0" Text="{loc:Loc Dialog.CreateTable.Name}" VerticalAlignment="Center" />
+        <TextBox Grid.Row="1" x:Name="NameBox" />
+
+        <Grid Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="6">
+            <Grid RowDefinitions="Auto" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                <TextBlock Text="{loc:Loc Dialog.CreateTable.Columns}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button Content="{loc:Loc Dialog.CreateTable.AddColumn}"
+                            Classes="dialog"
+                            Click="OnAddColumnClick" />
+                    <Button Content="{loc:Loc Dialog.CreateTable.RemoveColumn}"
+                            Classes="dialog"
+                            Click="OnRemoveColumnClick" />
+                </StackPanel>
+            </Grid>
+
+            <DataGrid Grid.Row="1"
+                      x:Name="ColumnsGrid"
+                      x:CompileBindings="False"
+                      AutoGenerateColumns="False"
+                      CanUserReorderColumns="False"
+                      CanUserSortColumns="False"
+                      HeadersVisibility="Column"
+                      SelectionMode="Single"
+                      RowHeight="28"
+                      HorizontalGridLinesBrush="{DynamicResource BorderBrush}"
+                      Background="{DynamicResource WindowBackgroundBrush}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="{loc:Loc Dialog.CreateTable.ColumnName}"
+                                        Width="2*"
+                                        Binding="{Binding Name, Mode=TwoWay}" />
+                    <DataGridTemplateColumn Header="{loc:Loc Dialog.CreateTable.ColumnType}" Width="150">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <ComboBox ItemsSource="{Binding TypeOptions}"
+                                          SelectedItem="{Binding DataType, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridCheckBoxColumn Header="{loc:Loc Dialog.CreateTable.Nullable}"
+                                            Width="80"
+                                            Binding="{Binding IsNullable, Mode=TwoWay}" />
+                    <DataGridCheckBoxColumn Header="{loc:Loc Dialog.CreateTable.PrimaryKey}"
+                                            Width="80"
+                                            Binding="{Binding IsPrimaryKey, Mode=TwoWay}" />
+                    <DataGridCheckBoxColumn Header="{loc:Loc Dialog.CreateTable.AutoIncrement}"
+                                            Width="96"
+                                            Binding="{Binding IsAutoIncrement, Mode=TwoWay}" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+
+        <TextBlock Grid.Row="3"
+                   Text="{loc:Loc Dialog.CreateTable.Hint}"
+                   FontSize="11"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource MutedForegroundBrush}" />
+
+        <TextBlock Grid.Row="4"
+                   x:Name="ErrorText"
+                   Foreground="{DynamicResource ErrorBrush}"
+                   TextWrapping="Wrap"
+                   IsVisible="False" />
+
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="{loc:Loc Dialog.CreateTable.Create}"
+                    Classes="dialogAccent"
+                    IsDefault="True"
+                    Click="OnCreateClick" />
+            <Button Content="{loc:Loc Dialog.Cancel}"
+                    Classes="dialog"
+                    IsCancel="True" />
+        </StackPanel>
+    </Grid>
+</Window>

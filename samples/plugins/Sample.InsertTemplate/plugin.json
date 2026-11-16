@@ -1,0 +1,24 @@
+{
+  "manifestVersion": 2,
+  "id": "sample.insert-template",
+  "name": "Insert Template",
+  "version": "1.0.0",
+  "apiVersion": "1.0",
+  "kind": "assembly",
+  "unload": "idle",
+  "activation": ["onDemand"],
+  "publisher": "Lp Samples",
+  "description": "Inserts a code template into the current script",
+  "entryAssembly": "Sample.InsertTemplate.dll",
+  "entryType": "Sample.InsertTemplate.InsertTemplatePlugin",
+  "capabilities": ["commands"],
+  "permissions": [],
+  "contributions": [
+    {
+      "kind": "commands",
+      "id": "sample.insert-template.hello",
+      "textKey": "Plugin.InsertTemplate.Hello"
+    }
+  ],
+  "requires": { "host": ">=1.0 <2.0", "runtime": "net10.0" }
+}

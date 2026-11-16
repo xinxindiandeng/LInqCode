@@ -1,0 +1,672 @@
+using System.Collections.ObjectModel;
+using System.Text;
+using Lp.Abstractions.Debugging;
+using Lp.Arc.Services.Documents;
+using Lp.Arc.Services.Mvvm;
+
+namespace Lp.Arc.Services.Debugging;
+
+/// <summary>
+/// 调试面板的模型：会话状态、断点、调用栈、局部变量与适配器输出都收敛在这里。
+/// </summary>
+/// <remarks>
+/// 与 WPF 版 <c>DebuggerViewModel</c> 是同一套语义，去掉了 WPF 的 Dispatcher 依赖：
+/// 跨线程回写统一走组合根注入的 <c>post</c>，离屏验收里同步执行。
+/// 它只驱动「当前这一个文档」的会话——断点属于文档，会话结束就清空验证结果。
+/// </remarks>
+public sealed class ArcDebugController : ObservableObject, IDisposable
+{
+    private const int OutputLimit = 200_000;
+    private const string MissingAdapterMessage =
+        "未找到 netcoredbg 调试适配器。请将 netcoredbg 解压到程序目录的 netcoredbg 子目录（保留 LICENSE 与 dbgshim.dll），"
+        + "或设置环境变量 LP_NETCOREDBG_PATH 指向 netcoredbg 可执行文件；"
+        + "也会自动尝试 VS Code / Trae / Cursor 等编辑器扩展内置的 netcoredbg。";
+
+    private readonly IDebugSessionFactory? _factory;
+    private readonly Action<Action> _post;
+    private readonly object _outputLock = new();
+    private readonly StringBuilder _output = new();
+    private readonly Dictionary<string, string> _valueTracker = new(StringComparer.Ordinal);
+
+    private IDebugSession? _session;
+    private ArcDocument? _document;
+    private ArcDebugFrame? _selectedFrame;
+    private string _stateText = "空闲";
+    private string _outputText = string.Empty;
+    private bool _isActive;
+    private bool _isPaused;
+    private bool _starting;
+    private int _frameVersion;
+    private int _executionLine;
+
+    /// <summary>断点下发的串行队列：保证最后一次点击对应的集合是调试器里的最终状态。</summary>
+    private Task _breakpointUpdate = Task.CompletedTask;
+
+    public ArcDebugController(IDebugSessionFactory? factory, Action<Action>? post = null)
+    {
+        _factory = factory;
+        _post = post ?? (action => action());
+
+        ContinueCommand = new RelayCommand(ContinueAsync, () => CanContinue);
+        PauseCommand = new RelayCommand(PauseAsync, () => CanPause);
+        StepOverCommand = new RelayCommand(StepOverAsync, () => CanStep);
+        StepIntoCommand = new RelayCommand(StepIntoAsync, () => CanStep);
+        StepOutCommand = new RelayCommand(StepOutAsync, () => CanStep);
+        StopCommand = new RelayCommand(StopAsync, () => CanStop);
+        RemoveBreakpointCommand = new RelayCommand<int>(RemoveBreakpoint);
+        ClearOutputCommand = new RelayCommand(ClearOutput);
+    }
+
+    public ObservableCollection<ArcBreakpointItem> Breakpoints { get; } = new();
+
+    public ObservableCollection<ArcDebugFrame> Frames { get; } = new();
+
+    public ObservableCollection<ArcDebugVariableNode> Locals { get; } = new();
+
+    /// <summary>被调试查询的源码行，供面板内查看代码并高亮当前执行行。</summary>
+    public ObservableCollection<ArcSourceLine> SourceLines { get; } = new();
+
+    public RelayCommand ContinueCommand { get; }
+
+    public RelayCommand PauseCommand { get; }
+
+    public RelayCommand StepOverCommand { get; }
+
+    public RelayCommand StepIntoCommand { get; }
+
+    public RelayCommand StepOutCommand { get; }
+
+    public RelayCommand StopCommand { get; }
+
+    public RelayCommand<int> RemoveBreakpointCommand { get; }
+
+    public RelayCommand ClearOutputCommand { get; }
+
+    /// <summary>组合根有没有注入调试会话工厂；没有时面板显示可操作原因。</summary>
+    public bool IsAvailable => _factory is not null;
+
+    public bool IsActive
+    {
+        get => _isActive;
+        private set
+        {
+            if (SetProperty(ref _isActive, value))
+            {
+                RaiseCommandStates();
+            }
+        }
+    }
+
+    public bool IsPaused
+    {
+        get => _isPaused;
+        private set
+        {
+            if (SetProperty(ref _isPaused, value))
+            {
+                RaiseCommandStates();
+            }
+        }
+    }
+
+    public bool CanContinue => IsActive && IsPaused;
+
+    public bool CanPause => IsActive && !IsPaused;
+
+    public bool CanStep => IsActive && IsPaused;
+
+    public bool CanStop => IsActive;
+
+    public string StateText
+    {
+        get => _stateText;
+        private set => SetProperty(ref _stateText, value);
+    }
+
+    public string OutputText
+    {
+        get => _outputText;
+        private set => SetProperty(ref _outputText, value);
+    }
+
+    public bool HasOutput => _outputText.Length > 0;
+
+    /// <summary>当前暂停行（1 基，0 表示未暂停）；同时驱动编辑器执行行标记。</summary>
+    public int ExecutionLine
+    {
+        get => _executionLine;
+        private set
+        {
+            if (_executionLine == value)
+            {
+                return;
+            }
+
+            if (_executionLine > 0 && _executionLine <= SourceLines.Count)
+            {
+                SourceLines[_executionLine - 1].IsCurrent = false;
+            }
+
+            _executionLine = value;
+            if (value > 0 && value <= SourceLines.Count)
+            {
+                SourceLines[value - 1].IsCurrent = true;
+            }
+
+            RaisePropertyChanged(nameof(ExecutionLine));
+            if (_document is { } document)
+            {
+                document.ExecutionLine = value;
+            }
+        }
+    }
+
+    public ArcDebugFrame? SelectedFrame
+    {
+        get => _selectedFrame;
+        set
+        {
+            if (SetProperty(ref _selectedFrame, value))
+            {
+                _ = LoadFrameAsync(value);
+            }
+        }
+    }
+
+    public bool IsDebugging(ArcDocument document) => IsActive && document is not null && ReferenceEquals(_document, document);
+
+    /// <summary>双击调用栈帧：把编辑器定位到该帧所在行。</summary>
+    public void ActivateFrame(ArcDebugFrame? frame)
+    {
+        if (frame is { Line: > 0 } && _document is { } document)
+        {
+            document.RequestNavigation(frame.Line);
+        }
+    }
+
+    /// <summary>双击断点列表项：把编辑器定位到断点行。</summary>
+    public void ActivateBreakpoint(ArcBreakpointItem? breakpoint)
+    {
+        if (breakpoint is not null && _document is { } document)
+        {
+            document.RequestNavigation(breakpoint.Line);
+        }
+    }
+
+    public async Task StartAsync(
+        ArcDocument document,
+        DebugLaunchOptions options,
+        IReadOnlyList<BreakpointSpec> breakpoints,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(options);
+        if (_factory is null)
+        {
+            throw new DebugSessionException(MissingAdapterMessage) { Code = DebugErrorCodes.AdapterNotFound };
+        }
+
+        await StopAsync().ConfigureAwait(true);
+
+        var session = _factory.Create();
+        _starting = true;
+        _session = session;
+        _document = document;
+        _frameVersion++;
+        Frames.Clear();
+        Locals.Clear();
+        SelectedFrame = null;
+        Breakpoints.Clear();
+        ClearOutput();
+        _valueTracker.Clear();
+        LoadSource(document);
+        ExecutionLine = 0;
+        document.VerifiedBreakpoints.Clear();
+        document.IsDebugging = true;
+
+        session.StateChanged += OnStateChanged;
+        session.Stopped += OnStopped;
+        session.BreakpointsChanged += OnBreakpointsChanged;
+        session.Output += OnOutput;
+        session.Terminated += OnTerminated;
+
+        try
+        {
+            // 初始断点（含内部的入口断点）由 StartAsync 一次下发；返回值即用户断点的验证状态。
+            var verified = await session.StartAsync(options, breakpoints, cancellationToken).ConfigureAwait(true);
+            ApplyBreakpointResults(document, verified);
+            if (!ReferenceEquals(_session, session))
+            {
+                // 目标在启动阶段就结束了：终止事件未能代管会话，这里补做释放。
+                await session.DisposeAsync().ConfigureAwait(true);
+            }
+        }
+        catch (Exception ex)
+        {
+            AppendOutput(ex.Message);
+            ExecutionLine = 0;
+            await session.DisposeAsync().ConfigureAwait(true);
+            if (ReferenceEquals(_session, session))
+            {
+                _session = null;
+                _document = null;
+            }
+
+            document.IsDebugging = false;
+            UpdateState(DebugState.Terminated);
+            throw;
+        }
+        finally
+        {
+            _starting = false;
+        }
+    }
+
+    public async Task UpdateBreakpointsAsync(ArcDocument document)
+    {
+        var session = _session;
+        if (session is null || !IsDebugging(document))
+        {
+            return;
+        }
+
+        try
+        {
+            var specs = document.Breakpoints.Select(line => new BreakpointSpec(line)).ToArray();
+            var verified = await session.SetBreakpointsAsync(specs, CancellationToken.None).ConfigureAwait(true);
+            ApplyBreakpointResults(document, verified);
+        }
+        catch (Exception ex) when (ex is DebugSessionException or ObjectDisposedException)
+        {
+            // 会话刚被停掉时下发必然失败：这是预期竞态，写进适配器输出即可。
+            AppendOutput(ex.Message);
+        }
+    }
+
+    public async Task ContinueAsync()
+    {
+        if (_session is { } session && CanContinue)
+        {
+            ExecutionLine = 0;
+            await session.ContinueAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    public async Task PauseAsync()
+    {
+        if (_session is { } session && CanPause)
+        {
+            await session.PauseAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    public Task StepOverAsync() => StepAsync(session => session.StepOverAsync(CancellationToken.None));
+
+    public Task StepIntoAsync() => StepAsync(session => session.StepIntoAsync(CancellationToken.None));
+
+    public Task StepOutAsync() => StepAsync(session => session.StepOutAsync(CancellationToken.None));
+
+    public async Task StopAsync()
+    {
+        var session = _session;
+        var document = _document;
+        if (session is null)
+        {
+            return;
+        }
+
+        // 先摘掉引用再释放：适配器停止时可能同步触发 Terminated，
+        // 事件处理器看到会话仍在就会再 Dispose 一次。
+        _session = null;
+        _document = null;
+
+        try
+        {
+            await session.StopAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (DebugSessionException)
+        {
+        }
+
+        await session.DisposeAsync().ConfigureAwait(true);
+
+        ResetDocumentState(document);
+        ExecutionLine = 0;
+        _valueTracker.Clear();
+        UpdateState(DebugState.Terminated);
+    }
+
+    /// <summary>断点在编辑器里被增删后调用：活动会话立即下发，未启动时只留在文档上。</summary>
+    public void OnBreakpointsChanged(ArcDocument document)
+    {
+        if (!IsDebugging(document))
+        {
+            return;
+        }
+
+        // 快速连点断点会发出多次下发：并行时后到的可能先执行，调试器里的断点集合就停在旧状态。
+        // 串到上一次后面即可——调用方在界面线程，赋值不需要锁。
+        _ = _breakpointUpdate = ChainAsync(_breakpointUpdate, document);
+    }
+
+    private async Task ChainAsync(Task previous, ArcDocument document)
+    {
+        try
+        {
+            await previous.ConfigureAwait(true);
+        }
+        catch (Exception)
+        {
+            // 上一轮下发已把失败写进适配器输出；链不能因此断掉，否则后续断点永远不落地。
+        }
+
+        await UpdateBreakpointsAsync(document).ConfigureAwait(true);
+    }
+
+    /// <summary>把事件里的异步回调包一层兜底：投递出去的是 async void，漏网的异常会直接落到全局异常处理。</summary>
+    private async Task RunGuardedAsync(Func<Task> action)
+    {
+        try
+        {
+            await action().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is DebugSessionException or ObjectDisposedException or OperationCanceledException)
+        {
+            // 会话刚被停掉时的预期竞态：写进适配器输出即可，不能冒泡。
+            AppendOutput(ex.Message);
+        }
+    }
+
+    public void Dispose()
+    {
+        var session = _session;
+        _session = null;
+        var document = _document;
+        _document = null;
+        ResetDocumentState(document);
+        if (session is null)
+        {
+            return;
+        }
+
+        try
+        {
+            Task.Run(async () =>
+                {
+                    try
+                    {
+                        await session.StopAsync(CancellationToken.None).ConfigureAwait(false);
+                    }
+                    catch (DebugSessionException)
+                    {
+                    }
+
+                    await session.DisposeAsync().ConfigureAwait(false);
+                })
+                .Wait(TimeSpan.FromSeconds(3));
+        }
+        catch (AggregateException)
+        {
+        }
+    }
+
+    private void RemoveBreakpoint(int line) => _document?.RemoveBreakpoint(line);
+
+    private async Task StepAsync(Func<IDebugSession, Task> step)
+    {
+        if (_session is { } session && CanStep)
+        {
+            ExecutionLine = 0;
+            await step(session).ConfigureAwait(true);
+        }
+    }
+
+    private void LoadSource(ArcDocument document)
+    {
+        SourceLines.Clear();
+        var lines = document.Code.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        for (var index = 0; index < lines.Length; index++)
+        {
+            SourceLines.Add(new ArcSourceLine(index + 1, lines[index]));
+        }
+    }
+
+    private void ApplyBreakpointResults(ArcDocument document, IReadOnlyList<DebugBreakpoint> breakpoints)
+    {
+        Breakpoints.Clear();
+        document.VerifiedBreakpoints.Clear();
+        foreach (var breakpoint in breakpoints)
+        {
+            Breakpoints.Add(new ArcBreakpointItem(breakpoint.Line, breakpoint.Verified, breakpoint.Message));
+            if (breakpoint.Verified)
+            {
+                document.VerifiedBreakpoints.Add(breakpoint.Line);
+            }
+        }
+    }
+
+    private async Task LoadFrameAsync(ArcDebugFrame? frame)
+    {
+        var session = _session;
+        var version = ++_frameVersion;
+        Locals.Clear();
+        if (session is null || frame is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<DebugScope> scopes;
+        try
+        {
+            scopes = await session.GetScopesAsync(frame.Id, CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (DebugSessionException ex)
+        {
+            AppendOutput(ex.Message);
+            return;
+        }
+
+        if (version != _frameVersion)
+        {
+            return;
+        }
+
+        _post(() =>
+        {
+            if (version != _frameVersion)
+            {
+                return;
+            }
+
+            Locals.Clear();
+            ArcDebugVariableNode? primary = null;
+            // 只对栈顶帧做「值变化」对比：切换帧看到的是另一套变量，不应被误标。
+            var tracker = Frames.Count == 0 || ReferenceEquals(frame, Frames[0]) ? _valueTracker : null;
+            foreach (var scope in scopes)
+            {
+                var node = ArcDebugVariableNode.CreateScope(scope, LoadVariablesAsync, tracker);
+                Locals.Add(node);
+                primary ??= node;
+            }
+
+            if (primary is not null)
+            {
+                primary.IsExpanded = true;
+            }
+        });
+    }
+
+    private Task<IReadOnlyList<DebugVariable>> LoadVariablesAsync(int reference)
+    {
+        var session = _session;
+        return session is null
+            ? Task.FromResult<IReadOnlyList<DebugVariable>>(Array.Empty<DebugVariable>())
+            : session.GetVariablesAsync(reference, CancellationToken.None);
+    }
+
+    private async Task RefreshFramesAsync()
+    {
+        var session = _session;
+        if (session is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<DebugStackFrame> frames;
+        try
+        {
+            frames = await session.GetStackFramesAsync(session.CurrentThreadId, CancellationToken.None)
+                .ConfigureAwait(true);
+        }
+        catch (DebugSessionException ex)
+        {
+            AppendOutput(ex.Message);
+            return;
+        }
+
+        _post(() =>
+        {
+            Frames.Clear();
+            for (var index = 0; index < frames.Count; index++)
+            {
+                Frames.Add(new ArcDebugFrame(frames[index], index));
+            }
+
+            SelectedFrame = Frames.Count > 0 ? Frames[0] : null;
+        });
+    }
+
+    private void OnStateChanged(object? sender, DebugStateChangedEventArgs e) => _post(() => UpdateState(e.State));
+
+    private void OnBreakpointsChanged(object? sender, IReadOnlyList<DebugBreakpoint> breakpoints) =>
+        _post(() =>
+        {
+            if (_document is { } document)
+            {
+                ApplyBreakpointResults(document, breakpoints);
+            }
+        });
+
+    private void OnStopped(object? sender, DebugStoppedEventArgs e) => _post(() => _ = RunGuardedAsync(async () =>
+    {
+        UpdateState(DebugState.Paused);
+        if (_session is { } session)
+        {
+            ExecutionLine = session.CurrentLine ?? 0;
+        }
+
+        await RefreshFramesAsync().ConfigureAwait(true);
+    }));
+
+    private void OnTerminated(object? sender, EventArgs e) => _post(() => _ = RunGuardedAsync(async () =>
+    {
+        var document = _document;
+        var session = _session;
+        _session = null;
+        _document = null;
+        ResetDocumentState(document);
+        ExecutionLine = 0;
+        _valueTracker.Clear();
+        ClearPausedState();
+        UpdateState(DebugState.Terminated);
+
+        if (session is not null && !_starting)
+        {
+            try
+            {
+                await session.DisposeAsync().ConfigureAwait(true);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (DebugSessionException)
+            {
+            }
+        }
+    }));
+
+    private void OnOutput(object? sender, DebugOutputEventArgs e) => _post(() => AppendOutput(e.Text));
+
+    private void ResetDocumentState(ArcDocument? document)
+    {
+        // 会话结束即清空面板断点列表：它展示的是「当前会话的验证结果」。
+        Breakpoints.Clear();
+        if (document is null)
+        {
+            return;
+        }
+
+        document.ExecutionLine = 0;
+        document.IsDebugging = false;
+        document.VerifiedBreakpoints.Clear();
+    }
+
+    private void UpdateState(DebugState state)
+    {
+        IsActive = state is not (DebugState.Idle or DebugState.Terminated);
+        IsPaused = state == DebugState.Paused;
+        if (state == DebugState.Running)
+        {
+            // 恢复运行后旧停点的调用栈/变量已失效，下一次 stopped 再刷新。
+            ClearPausedState();
+        }
+
+        StateText = state switch
+        {
+            DebugState.Starting => "启动中…",
+            DebugState.Running => "运行中…",
+            DebugState.Paused => "已暂停",
+            DebugState.Terminated => "已停止",
+            _ => "空闲",
+        };
+        RaiseCommandStates();
+    }
+
+    private void RaiseCommandStates()
+    {
+        ContinueCommand.RaiseCanExecuteChanged();
+        PauseCommand.RaiseCanExecuteChanged();
+        StepOverCommand.RaiseCanExecuteChanged();
+        StepIntoCommand.RaiseCanExecuteChanged();
+        StepOutCommand.RaiseCanExecuteChanged();
+        StopCommand.RaiseCanExecuteChanged();
+    }
+
+    private void ClearPausedState()
+    {
+        _frameVersion++;
+        Frames.Clear();
+        Locals.Clear();
+        SelectedFrame = null;
+    }
+
+    private void AppendOutput(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        lock (_outputLock)
+        {
+            _output.Append(text);
+            if (_output.Length > OutputLimit)
+            {
+                _output.Remove(0, _output.Length - OutputLimit);
+            }
+
+            OutputText = _output.ToString();
+            RaisePropertyChanged(nameof(HasOutput));
+        }
+    }
+
+    private void ClearOutput()
+    {
+        lock (_outputLock)
+        {
+            _output.Clear();
+            OutputText = string.Empty;
+            RaisePropertyChanged(nameof(HasOutput));
+        }
+    }
+}

@@ -1,0 +1,4 @@
+Authentication with MSAL (interactive + MFA + Azure + OAuth).linq
+Authentication with MSAL - with Azure management libraries.linq
+Azure management script to update firewall - with interactive auth.linq
+Read and write Azure Key Vault secrets.linq

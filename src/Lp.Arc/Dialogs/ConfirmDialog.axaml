@@ -1,0 +1,27 @@
+<Window x:Class="Lp.Arc.Dialogs.ConfirmDialog"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:Lp.Arc.Localization"
+        Width="430"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource ForegroundBrush}"
+        FontFamily="{DynamicResource UiFontFamily}"
+        FontSize="12">
+    <StackPanel Margin="22,18,22,16" Spacing="16">
+        <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button x:Name="ConfirmButton"
+                    Content="{loc:Loc Dialog.Save}"
+                    Classes="dialogAccent"
+                    IsDefault="True"
+                    Click="OnConfirmClick" />
+            <Button Content="{loc:Loc Dialog.Cancel}"
+                    Classes="dialog"
+                    IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

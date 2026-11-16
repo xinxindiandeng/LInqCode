@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Lp.Core\Lp.Core.csproj" />
+    <ProjectReference Include="..\Lp.Abstractions\Lp.Abstractions.csproj" />
+    <ProjectReference Include="..\Lp.Protocol\Lp.Protocol.csproj" />
+    <ProjectReference Include="..\Lp.Localization\Lp.Localization.csproj" />
+    <ProjectReference Include="..\Lp.Platform.Abstractions\Lp.Platform.Abstractions.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" />
+    <PackageReference Include="AvalonEdit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- C# 语法着色定义：颜色只声明名字，色值由 SyntaxHighlightingTheme 按主题注入。 -->
+    <EmbeddedResource Include="Editor\CSharp.xshd" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 应用图标：窗口/关于页共用；.ico 同时供 Lp.App 的任务栏图标使用。 -->
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\app-icon.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 离屏渲染验收：悬停浮层的排版只有渲出来才看得到（与参数提示浮层的验收方式一致）。 -->
+    <InternalsVisibleTo Include="Lp.UI.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,100 @@
+using System.IO.Pipes;
+using Lp.Diagnostics.ErrorReporting;
+using Lp.Diagnostics.ErrorReporting.Sinks;
+using Lp.Diagnostics.Logging;
+using Lp.Drivers.EFCore;
+using Lp.Host.Inspection;
+using Lp.Protocol.Rpc;
+using Microsoft.Extensions.Logging;
+
+namespace Lp.Host;
+
+public static class Program
+{
+    public static async Task<int> Main(string[] args)
+    {
+        if (args.Length > 0 && string.Equals(args[0], "--inspect", StringComparison.OrdinalIgnoreCase))
+        {
+            return await InspectionCommand.RunAsync().ConfigureAwait(false);
+        }
+
+        if (args.Length > 1 && string.Equals(args[0], "--debug-run", StringComparison.OrdinalIgnoreCase))
+        {
+            return await DebugRunCommand.RunAsync(args[1]).ConfigureAwait(false);
+        }
+
+        var pipeName = ReadPipeName(args);
+        if (pipeName is null)
+        {
+            await Console.Error.WriteLineAsync("用法：Lp.Host --pipe <pipeName> | --inspect | --debug-run <request.json>");
+            return 2;
+        }
+
+        var logDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lp", "Logs");
+        using var loggerFactory = LoggerFactory.Create(builder =>
+        {
+            builder.SetMinimumLevel(LogLevel.Debug);
+            builder.AddProvider(new JsonLinesFileLoggerProvider(
+                Path.Combine(logDirectory, $"host-{Environment.ProcessId}.log")));
+        });
+
+        var logger = loggerFactory.CreateLogger("Lp.Host");
+        // 宿主是被父进程拉起的独立进程，崩溃时父进程只看得到连接断开；兜底日志要留在宿主自己的文件里。
+        using var reporter = new ErrorReporter(
+            loggerFactory.CreateLogger<ErrorReporter>(),
+            [
+                new JsonLinesErrorSink(
+                    Path.Combine(logDirectory, $"host-{Environment.ProcessId}-errors.jsonl"),
+                    loggerFactory.CreateLogger<JsonLinesErrorSink>()),
+            ]);
+        CrashGuard.Install(reporter, logger);
+        logger.LogInformation("宿主启动 Pid={Pid} Pipe={Pipe}", Environment.ProcessId, pipeName);
+
+        using var server = new NamedPipeServerStream(
+            pipeName,
+            PipeDirection.InOut,
+            maxNumberOfServerInstances: 1,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous);
+
+        using var connectTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try
+        {
+            await server.WaitForConnectionAsync(connectTimeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            logger.LogError("等待客户端连接超时");
+            return 3;
+        }
+
+        var hostRpc = new HostRpc(
+            loggerFactory.CreateLogger<HostRpc>(),
+            EfCoreDrivers.CreateConnectionFactory(),
+            ReadOption(args, "--compile-root"));
+        using var rpc = RpcConnection.CreateRpc(server, hostRpc);
+        hostRpc.Attach(rpc);
+        rpc.StartListening();
+
+        logger.LogInformation("RPC 已就绪");
+        await Task.WhenAny(hostRpc.ShutdownRequested, rpc.Completion).ConfigureAwait(false);
+        logger.LogInformation("宿主退出");
+        return 0;
+    }
+
+    private static string? ReadPipeName(string[] args) => ReadOption(args, "--pipe");
+
+    private static string? ReadOption(string[] args, string name)
+    {
+        for (var i = 0; i < args.Length - 1; i++)
+        {
+            if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
+            {
+                return args[i + 1];
+            }
+        }
+
+        return null;
+    }
+}

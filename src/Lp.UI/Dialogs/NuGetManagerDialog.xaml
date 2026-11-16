@@ -1,0 +1,202 @@
+<Window x:Class="Lp.UI.Dialogs.NuGetManagerDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:Lp.UI.Localization"
+        Title="{loc:Loc Key=Dialog.NuGet.Title}"
+        Icon="pack://application:,,,/Lp.UI;component/Assets/app.ico"
+        Width="940"
+        Height="600"
+        MinWidth="760"
+        MinHeight="460"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource WindowBackgroundBrush}"
+        Foreground="{StaticResource ForegroundBrush}"
+        FontFamily="Segoe UI, Microsoft YaHei UI"
+        FontSize="12">
+    <DockPanel>
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource PanelAltBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="20,12">
+            <StackPanel Orientation="Horizontal">
+                <Path Data="{DynamicResource Icon.Package}"
+                      Style="{DynamicResource SmallIconPathStyle}"
+                      Fill="{DynamicResource ConnectionBrush}"
+                      Width="16"
+                      Height="16"
+                      VerticalAlignment="Center" />
+                <TextBlock Text="{loc:Loc Key=Dialog.NuGet.Title}"
+                           Style="{DynamicResource DialogTitleTextStyle}"
+                           Margin="10,0,0,0"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+
+        <Grid Margin="20,16,20,14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Border Height="30"
+                    Background="{DynamicResource InputBackgroundBrush}"
+                    BorderBrush="{DynamicResource InputBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Path Data="{DynamicResource Icon.Search}"
+                          Style="{DynamicResource SmallIconPathStyle}"
+                          Fill="{DynamicResource MutedForegroundBrush}"
+                          Margin="8,0,0,0"
+                          VerticalAlignment="Center" />
+                    <TextBox x:Name="SearchBox"
+                             Grid.Column="1"
+                             Padding="6,4"
+                             BorderThickness="0"
+                             Background="Transparent"
+                             Foreground="{DynamicResource ForegroundBrush}"
+                             VerticalContentAlignment="Center"
+                             ToolTip="{loc:Loc Key=Dialog.NuGet.SearchHint}"
+                             KeyDown="OnSearchBoxKeyDown" />
+                    <Button Grid.Column="2"
+                            Click="OnClearSearchClick"
+                            Style="{DynamicResource CloseTabButtonStyle}"
+                            Margin="0,0,5,0"
+                            VerticalAlignment="Center"
+                            ToolTip="{loc:Loc Key=Search.Clear}">
+                        <Path Data="{DynamicResource Icon.Close}"
+                              Style="{DynamicResource SmallIconPathStyle}"
+                              Width="8"
+                              Height="8" />
+                    </Button>
+                </Grid>
+            </Border>
+            <Button x:Name="SearchButton"
+                    Grid.Column="1"
+                    MinWidth="84"
+                    Margin="8,0,0,0"
+                    Style="{StaticResource ToolButtonStyle}"
+                    Click="OnSearchClick">
+                <StackPanel Orientation="Horizontal">
+                    <Path Data="{DynamicResource Icon.Search}"
+                          Style="{DynamicResource SmallIconPathStyle}"
+                          Fill="{DynamicResource MutedForegroundBrush}"
+                          Width="12"
+                          Height="12"
+                          Margin="0,0,6,0"
+                          VerticalAlignment="Center" />
+                    <TextBlock Text="{loc:Loc Key=Dialog.NuGet.Search}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="16,0,0,0">
+                <TextBlock Text="{loc:Loc Key=Dialog.NuGet.Version}"
+                           VerticalAlignment="Center"
+                           Margin="0,0,6,0" />
+                <ComboBox x:Name="VersionBox" Width="140" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="300" />
+            </Grid.ColumnDefinitions>
+
+            <ListView x:Name="PackageList"
+                      Grid.Column="0"
+                      SelectionMode="Single"
+                      Background="{StaticResource PanelAltBrush}"
+                      Foreground="{StaticResource ForegroundBrush}"
+                      BorderBrush="{StaticResource BorderBrush}"
+                      SelectionChanged="OnPackageSelectionChanged">
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Header="{loc:Loc Key=Dialog.NuGet.Package}" Width="240" DisplayMemberBinding="{Binding Id}" />
+                        <GridViewColumn Header="{loc:Loc Key=Dialog.NuGet.Version}" Width="90" DisplayMemberBinding="{Binding Version}" />
+                        <GridViewColumn Header="{loc:Loc Key=Dialog.NuGet.Description}" Width="360" DisplayMemberBinding="{Binding Description}" />
+                    </GridView>
+                </ListView.View>
+            </ListView>
+
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Text="{loc:Loc Key=Dialog.NuGet.Installed}"
+                           FontWeight="SemiBold"
+                           Margin="0,0,0,6" />
+                <ListBox x:Name="InstalledList"
+                         Grid.Row="1"
+                         Background="{StaticResource PanelAltBrush}"
+                         Foreground="{StaticResource ForegroundBrush}"
+                         BorderBrush="{StaticResource BorderBrush}"
+                         SelectionChanged="OnInstalledSelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Id}" />
+                                <TextBlock Text="{Binding Version, StringFormat=' {0}'}" Foreground="{DynamicResource MutedForegroundBrush}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Grid>
+
+        <TextBlock x:Name="StatusText"
+                   Grid.Row="2"
+                   Margin="0,8,0,0"
+                   Foreground="{DynamicResource MutedForegroundBrush}"
+                   TextWrapping="Wrap" />
+
+        <StackPanel Grid.Row="3"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Margin="0,12,0,0">
+            <Button x:Name="DownloadButton"
+                    Content="{loc:Loc Key=Dialog.NuGet.Download}"
+                    MinWidth="84"
+                    Margin="0,0,8,0"
+                    Style="{StaticResource ToolButtonStyle}"
+                    Click="OnDownloadClick" />
+            <Button x:Name="InstallButton"
+                    Content="{loc:Loc Key=Dialog.NuGet.Install}"
+                    MinWidth="84"
+                    Margin="0,0,8,0"
+                    Style="{StaticResource ToolButtonStyle}"
+                    Click="OnInstallClick" />
+            <Button x:Name="RemoveButton"
+                    Content="{loc:Loc Key=Dialog.NuGet.Remove}"
+                    MinWidth="84"
+                    Margin="0,0,16,0"
+                    Style="{StaticResource ToolButtonStyle}"
+                    Click="OnRemoveClick" />
+            <Button Content="{loc:Loc Key=Dialog.Close}"
+                    MinWidth="84"
+                    IsDefault="True"
+                    IsCancel="True"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Click="OnCloseClick" />
+        </StackPanel>
+        </Grid>
+    </DockPanel>
+</Window>

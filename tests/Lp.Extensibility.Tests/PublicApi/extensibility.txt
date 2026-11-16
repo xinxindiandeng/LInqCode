@@ -1,0 +1,155 @@
+abstract class Lp.Extensibility.DataContextDriver
+  public abstract System.String Author { get; }
+  public abstract System.String GetConnectionDescription(Lp.Abstractions.Connections.IConnectionInfo cxInfo)
+  public abstract System.String Name { get; }
+  public virtual Lp.Extensibility.ICustomMemberProvider GetCustomDisplayMemberProvider(System.Object obj)
+  public virtual System.Boolean ShowConnectionDialog(Lp.Abstractions.Connections.IConnectionInfo cxInfo, Lp.Abstractions.Connections.ConnectionDialogOptions options)
+  public virtual System.Boolean TestConnection(Lp.Abstractions.Connections.IConnectionInfo cxInfo)
+  public virtual System.Collections.Generic.IEnumerable<System.String> GetAssembliesToAdd(Lp.Abstractions.Connections.IConnectionInfo cxInfo)
+  public virtual System.Collections.Generic.IEnumerable<System.String> GetNamespacesToAdd(Lp.Abstractions.Connections.IConnectionInfo cxInfo)
+  public virtual System.Collections.Generic.IEnumerable<System.String> GetNamespacesToRemove(Lp.Abstractions.Connections.IConnectionInfo cxInfo)
+  public virtual System.Object CreateContext(Lp.Abstractions.Connections.IConnectionInfo cxInfo, Lp.Extensibility.QueryExecutionManager mgr)
+  public virtual System.Version Version { get; }
+  public virtual System.Void InitializeContext(Lp.Abstractions.Connections.IConnectionInfo cxInfo, System.Object context, Lp.Extensibility.QueryExecutionManager mgr)
+  public virtual System.Void OnQueryFinishing(Lp.Abstractions.Connections.IConnectionInfo cxInfo, System.Object context, Lp.Extensibility.QueryExecutionManager mgr)
+  public virtual System.Void PreprocessObjectToWrite(System.Object& obj, Lp.Extensibility.ObjectGraphInfo info)
+  public virtual System.Void TearDownContext(Lp.Abstractions.Connections.IConnectionInfo cxInfo, System.Object context, Lp.Extensibility.QueryExecutionManager mgr)
+interface Lp.Extensibility.ICommandProvider
+  public abstract System.Collections.Generic.IEnumerable<Lp.Extensibility.PluginCommand> GetCommands()
+interface Lp.Extensibility.ICustomMemberProvider
+  public abstract System.Collections.Generic.IEnumerable<System.Object> GetValues()
+  public abstract System.Collections.Generic.IEnumerable<System.String> GetNames()
+  public abstract System.Collections.Generic.IEnumerable<System.Type> GetTypes()
+interface Lp.Extensibility.ILanguageProvider
+  public abstract Lp.Extensibility.ILexer CreateLexer()
+  public abstract Lp.Extensibility.LanguageCompileOptions GetCompileOptions()
+  public abstract System.Collections.Generic.IReadOnlyList<System.String> FileExtensions { get; }
+  public abstract System.String DisplayNameKey { get; }
+  public abstract System.String Id { get; }
+interface Lp.Extensibility.ILexer
+  public abstract System.Collections.Generic.IReadOnlyList<Lp.Extensibility.LexToken> Tokenize(System.String text)
+interface Lp.Extensibility.IPlugin
+  public abstract Lp.Extensibility.PluginMetadata Metadata { get; }
+  public abstract System.Threading.Tasks.ValueTask InitializeAsync(Lp.Extensibility.IPluginContext context, System.Threading.CancellationToken cancellationToken)
+  public abstract System.Threading.Tasks.ValueTask ShutdownAsync(System.Threading.CancellationToken cancellationToken)
+interface Lp.Extensibility.IPluginClipboard
+  public abstract System.String GetText()
+  public abstract System.Void SetText(System.String text)
+interface Lp.Extensibility.IPluginContext
+  public abstract Lp.Extensibility.IPluginClipboard Clipboard { get; }
+  public abstract Lp.Extensibility.IPluginFileSystem Files { get; }
+  public abstract Lp.Extensibility.IPluginHttpClient Http { get; }
+  public abstract Lp.Extensibility.IPluginLogger Logger { get; }
+  public abstract Lp.Extensibility.IPluginProcessHost Processes { get; }
+  public abstract Lp.Extensibility.IPluginSettings Settings { get; }
+  public abstract System.Boolean HasPermission(Lp.Abstractions.Plugins.PluginPermissions permission)
+  public abstract System.String DataFolder { get; }
+  public abstract System.String PluginId { get; }
+  public abstract System.String TempFolder { get; }
+  public abstract System.Version HostVersion { get; }
+  public abstract System.Void RegisterCommandProvider(Lp.Extensibility.ICommandProvider provider)
+  public abstract System.Void RegisterDataContextDriver(System.String id, System.Func<Lp.Extensibility.DataContextDriver> factory)
+  public abstract System.Void RegisterLanguageProvider(Lp.Extensibility.ILanguageProvider provider)
+  public abstract System.Void RegisterResultRenderer(Lp.Extensibility.IResultRenderer renderer)
+interface Lp.Extensibility.IPluginFileSystem
+  public abstract System.Boolean CanAccess(System.String fullPath)
+  public abstract System.Collections.Generic.IReadOnlyList<System.String> EnumerateFiles(System.String directory, System.String pattern, System.Boolean recursive)
+  public abstract System.String ReadAllText(System.String fullPath)
+  public abstract System.Threading.Tasks.Task WriteAllTextAsync(System.String fullPath, System.String contents, System.Threading.CancellationToken cancellationToken)
+  public abstract System.Threading.Tasks.Task<System.String> ReadAllTextAsync(System.String fullPath, System.Threading.CancellationToken cancellationToken)
+  public abstract System.Void WriteAllText(System.String fullPath, System.String contents)
+interface Lp.Extensibility.IPluginHttpClient
+  public abstract System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, System.Threading.CancellationToken cancellationToken)
+interface Lp.Extensibility.IPluginLogger
+  public abstract System.Void Debug(System.String message)
+  public abstract System.Void Info(System.String message)
+  public abstract System.Void LogError(System.String message, System.Exception exception)
+  public abstract System.Void Warn(System.String message, System.Exception exception)
+interface Lp.Extensibility.IPluginProcessHost
+  public abstract System.Threading.Tasks.Task<System.Int32> RunAsync(System.String fileName, System.Collections.Generic.IReadOnlyList<System.String> arguments, System.Threading.CancellationToken cancellationToken)
+interface Lp.Extensibility.IPluginSettings
+  public abstract System.String GetValue(System.String key)
+  public abstract System.Void Save()
+  public abstract System.Void SetValue(System.String key, System.String value)
+interface Lp.Extensibility.IResultRenderer
+  public abstract System.Boolean CanRender(Lp.Core.Results.ObjectNode node)
+  public abstract System.String Id { get; }
+  public abstract System.String Render(Lp.Core.Results.ObjectNode node)
+sealed class Lp.Extensibility.LanguageCompileOptions : System.IEquatable<Lp.Extensibility.LanguageCompileOptions>
+  public .ctor(System.String RoslynLanguage, System.Collections.Generic.IReadOnlyList<System.String> DefaultNamespaces)
+  public System.Collections.Generic.IReadOnlyList<System.String> DefaultNamespaces { get; init; }
+  public System.String RoslynLanguage { get; init; }
+  public System.Void Deconstruct(System.String& RoslynLanguage, System.Collections.Generic.IReadOnlyList<System.String>& DefaultNamespaces)
+  public override System.Boolean Equals(System.Object obj)
+  public override System.Int32 GetHashCode()
+  public override System.String ToString()
+  public static System.Boolean op_Equality(Lp.Extensibility.LanguageCompileOptions left, Lp.Extensibility.LanguageCompileOptions right)
+  public static System.Boolean op_Inequality(Lp.Extensibility.LanguageCompileOptions left, Lp.Extensibility.LanguageCompileOptions right)
+  public virtual System.Boolean Equals(Lp.Extensibility.LanguageCompileOptions other)
+struct Lp.Extensibility.LexToken : System.IEquatable<Lp.Extensibility.LexToken>
+  public .ctor(System.Int32 Start, System.Int32 Length, System.String Classification)
+  public System.Int32 Length { get; init; }
+  public System.Int32 Start { get; init; }
+  public System.String Classification { get; init; }
+  public System.Void Deconstruct(System.Int32& Start, System.Int32& Length, System.String& Classification)
+  public override System.Boolean Equals(System.Object obj)
+  public override System.Int32 GetHashCode()
+  public override System.String ToString()
+  public static System.Boolean op_Equality(Lp.Extensibility.LexToken left, Lp.Extensibility.LexToken right)
+  public static System.Boolean op_Inequality(Lp.Extensibility.LexToken left, Lp.Extensibility.LexToken right)
+  public virtual System.Boolean Equals(Lp.Extensibility.LexToken other)
+sealed class Lp.Extensibility.ObjectGraphInfo
+  public .ctor()
+  public System.Int32 Depth { get; init; }
+  public System.Int32 MaxDepth { get; init; }
+sealed class Lp.Extensibility.PluginCapabilityException : System.Exception, System.Runtime.Serialization.ISerializable
+  public .ctor(System.String code, System.String message)
+  public System.String Code { get; }
+sealed class Lp.Extensibility.PluginCommand : System.IEquatable<Lp.Extensibility.PluginCommand>
+  public .ctor(System.String Id, System.String TextKey, System.String DefaultGesture, System.Func<Lp.Extensibility.PluginCommandContext, System.Threading.CancellationToken, System.Threading.Tasks.Task> Execute)
+  public System.Func<Lp.Extensibility.PluginCommandContext, System.Threading.CancellationToken, System.Threading.Tasks.Task> Execute { get; init; }
+  public System.String DefaultGesture { get; init; }
+  public System.String Id { get; init; }
+  public System.String TextKey { get; init; }
+  public System.Void Deconstruct(System.String& Id, System.String& TextKey, System.String& DefaultGesture, System.Func<Lp.Extensibility.PluginCommandContext, System.Threading.CancellationToken, System.Threading.Tasks.Task>& Execute)
+  public override System.Boolean Equals(System.Object obj)
+  public override System.Int32 GetHashCode()
+  public override System.String ToString()
+  public static System.Boolean op_Equality(Lp.Extensibility.PluginCommand left, Lp.Extensibility.PluginCommand right)
+  public static System.Boolean op_Inequality(Lp.Extensibility.PluginCommand left, Lp.Extensibility.PluginCommand right)
+  public virtual System.Boolean Equals(Lp.Extensibility.PluginCommand other)
+sealed class Lp.Extensibility.PluginCommandContext : System.IEquatable<Lp.Extensibility.PluginCommandContext>
+  public .ctor(System.String CurrentFilePath, System.String CurrentScriptText, System.Func<System.String, System.Threading.CancellationToken, System.Threading.Tasks.Task> ReplaceScriptTextAsync)
+  public System.Func<System.String, System.Threading.CancellationToken, System.Threading.Tasks.Task> ReplaceScriptTextAsync { get; init; }
+  public System.String CurrentFilePath { get; init; }
+  public System.String CurrentScriptText { get; init; }
+  public System.Void Deconstruct(System.String& CurrentFilePath, System.String& CurrentScriptText, System.Func<System.String, System.Threading.CancellationToken, System.Threading.Tasks.Task>& ReplaceScriptTextAsync)
+  public override System.Boolean Equals(System.Object obj)
+  public override System.Int32 GetHashCode()
+  public override System.String ToString()
+  public static System.Boolean op_Equality(Lp.Extensibility.PluginCommandContext left, Lp.Extensibility.PluginCommandContext right)
+  public static System.Boolean op_Inequality(Lp.Extensibility.PluginCommandContext left, Lp.Extensibility.PluginCommandContext right)
+  public virtual System.Boolean Equals(Lp.Extensibility.PluginCommandContext other)
+sealed class Lp.Extensibility.PluginMetadata : System.IEquatable<Lp.Extensibility.PluginMetadata>
+  public .ctor(System.String Id, System.String Name, System.String Version, System.String ApiVersion, Lp.Abstractions.Plugins.PluginCapabilities Capabilities)
+  public Lp.Abstractions.Plugins.PluginCapabilities Capabilities { get; init; }
+  public System.String ApiVersion { get; init; }
+  public System.String Id { get; init; }
+  public System.String Name { get; init; }
+  public System.String Version { get; init; }
+  public System.Void Deconstruct(System.String& Id, System.String& Name, System.String& Version, System.String& ApiVersion, Lp.Abstractions.Plugins.PluginCapabilities& Capabilities)
+  public override System.Boolean Equals(System.Object obj)
+  public override System.Int32 GetHashCode()
+  public override System.String ToString()
+  public static System.Boolean op_Equality(Lp.Extensibility.PluginMetadata left, Lp.Extensibility.PluginMetadata right)
+  public static System.Boolean op_Inequality(Lp.Extensibility.PluginMetadata left, Lp.Extensibility.PluginMetadata right)
+  public virtual System.Boolean Equals(Lp.Extensibility.PluginMetadata other)
+sealed class Lp.Extensibility.PluginPermissionException : System.Exception, System.Runtime.Serialization.ISerializable
+  public .ctor(System.String permission, System.String message)
+  public System.String Permission { get; }
+sealed class Lp.Extensibility.QueryExecutionManager
+  public .ctor()
+  public System.Action<System.Object, System.String> Dump { get; init; }
+  public System.String ConnectionName { get; init; }
+  public System.Threading.CancellationToken CancellationToken { get; init; }
+  public System.Void Write(System.Object value, System.String title)

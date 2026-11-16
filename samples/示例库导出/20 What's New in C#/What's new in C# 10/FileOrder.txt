@@ -1,0 +1,11 @@
+Lambda expressions
+Anonymous types can use 'with'.linq
+Assignment and declaration in same deconstruction.linq
+CallerArgumentExpression.linq
+const interpolated strings.linq
+Generic attributes.linq
+Improved definite assignment analysis.linq
+Nested property pattern.linq
+Parameterless constructors on structs.linq
+Records can seal ToString method.linq
+Structy records.linq

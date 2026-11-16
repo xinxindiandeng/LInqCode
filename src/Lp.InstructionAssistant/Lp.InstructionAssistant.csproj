@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Lp.InstructionAssistant</AssemblyName>
+    <RootNamespace>Lp.InstructionAssistant</RootNamespace>
+    <ApplicationIcon>..\Lp.UI\Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 独立工具只依赖指令数据与本地化，不引用主程序任何界面/服务。 -->
+    <ProjectReference Include="..\Lp.Core\Lp.Core.csproj" />
+    <ProjectReference Include="..\Lp.Localization\Lp.Localization.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="..\Lp.UI\Assets\app.ico" Link="Assets\app.ico" />
+  </ItemGroup>
+</Project>
