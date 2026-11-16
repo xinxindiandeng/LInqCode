@@ -108,6 +108,9 @@
   - 未做：下载、原子切换 `current`、失败回滚；`-UpdateBaseUrl` 默认 `https://updates.example.invalid/lp`（占位）。
 - **`release.ps1` 会先删旧描述符**：否则前端在写描述符前失败时，摘要会读到上一次的 `passed`
   显示「✅ 通过」，而本次其实什么都没做。缺描述符记 `missingFrontends`，表格里给一行「❌ 未产出」。
+- **锁文件抖动**：任何带 `-r win-x64` 的 restore/publish 都会往 `packages.lock.json` 写
+  `"net10.0/win-x64": {}` 目标，不带 RID 的 restore 又把它删掉。提交前保持**无 RID 形态**
+  （`dotnet restore Lp.sln --locked-mode` 以此为准），发布后 `git checkout -- .` 回退锁文件再提交。
 - **工作区体积已规整**（2026-11-17）：仓库 5.9 GB → 431 MB。删了 `out/`（13 个实验发布目录，2.17 GB）、
   `artifacts/bin`+`obj`（3.5 GB 可重建）、`.tmp` 临时测试目录。留着的是发布产物
   （`publish` 129 MB、`symbols` 101 MB、`portable` 48 MB）与 `artifacts/baseline`。
