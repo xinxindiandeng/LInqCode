@@ -6,7 +6,7 @@ namespace Lp.Core.Updates;
 /// 更新清单的内容，字段与运维手册第 2 节一一对应。
 /// </summary>
 /// <remarks>
-/// 清单是发布侧（<c>scripts/new-update-manifest.ps1</c>）与客户端校验之间的唯一契约，
+/// 清单是发布侧（<c>scripts/release-common.ps1</c> 的 <c>New-UpdateManifest</c>）与客户端校验之间的唯一契约，
 /// 所以解析放在内核而不是脚本里：脚本只能证明「自己签得出来」，只有程序自己验过
 /// 才算「客户端收得到、验得过」。
 /// </remarks>
