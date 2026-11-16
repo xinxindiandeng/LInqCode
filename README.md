@@ -24,22 +24,29 @@ dotnet test Lp.sln -c Release --no-build
 一条命令出全套：
 
 ```powershell
-pwsh scripts/release.ps1                                  # 两个前端 + 示例库包 + 发布清单
+pwsh scripts/release.ps1                                  # 两个前端 + 示例库包 + 发布清单 + 更新清单
 pwsh scripts/release.ps1 -App arc                         # 只发 Avalonia
 pwsh scripts/release.ps1 -App wpf -IncludeSampleLibrary    # WPF 完整包（内嵌示例库）
+pwsh scripts/release.ps1 -UpdateBaseUrl https://dl.example.com/lp   # 清单里写真实下载地址
 ```
 
 | 前端 | 单独命令 | 基线（框架依赖） |
 |---|---|---|
-| WPF（`Lp.App`） | `pwsh scripts/package-release.ps1` | 42.97 MB / 114 文件（门禁 ≤ 45 MB / 115） |
-| Avalonia（`Lp.Arc`） | `pwsh scripts/package-arc.ps1` | 85.91 MB / 153 文件（门禁 ≤ 90 MB / 160） |
+| WPF（`Lp.App`） | `pwsh scripts/package-release.ps1` | 43 MB / 115 文件（门禁 ≤ 45 MB / 118） |
+| Avalonia（`Lp.Arc`） | `pwsh scripts/package-arc.ps1` | 85.93 MB / 154 文件（门禁 ≤ 90 MB / 160） |
+| Avalonia 离线包 | `pwsh scripts/package-arc.ps1 -SelfContained` | 164.43 MB / 343 文件（门禁 ≤ 200 MB / 400） |
 
 产物都在 `artifacts/`：`publish/<前端>/release_win-x64`（目录）、`portable/*.zip`（便携包与示例库包）、
-`symbols/<ver>/`（符号）、`compliance/`（NOTICE、SBOM、门禁报告）、`release/`（发布清单与摘要）。
+`update/manifest-<前端>-<通道>.json`（更新清单）、`symbols/<ver>/`（符号）、
+`compliance/`（NOTICE、SBOM、门禁报告）、`release/`（发布清单与摘要）。
 清单带每个包的 SHA-256，可直接贴进发布说明。
 
 门禁不只看体积：`package-arc.ps1` 会跑一次发布态冒烟，要求退出码 0、原生反汇编条数 > 0 ——
 **体积缩小不能靠丢功能换来**。打包只在门禁全绿后发生，失败构建不会留下能冒充发布包的 zip。
+更新清单同样过门禁：用发布产物自己的 `--update-check` 验签，再把清单改一个字符重跑，必须失败。
+
+清单格式、签名负载、公钥分发与门禁细节见
+[发布与运维手册第 2/4 节](docs/LINQPad复刻-发布与运维手册.md)。
 `release.ps1` 没有 `-SkipSmoke`：发布入口不允许跳过功能门禁。
 
 体积口径、AOT/裁剪/单文件的实测结论见 [Arc 发布体积预研](docs/LINQPad复刻-Arc发布体积预研.md)。

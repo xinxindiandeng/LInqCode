@@ -1266,6 +1266,17 @@ ERR-01~12 的判定以优化方案 §8.8 为准；本轮回归额外确认：
 |---|---|---|
 | AC-OPS-07 | 冷启动可复现 | `scripts/measure-cold-start.ps1` 从进程外计时（进程启动 → 主窗口句柄），默认 5 次 + 1 次预热，输出 JSON 到 `artifacts/baseline/`；`-Baseline` 触发 MOD-10 门禁（中位数 ≤ 基线 ×1.05，超标退出码 1）；`-ModulesRuntime legacy` 用于隔离内核启动开销 |
 
+### 22.2.5 更新清单（`AC-OPS-08~10`）
+
+| ID | 验收项 | 判定（实现口径） |
+|---|---|---|
+| AC-OPS-08 | 清单能被发布产物自己验签 | `Lp.Arc.exe --update-check <manifest> --package <zip> --public-key <pem>` 退出码 0（读取 + 验签 + 哈希三段都过）；把清单 `notes` 改一个字符后同命令退出码 1，报告写明「签名与清单内容不匹配」 |
+| AC-OPS-09 | 篡改安装包被拒 | 清单不动、把 zip 改 1 字节 → 验签仍通过但哈希段失败，退出码 1 并打印清单值/实际值 |
+| AC-OPS-10 | 通道、降级与最低版本 | 通道不一致 → `ChannelMismatch` 且不提示安装；清单版本低于本地 → `DowngradeRejected`；本地版本低于 `minVersion` 且清单更高 → `Available` + `IsMandatory`；清单版本不高于本地却声明更高的 `minVersion` → `ManifestInconsistent` |
+
+以上三条由 `Lp.Core.Tests`（40 条）覆盖判定逻辑，`package-arc.ps1` 每次发布实跑 AC-OPS-08/09 两条真门禁
+（篡改自检固定执行，不通过则删除 zip 与清单并退出码 1）。客户端「下载安装」尚未实现，见运维手册 §4.1。
+
 ### 22.3 AI 补充
 
 AI-01~09 见 §12；其中 AI-07/08/09 已由 `Lp.AI.Tests` 与 `Lp.Architecture.Tests` 覆盖，AI-01 首字延迟需真实 Provider 手工验收（报告记录未实测原因）。

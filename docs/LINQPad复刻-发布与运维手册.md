@@ -81,7 +81,7 @@ pwsh scripts/release.ps1 -Channel beta -MinVersion 0.1.0            # 预览通�
   `TrimArcPublishPayload`（删发布目录的 `*.pdb`/`*.xml`）、
   `TrimArcOutputNativeSymbols`（构建输出删 SkiaSharp/HarfBuzzSharp 原生符号，`-p:ArcKeepNativeSymbols=true` 可保留）、
   `CopyInspectionHostToPublish`（发布态补 `Lp.Host.exe`，同时排除宿主自带的重复 `runtimes\`）。
-- 门禁四项：无 `*.pdb`/`*.xml`；**≤ 90 MB、≤ 160 文件**（当前 85.91 MB / 153）；`Lp.Arc.exe` 与 `Lp.Host.exe` 都在；
+- 门禁四项：无 `*.pdb`/`*.xml`；**≤ 90 MB、≤ 160 文件**（当前 85.93 MB / 154）；`Lp.Arc.exe` 与 `Lp.Host.exe` 都在；
   `--smoke` 退出码 0 且报告含「原生 N 条」（N>0）、不含「找不到检查宿主」。最后一项是功能门禁，
   **体积缩小不能靠丢功能换来**，别把它关掉（`-SkipSmoke` 仅供本地调试）。
 - 符号包按「负载里的每个托管 `*.dll` 反查 pdb」收集，因此**只含实际发出去的程序集**，
@@ -262,7 +262,9 @@ artifacts\publish\Lp.Arc\release_win-x64\Lp.Arc.exe --update-check <manifest.jso
 - [ ] 安全：`AC-SEC-01~03/05` 通过；支持包脱敏抽查
 - [ ] 安装包：干净机安装、启动、卸载；缺 WebView2 的引导路径
 - [ ] 便携包：`portable.marker` 下不写 `%APPDATA%`
-- [ ] 更新：正常升级、哈希失败拒绝、签名失败拒绝、启动失败回滚
+- [ ] 更新清单：两个前端的 `manifest-<前端>-<通道>.json` 都已产出；`release.ps1` 摘要的「更新清单」段与磁盘哈希一致；
+      真实 `-UpdateBaseUrl` 已替换（不再含 `.invalid`）；私钥不在仓库里（`artifacts/update/keys/` 被忽略）
+- [ ] 更新：正常升级、哈希失败拒绝、签名失败拒绝、启动失败回滚（前两项已由门禁覆盖，后两项待客户端更新器落地）
 - [ ] 版本：标签、程序集版本、更新清单三者一致
 - [ ] 回滚方案：上一版本安装包与数据备份可用
 
@@ -274,7 +276,7 @@ artifacts\publish\Lp.Arc\release_win-x64\Lp.Arc.exe --update-check <manifest.jso
 |---|---|---|---|
 | 1 | 安装包工具：MSIX / Inno Setup / WiX | 打包脚本与签名流程 | 优先 MSIX，Inno 备选；许可证需登记 |
 | 2 | 代码签名证书与时间戳服务 | 用户信任与 SmartScreen | 未定；未签名时发布说明需标注 |
-| 3 | 更新清单托管位置（静态文件/对象存储） | 更新可用性 | 未定；M7 前给出地址 |
+| 3 | 更新清单托管位置（静态文件/对象存储） | 更新可用性 | 清单已能产出并验签；地址仍未定，`-UpdateBaseUrl` 默认指向保留域名 `.invalid`，真实发布必须显式指定 |
 | 4 | 是否公开 beta 通道 | 发布节奏 | 先内部 beta，稳定后再开放 |
 | 5 | 崩溃转储符号服务器 | 线上定位能力 | v1 仅本地符号包，不建服务 |
 
