@@ -1,5 +1,6 @@
-using System.Collections.ObjectModel;
+using Lp.Abstractions.Collections;
 using Lp.Abstractions.Plugins;
+using Lp.Arc.Localization;
 using Lp.Arc.Services.Mvvm;
 
 namespace Lp.Arc.Services.Plugins;
@@ -28,7 +29,7 @@ public sealed class ArcPluginService : ObservableObject
     private readonly IPluginManager _manager;
     private readonly Action<Action> _post;
     private bool _loading;
-    private string _statusText = "插件未加载";
+    private string _statusText = Loc("Plugin.NotLoaded", "插件未加载");
 
     public ArcPluginService(IPluginManager manager, Action<Action>? post = null)
     {
@@ -40,8 +41,11 @@ public sealed class ArcPluginService : ObservableObject
         _manager.Changed += (_, _) => _post(SyncCommands);
     }
 
+    /// <summary>取词：键存在用本地化文本，否则回退（与 <see cref="OutputPanelModel"/> 同一套路）。</summary>
+    private static string Loc(string key, string fallback) => ArcLocalizationHub.Current?[key] ?? fallback;
+
     /// <summary>菜单项来源。与宿主的命令表保持同序。</summary>
-    public ObservableCollection<ArcPluginCommand> Commands { get; } = new();
+    public BulkObservableCollection<ArcPluginCommand> Commands { get; } = new();
 
     public bool HasCommands => Commands.Count > 0;
 
@@ -70,7 +74,7 @@ public sealed class ArcPluginService : ObservableObject
         }
 
         IsLoading = true;
-        StatusText = "正在加载插件…";
+        StatusText = Loc("Plugin.Loading", "正在加载插件…");
         try
         {
             var report = await _manager.LoadAllAsync(cancellationToken).ConfigureAwait(true);
@@ -78,19 +82,21 @@ public sealed class ArcPluginService : ObservableObject
 
             var loaded = report.Results.Count(result => result.Success);
             StatusText = PluginCount == 0
-                ? "未发现插件"
-                : $"插件 {PluginCount} 个，命令 {Commands.Count} 条（本次加载 {loaded} 个）";
+                ? Loc("Plugin.None", "未发现插件")
+                : ArcLocalizationHub.Current?.Format("Plugin.Loaded", PluginCount, Commands.Count, loaded)
+                    ?? $"插件 {PluginCount} 个，命令 {Commands.Count} 条（本次加载 {loaded} 个）";
             return loaded;
         }
         catch (OperationCanceledException)
         {
-            StatusText = "插件加载已取消";
+            StatusText = Loc("Plugin.LoadCancelled", "插件加载已取消");
             return 0;
         }
         catch (Exception ex)
         {
             // 插件目录里可能躺着一个坏清单：说清楚，但不动主流程。
-            StatusText = $"插件加载失败：{ex.Message}";
+            StatusText = ArcLocalizationHub.Current?.Format("Plugin.LoadFailed", ex.Message)
+                ?? $"插件加载失败：{ex.Message}";
             return 0;
         }
         finally
@@ -131,15 +137,16 @@ public sealed class ArcPluginService : ObservableObject
     /// <summary>按宿主的命令表重建菜单项。宿主已经排好序，这里不重排。</summary>
     public void SyncCommands()
     {
-        Commands.Clear();
+        var items = new List<ArcPluginCommand>(_manager.Commands.Count);
         foreach (var descriptor in _manager.Commands)
         {
             var text = string.IsNullOrWhiteSpace(descriptor.DisplayName)
                 ? descriptor.TextKey
                 : descriptor.DisplayName;
-            Commands.Add(new ArcPluginCommand(descriptor.Id, text, descriptor.IsAvailable));
+            items.Add(new ArcPluginCommand(descriptor.Id, text, descriptor.IsAvailable));
         }
 
+        Commands.ReplaceAll(items);
         RaisePropertyChanged(nameof(HasCommands));
         RaisePropertyChanged(nameof(PluginCount));
     }

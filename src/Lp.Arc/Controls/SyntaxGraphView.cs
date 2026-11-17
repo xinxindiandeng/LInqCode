@@ -33,7 +33,14 @@ public sealed class SyntaxGraphView : Control
     private static readonly Cursor PanCursor = new(StandardCursorType.SizeAll);
     private static readonly Cursor ArrowCursor = new(StandardCursorType.Arrow);
 
+    /// <summary>折叠三角的基准几何（原点在左端点），绘制时按节点位置平移。</summary>
+    private static readonly StreamGeometry CollapsedMarkGeometry = CreateCollapsedMarkGeometry();
+
     private readonly Dictionary<string, FormattedText> _labels = new(StringComparer.Ordinal);
+
+    /// <summary>按（颜色, 线宽）缓存画笔：拖动/缩放每帧重画，几百个方框就是几百个临时对象。</summary>
+    private readonly Dictionary<(IBrush Brush, double Thickness), Pen> _pens = [];
+
     private readonly SyntaxGraphViewport _viewport = new();
     private SyntaxGraphLayout _layout = SyntaxGraphLayout.Empty;
     private SyntaxGraphPalette? _palette;
@@ -52,6 +59,7 @@ public sealed class SyntaxGraphView : Control
         ActualThemeVariantChanged += (_, _) =>
         {
             _palette = null;
+            _pens.Clear();
             InvalidateVisual();
         };
     }
@@ -305,7 +313,7 @@ public sealed class SyntaxGraphView : Control
     /// <summary>父子连线 + 指向子节点的箭头：一次遍历画完，不必为每条线单独建图元。</summary>
     private void DrawConnectors(DrawingContext context, SyntaxGraphPalette palette)
     {
-        var pen = new Pen(palette.Edge, 1);
+        var pen = PenFor(palette.Edge, 1);
         var arrows = new StreamGeometry();
         using (var arrow = arrows.Open())
         {
@@ -336,7 +344,7 @@ public sealed class SyntaxGraphView : Control
             var isSelected = box.Node.RowIndex == SelectedRowIndex;
             var isHover = box.Node.RowIndex == _hoverRow;
             var border = isSelected || isHover ? palette.Selection : palette.BorderOf(role);
-            var pen = new Pen(border, isSelected ? 1.8 : isHover ? 1.3 : 1.0);
+            var pen = PenFor(border, isSelected ? 1.8 : isHover ? 1.3 : 1.0);
             context.DrawRectangle(
                 palette.FillOf(role),
                 pen,
@@ -370,16 +378,39 @@ public sealed class SyntaxGraphView : Control
     {
         var centerY = box.Y + (box.Height / 2);
         var right = box.Right - 6;
+        // 三角形只有一种形状、位置每帧都变：基准几何建一次，绘制时平移。原来的写法每帧
+        // 新建 StreamGeometry + 三条线段，391 个折叠节点就是 391 个临时图元。
+        using (context.PushTransform(Matrix.CreateTranslation(right - 3, centerY - 2.4)))
+        {
+            context.DrawGeometry(brush, null, CollapsedMarkGeometry);
+        }
+    }
+
+    private static StreamGeometry CreateCollapsedMarkGeometry()
+    {
         var mark = new StreamGeometry();
         using (var figure = mark.Open())
         {
-            figure.BeginFigure(new Point(right - 3, centerY - 2.4), isFilled: true);
-            figure.LineTo(new Point(right + 3, centerY - 2.4));
-            figure.LineTo(new Point(right, centerY + 2.6));
+            figure.BeginFigure(new Point(0, 0), isFilled: true);
+            figure.LineTo(new Point(6, 0));
+            figure.LineTo(new Point(3, 5));
             figure.EndFigure(true);
         }
 
-        context.DrawGeometry(brush, null, mark);
+        return mark;
+    }
+
+    /// <summary>按（颜色, 线宽）复用的画笔；主题切换时缓存由 <see cref="ActualThemeVariantChanged"/> 清空。</summary>
+    private Pen PenFor(IBrush brush, double thickness)
+    {
+        if (_pens.TryGetValue((brush, thickness), out var cached))
+        {
+            return cached;
+        }
+
+        var pen = new Pen(brush, thickness);
+        _pens[(brush, thickness)] = pen;
+        return pen;
     }
 
     /// <summary>标签按文字缓存：拖动与缩放时同一批标签反复画，别每次都重新排版。</summary>

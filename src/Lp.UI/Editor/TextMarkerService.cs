@@ -38,6 +38,9 @@ public sealed class TextMarkerService : DocumentColorizingTransformer, IBackgrou
     private readonly TextSegmentCollection<TextMarker> _markers;
     private readonly TextView _textView;
 
+    /// <summary>按标记类型缓存画笔：滚动时每次重绘对每条诊断都要用，new Pen 是纯浪费。</summary>
+    private readonly Dictionary<TextMarkerType, Pen> _pens = [];
+
     public TextMarkerService(TextEditor editor)
     {
         ArgumentNullException.ThrowIfNull(editor);
@@ -118,12 +121,30 @@ public sealed class TextMarkerService : DocumentColorizingTransformer, IBackgrou
                 continue;
             }
 
-            var pen = new Pen(brush, 1.2);
+            var pen = PenFor(marker.MarkerType, brush);
             foreach (var rectangle in BackgroundGeometryBuilder.GetRectsForSegment(textView, marker))
             {
                 DrawSquiggle(drawingContext, pen, rectangle);
             }
         }
+    }
+
+    /// <summary>同类型标记复用同一支笔；主题换色时 <see cref="BrushFor"/> 会拿到新实例，这里按引用复核。</summary>
+    private Pen PenFor(TextMarkerType markerType, Brush brush)
+    {
+        if (_pens.TryGetValue(markerType, out var cached) && ReferenceEquals(cached.Brush, brush))
+        {
+            return cached;
+        }
+
+        var pen = new Pen(brush, 1.2);
+        if (pen.CanFreeze)
+        {
+            pen.Freeze();
+        }
+
+        _pens[markerType] = pen;
+        return pen;
     }
 
     protected override void ColorizeLine(DocumentLine line)

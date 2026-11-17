@@ -32,11 +32,30 @@ public sealed class RecoveryService : IRecoveryService, IDisposable
         {
             Directory.CreateDirectory(_directory);
             var path = PathFor(snapshot.QueryId);
-            var temp = path + ".tmp";
+            // 唯一临时名：同一个查询多开窗口时不会互相踩到同一个 .tmp。
+            var temp = path + ".tmp-" + Guid.NewGuid().ToString("N");
             var json = JsonSerializer.Serialize(ToDto(snapshot), SerializerOptions);
-            await File.WriteAllTextAsync(temp, json, new UTF8Encoding(false), cancellationToken)
-                .ConfigureAwait(false);
-            File.Move(temp, path, overwrite: true);
+            try
+            {
+                await File.WriteAllTextAsync(temp, json, new UTF8Encoding(false), cancellationToken)
+                    .ConfigureAwait(false);
+                File.Move(temp, path, overwrite: true);
+            }
+            finally
+            {
+                // 替换失败（文件被占用等）也要清掉临时文件，否则它在恢复目录里越积越多。
+                if (File.Exists(temp))
+                {
+                    try
+                    {
+                        File.Delete(temp);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        // 清理失败不影响本次保存的结果。
+                    }
+                }
+            }
         }
         finally
         {

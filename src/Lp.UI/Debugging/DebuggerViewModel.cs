@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Text;
 using System.Windows;
 using System.Windows.Input;
+using Lp.Abstractions.Collections;
 using Lp.Abstractions.Debugging;
 using Lp.Localization;
 using Lp.UI.Mvvm;
@@ -62,14 +63,14 @@ public sealed class DebuggerViewModel : ObservableObject, IDisposable
 
     public event EventHandler? StateChanged;
 
-    public ObservableCollection<DebugBreakpointItem> Breakpoints { get; } = new();
+    public BulkObservableCollection<DebugBreakpointItem> Breakpoints { get; } = new();
 
-    public ObservableCollection<DebugFrameItem> Frames { get; } = new();
+    public BulkObservableCollection<DebugFrameItem> Frames { get; } = new();
 
-    public ObservableCollection<DebugVariableNode> Locals { get; } = new();
+    public BulkObservableCollection<DebugVariableNode> Locals { get; } = new();
 
     /// <summary>被调试查询的源码行，供面板内直接查看代码并高亮当前执行行。</summary>
-    public ObservableCollection<DebugSourceLine> SourceLines { get; } = new();
+    public BulkObservableCollection<DebugSourceLine> SourceLines { get; } = new();
 
     public ICommand ContinueCommand { get; }
 
@@ -286,12 +287,14 @@ public sealed class DebuggerViewModel : ObservableObject, IDisposable
 
     private void LoadSource(QueryTabViewModel tab)
     {
-        SourceLines.Clear();
         var lines = tab.Code.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        var rows = new List<DebugSourceLine>(lines.Length);
         for (var i = 0; i < lines.Length; i++)
         {
-            SourceLines.Add(new DebugSourceLine(i + 1, lines[i]));
+            rows.Add(new DebugSourceLine(i + 1, lines[i]));
         }
+
+        SourceLines.ReplaceAll(rows);
     }
 
     public async Task StartAsync(
@@ -314,16 +317,16 @@ public sealed class DebuggerViewModel : ObservableObject, IDisposable
         _session = session;
         _tab = tab;
         _frameVersion++;
-        Frames.Clear();
-        Locals.Clear();
+        Frames.ClearAll();
+        Locals.ClearAll();
         SelectedFrame = null;
-        Breakpoints.Clear();
+        Breakpoints.ClearAll();
         ClearOutput();
         _valueTracker.Clear();
         LoadSource(tab);
         ExecutionLine = 0;
         tab.IsDebugging = true;
-        tab.VerifiedBreakpoints.Clear();
+        tab.VerifiedBreakpoints.ClearAll();
 
         session.StateChanged += OnStateChanged;
         session.Stopped += OnStopped;
@@ -532,23 +535,26 @@ public sealed class DebuggerViewModel : ObservableObject, IDisposable
 
     private void ApplyBreakpointResults(QueryTabViewModel tab, IReadOnlyList<DebugBreakpoint> breakpoints)
     {
-        Breakpoints.Clear();
-        tab.VerifiedBreakpoints.Clear();
+        var items = new List<DebugBreakpointItem>(breakpoints.Count);
+        var verified = new List<int>(breakpoints.Count);
         foreach (var breakpoint in breakpoints)
         {
-            Breakpoints.Add(new DebugBreakpointItem(breakpoint.Line, breakpoint.Verified, breakpoint.Message));
+            items.Add(new DebugBreakpointItem(breakpoint.Line, breakpoint.Verified, breakpoint.Message));
             if (breakpoint.Verified)
             {
-                tab.VerifiedBreakpoints.Add(breakpoint.Line);
+                verified.Add(breakpoint.Line);
             }
         }
+
+        Breakpoints.ReplaceAll(items);
+        tab.VerifiedBreakpoints.ReplaceAll(verified);
     }
 
     private async Task LoadFrameAsync(DebugFrameItem? frame)
     {
         var session = _session;
         var version = ++_frameVersion;
-        Locals.Clear();
+        Locals.ClearAll();
         if (session is null || frame is null)
         {
             return;
@@ -570,16 +576,18 @@ public sealed class DebuggerViewModel : ObservableObject, IDisposable
             return;
         }
 
+        var nodes = new List<DebugVariableNode>(scopes.Count);
         DebugVariableNode? primary = null;
         // 只对当前栈顶帧做“值变化”对比：手动切换帧看到的是另一套变量，不应该被误标。
         var tracker = Frames.Count == 0 || ReferenceEquals(frame, Frames[0]) ? _valueTracker : null;
         foreach (var scope in scopes)
         {
             var node = DebugVariableNode.CreateScope(scope, LoadVariablesAsync, tracker);
-            Locals.Add(node);
+            nodes.Add(node);
             primary ??= node;
         }
 
+        Locals.ReplaceAll(nodes);
         if (primary is not null)
         {
             primary.IsExpanded = true;
@@ -614,12 +622,13 @@ public sealed class DebuggerViewModel : ObservableObject, IDisposable
             return;
         }
 
-        Frames.Clear();
+        var items = new List<DebugFrameItem>(frames.Count);
         for (var index = 0; index < frames.Count; index++)
         {
-            Frames.Add(new DebugFrameItem(frames[index], index));
+            items.Add(new DebugFrameItem(frames[index], index));
         }
 
+        Frames.ReplaceAll(items);
         SelectedFrame = Frames.Count > 0 ? Frames[0] : null;
     }
 
@@ -682,12 +691,12 @@ public sealed class DebuggerViewModel : ObservableObject, IDisposable
     {
         // 会话结束即清空断点列表：面板里的断点是“当前会话的验证结果”，
         // 会话结束后继续展示会让人以为查询上还有断点。
-        Breakpoints.Clear();
+        Breakpoints.ClearAll();
         if (tab is not null)
         {
             tab.ExecutionLine = 0;
             tab.IsDebugging = false;
-            tab.VerifiedBreakpoints.Clear();
+            tab.VerifiedBreakpoints.ClearAll();
         }
     }
 
@@ -714,8 +723,8 @@ public sealed class DebuggerViewModel : ObservableObject, IDisposable
     private void ClearPausedState()
     {
         _frameVersion++;
-        Frames.Clear();
-        Locals.Clear();
+        Frames.ClearAll();
+        Locals.ClearAll();
         SelectedFrame = null;
     }
 

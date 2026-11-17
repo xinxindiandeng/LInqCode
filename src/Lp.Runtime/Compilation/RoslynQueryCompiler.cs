@@ -378,14 +378,33 @@ public sealed class RoslynQueryCompiler : IQueryCompiler
 
     private static void WriteAtomic(string path, MemoryStream content)
     {
-        var tmp = path + ".tmp";
-        using (var file = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+        // 临时名带随机后缀：同一份查询在两个窗口/进程同时编译时，固定 ".tmp" 会让
+        // 后到的那次撞上 FileShare.None 抛 IOException（AtomicFile 就是 Guid 后缀的做法）。
+        var tmp = path + ".tmp-" + Guid.NewGuid().ToString("N");
+        try
         {
-            content.Position = 0;
-            content.CopyTo(file);
-            file.Flush(flushToDisk: true);
-        }
+            using (var file = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                content.Position = 0;
+                content.CopyTo(file);
+                file.Flush(flushToDisk: true);
+            }
 
-        File.Move(tmp, path, overwrite: true);
+            File.Move(tmp, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tmp))
+            {
+                try
+                {
+                    File.Delete(tmp);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // 清理失败不影响编译结果：下次同键还会命中已有产物。
+                }
+            }
+        }
     }
 }

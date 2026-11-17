@@ -1,5 +1,5 @@
-using System.Collections.ObjectModel;
 using System.Text;
+using Lp.Abstractions.Collections;
 using Lp.Abstractions.Debugging;
 using Lp.Arc.Services.Documents;
 using Lp.Arc.Services.Mvvm;
@@ -59,14 +59,15 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
         ClearOutputCommand = new RelayCommand(ClearOutput);
     }
 
-    public ObservableCollection<ArcBreakpointItem> Breakpoints { get; } = new();
+    /// <summary>当前会话的断点（含验证结果）。集合实例不变，内容整体替换。</summary>
+    public BulkObservableCollection<ArcBreakpointItem> Breakpoints { get; } = new();
 
-    public ObservableCollection<ArcDebugFrame> Frames { get; } = new();
+    public BulkObservableCollection<ArcDebugFrame> Frames { get; } = new();
 
-    public ObservableCollection<ArcDebugVariableNode> Locals { get; } = new();
+    public BulkObservableCollection<ArcDebugVariableNode> Locals { get; } = new();
 
     /// <summary>被调试查询的源码行，供面板内查看代码并高亮当前执行行。</summary>
-    public ObservableCollection<ArcSourceLine> SourceLines { get; } = new();
+    public BulkObservableCollection<ArcSourceLine> SourceLines { get; } = new();
 
     public RelayCommand ContinueCommand { get; }
 
@@ -215,15 +216,15 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
         _session = session;
         _document = document;
         _frameVersion++;
-        Frames.Clear();
-        Locals.Clear();
+        Frames.ClearAll();
+        Locals.ClearAll();
         SelectedFrame = null;
-        Breakpoints.Clear();
+        Breakpoints.ClearAll();
         ClearOutput();
         _valueTracker.Clear();
         LoadSource(document);
         ExecutionLine = 0;
-        document.VerifiedBreakpoints.Clear();
+        document.VerifiedBreakpoints.ClearAll();
         document.IsDebugging = true;
 
         session.StateChanged += OnStateChanged;
@@ -425,33 +426,40 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
 
     private void LoadSource(ArcDocument document)
     {
-        SourceLines.Clear();
+        // 攒好整份源码行再一次性换上：逐条 Add 会在 Reset 之后继续发通知，
+        // 绑定 SourceLines 的列表在重建容器期间撞上就是「集合已修改」。
         var lines = document.Code.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        var rows = new List<ArcSourceLine>(lines.Length);
         for (var index = 0; index < lines.Length; index++)
         {
-            SourceLines.Add(new ArcSourceLine(index + 1, lines[index]));
+            rows.Add(new ArcSourceLine(index + 1, lines[index]));
         }
+
+        SourceLines.ReplaceAll(rows);
     }
 
     private void ApplyBreakpointResults(ArcDocument document, IReadOnlyList<DebugBreakpoint> breakpoints)
     {
-        Breakpoints.Clear();
-        document.VerifiedBreakpoints.Clear();
+        var items = new List<ArcBreakpointItem>(breakpoints.Count);
+        var verified = new List<int>(breakpoints.Count);
         foreach (var breakpoint in breakpoints)
         {
-            Breakpoints.Add(new ArcBreakpointItem(breakpoint.Line, breakpoint.Verified, breakpoint.Message));
+            items.Add(new ArcBreakpointItem(breakpoint.Line, breakpoint.Verified, breakpoint.Message));
             if (breakpoint.Verified)
             {
-                document.VerifiedBreakpoints.Add(breakpoint.Line);
+                verified.Add(breakpoint.Line);
             }
         }
+
+        Breakpoints.ReplaceAll(items);
+        document.VerifiedBreakpoints.ReplaceAll(verified);
     }
 
     private async Task LoadFrameAsync(ArcDebugFrame? frame)
     {
         var session = _session;
         var version = ++_frameVersion;
-        Locals.Clear();
+        Locals.ClearAll();
         if (session is null || frame is null)
         {
             return;
@@ -480,17 +488,18 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
                 return;
             }
 
-            Locals.Clear();
+            var nodes = new List<ArcDebugVariableNode>(scopes.Count);
             ArcDebugVariableNode? primary = null;
             // 只对栈顶帧做「值变化」对比：切换帧看到的是另一套变量，不应被误标。
             var tracker = Frames.Count == 0 || ReferenceEquals(frame, Frames[0]) ? _valueTracker : null;
             foreach (var scope in scopes)
             {
                 var node = ArcDebugVariableNode.CreateScope(scope, LoadVariablesAsync, tracker);
-                Locals.Add(node);
+                nodes.Add(node);
                 primary ??= node;
             }
 
+            Locals.ReplaceAll(nodes);
             if (primary is not null)
             {
                 primary.IsExpanded = true;
@@ -528,12 +537,13 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
 
         _post(() =>
         {
-            Frames.Clear();
+            var items = new List<ArcDebugFrame>(frames.Count);
             for (var index = 0; index < frames.Count; index++)
             {
-                Frames.Add(new ArcDebugFrame(frames[index], index));
+                items.Add(new ArcDebugFrame(frames[index], index));
             }
 
+            Frames.ReplaceAll(items);
             SelectedFrame = Frames.Count > 0 ? Frames[0] : null;
         });
     }
@@ -592,7 +602,7 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
     private void ResetDocumentState(ArcDocument? document)
     {
         // 会话结束即清空面板断点列表：它展示的是「当前会话的验证结果」。
-        Breakpoints.Clear();
+        Breakpoints.ClearAll();
         if (document is null)
         {
             return;
@@ -600,7 +610,7 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
 
         document.ExecutionLine = 0;
         document.IsDebugging = false;
-        document.VerifiedBreakpoints.Clear();
+        document.VerifiedBreakpoints.ClearAll();
     }
 
     private void UpdateState(DebugState state)
@@ -637,8 +647,8 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
     private void ClearPausedState()
     {
         _frameVersion++;
-        Frames.Clear();
-        Locals.Clear();
+        Frames.ClearAll();
+        Locals.ClearAll();
         SelectedFrame = null;
     }
 

@@ -29,6 +29,10 @@ public sealed class LinkSpanColorizer : DocumentColorizingTransformer
     private readonly string _tintKey;
     private TextSegment? _segment;
 
+    /// <summary>上一次用过的下划线画笔与其装饰（颜色不变就复用，见 <see cref="Decoration"/>）。</summary>
+    private Brush? _decorationBrush;
+    private TextDecorationCollection? _decorations;
+
     /// <param name="textView">目标文本视图。</param>
     /// <param name="underlineKey">下划线颜色的主题键。</param>
     /// <param name="tintKey">底色（极淡）的主题键。</param>
@@ -131,13 +135,25 @@ public sealed class LinkSpanColorizer : DocumentColorizingTransformer
     /// 直接给现成的那一份会得到一个"和字母同色"的下划线——在深色主题的语法着色里几乎看不出来
     /// （方法名是棕色、类型名是青蓝，下划线跟着变成一样的颜色就等于没画）。
     /// 自带 <see cref="Pen"/> 之后下划线永远是链接色，与文字颜色解耦。
+    /// <para>
+    /// 颜色没变就复用上一份（已 Freeze，可跨次共享）：这个方法在每次
+    /// <c>ChangeLinePart</c> 回调里都会被调用，滚动/悬停时是高频路径。
+    /// </para>
     /// </remarks>
-    private static TextDecorationCollection Decoration(Brush brush)
+    private TextDecorationCollection Decoration(Brush brush)
     {
-        var pen = new Pen(brush, 1);
-        pen.Freeze();
+        if (_decorations is { } cached && ReferenceEquals(_decorationBrush, brush))
+        {
+            return cached;
+        }
 
-        return new TextDecorationCollection
+        var pen = new Pen(brush, 1);
+        if (pen.CanFreeze)
+        {
+            pen.Freeze();
+        }
+
+        var decorations = new TextDecorationCollection
         {
             new TextDecoration(
                 TextDecorationLocation.Underline,
@@ -146,6 +162,14 @@ public sealed class LinkSpanColorizer : DocumentColorizingTransformer
                 TextDecorationUnit.Pixel,
                 TextDecorationUnit.Pixel),
         };
+        if (decorations.CanFreeze)
+        {
+            decorations.Freeze();
+        }
+
+        _decorationBrush = brush;
+        _decorations = decorations;
+        return decorations;
     }
 
     private static object? Resource(string key) => Application.Current?.TryFindResource(key);

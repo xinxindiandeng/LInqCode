@@ -9,6 +9,9 @@ namespace Lp.AI.Memory;
 public sealed class FileAiMemoryStore : IAiMemoryStore, IDisposable
 {
     private const string DefaultName = "main";
+
+    /// <summary>单份记忆文件的读取上限；写入侧另有 <see cref="MaxChars"/> 的字符限额。</summary>
+    private const long MaxFileBytes = 1024 * 1024;
     private readonly AiModuleOptions _options;
     private readonly string _activePath;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
@@ -51,11 +54,23 @@ public sealed class FileAiMemoryStore : IAiMemoryStore, IDisposable
         return Task.FromResult<IReadOnlyList<AiMemoryInfo>>(result);
     }
 
-    public Task<string?> ReadAsync(string name, CancellationToken cancellationToken)
+    public async Task<string?> ReadAsync(string name, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var path = Resolve(name);
-        return Task.FromResult(File.Exists(path) ? File.ReadAllText(path) : null);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        // 写入侧有限额，但文件可能被外部替换成超大文件：整个读进内存属于不可控分配。
+        // 这种情况按「没有这份记忆」处理——记忆是辅助上下文，缺失远好过让整次对话失败。
+        if (new FileInfo(path).Length > MaxFileBytes)
+        {
+            return null;
+        }
+
+        return await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
     }
 
     public Task<string?> ReadActiveAsync(CancellationToken cancellationToken) =>

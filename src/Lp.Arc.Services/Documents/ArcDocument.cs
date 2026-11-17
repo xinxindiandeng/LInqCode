@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Text.Json;
+using Lp.Abstractions.Collections;
 using Lp.Abstractions.Connections;
 using Lp.Abstractions.Debugging;
 using Lp.Abstractions.Execution;
@@ -124,6 +125,10 @@ public sealed class ArcDocument : ObservableObject
 
     /// <summary>打开文件时的原始头部：编辑器只显示代码正文，落盘/判定种类时用它拼回。</summary>
     private QueryHeader? _fileHeader;
+
+    /// <summary>按文本检测出的种类缓存，配套 <see cref="Revision"/>；见 <see cref="DetectKind"/>。</summary>
+    private QueryKind? _detectedKind;
+    private int _detectedKindRevision = -1;
     private RuntimeOption _runtime = RuntimeCatalog.Options[0];
 
     private static readonly JsonSerializerOptions DebugRequestJson = new(JsonSerializerDefaults.Web)
@@ -241,7 +246,8 @@ public sealed class ArcDocument : ObservableObject
     public ObservableCollection<int> Breakpoints { get; } = new();
 
     /// <summary>当前调试会话验证通过的断点行号；边栏据此画实心点。</summary>
-    public ObservableCollection<int> VerifiedBreakpoints { get; } = new();
+    /// <remarks>由会话侧整体替换（见 <see cref="BulkObservableCollection{T}.ReplaceAll"/>），编辑器订阅的集合实例不变。</remarks>
+    public BulkObservableCollection<int> VerifiedBreakpoints { get; } = new();
 
     public bool HasBreakpoints => Breakpoints.Count > 0;
 
@@ -327,7 +333,26 @@ public sealed class ArcDocument : ObservableObject
     public string? ExecutedSql => _executedSql;
 
     /// <summary>当前语言种类（下拉覆盖优先，其次按文件头 + 文本检测）。</summary>
-    public QueryKind Kind => _languageOverride ?? _fileHeader?.Kind ?? QueryKindDetector.Detect(QueryDocument.Parse(Code));
+    /// <remarks>
+    /// 文本检测要解析头部 + 跑三条全量正则；编辑器每次击键都会读 <see cref="Kind"/>
+    /// （补全/诊断/高亮都靠它），所以按 <see cref="Revision"/> 缓存检测结果。
+    /// 下拉覆盖与文件头本身是字段读取，不参与缓存。
+    /// </remarks>
+    public QueryKind Kind => _languageOverride ?? _fileHeader?.Kind ?? DetectKind();
+
+    private QueryKind DetectKind()
+    {
+        var revision = _revision;
+        if (_detectedKind is { } cached && _detectedKindRevision == revision)
+        {
+            return cached;
+        }
+
+        var kind = QueryKindDetector.Detect(QueryDocument.Parse(Code));
+        _detectedKind = kind;
+        _detectedKindRevision = revision;
+        return kind;
+    }
 
     public bool IsSqlQuery => Kind == QueryKind.Sql;
 

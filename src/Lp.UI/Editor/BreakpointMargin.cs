@@ -12,7 +12,9 @@ public sealed class BreakpointMargin : AbstractMargin
     private const double MarginWidth = 16;
     private readonly HashSet<int> _lines = new();
     private readonly HashSet<int> _verified = new();
-    private readonly Pen _outlinePen = new(new SolidColorBrush(Color.FromRgb(0xC5, 0x2B, 0x2C)), 1.2);
+
+    /// <summary>空心圆圈的笔：冻结后可跨次共享，也省掉每帧的冻结检查。</summary>
+    private static readonly Pen OutlinePen = CreateOutlinePen();
 
     public event EventHandler<int>? LineClicked;
 
@@ -105,9 +107,18 @@ public sealed class BreakpointMargin : AbstractMargin
             }
             else
             {
-                drawingContext.DrawEllipse(null, _outlinePen, center, 4, 4);
+                drawingContext.DrawEllipse(null, OutlinePen, center, 4, 4);
             }
         }
+    }
+
+    private static Pen CreateOutlinePen()
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(0xC5, 0x2B, 0x2C));
+        brush.Freeze();
+        var pen = new Pen(brush, 1.2);
+        pen.Freeze();
+        return pen;
     }
 
     private void OnVisualLinesChanged(object? sender, EventArgs e) => InvalidateVisual();

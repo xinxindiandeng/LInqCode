@@ -265,7 +265,16 @@ public sealed class GridDataSource : IGridSource
         var names = new HashSet<string>(StringComparer.Ordinal);
         var properties = new Dictionary<string, PropertyInfo>(StringComparer.Ordinal);
 
-        foreach (var item in _source)
+        // 非 IList 源只能顺着游标取前缀，不能另开一次 GetEnumerator：
+        // 源可能是不可重启的（活 DataReader 包装、one-shot 迭代器），第二次枚举会抛异常或拿到空。
+        // 这里让 EnsureCached 复用同一条游标，列推断读的就是缓存的第一项。
+        if (_source is not IList)
+        {
+            EnsureCached(1, CancellationToken.None);
+        }
+
+        var candidates = _source is IList listSource ? listSource.Cast<object?>() : _cache.Take(1);
+        foreach (var item in candidates)
         {
             if (item is null)
             {

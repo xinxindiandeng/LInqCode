@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Lp.Abstractions.Collections;
 using Lp.Abstractions.Inspection;
 using Lp.Arc.Localization;
 using Lp.Arc.Services.Ai;
@@ -150,7 +151,7 @@ public sealed class OutputPanelModel : ObservableObject
     }
 
     /// <summary>一次运行产出的表格集合（只有一个时选择器仍显示，与 WPF 版一致）。</summary>
-    public ObservableCollection<ArcResultSet> ResultSets { get; } = [];
+    public BulkObservableCollection<ArcResultSet> ResultSets { get; } = new();
 
     /// <summary>表格页当前显示的结果集。换它就会把分页复位到第一页。</summary>
     public ArcResultSet? SelectedResultSet
@@ -309,16 +310,18 @@ public sealed class OutputPanelModel : ObservableObject
     private void RebuildResults()
     {
         var grids = _document.Results.OfType<GridResult>().ToArray();
-
-        ResultSets.Clear();
+        var sets = new List<ArcResultSet>(grids.Length);
         for (var index = 0; index < grids.Length; index++)
         {
             // 无名表格的回退标题与 WPF 版一致（Grid.ResultSet）；标题用于「连续运行还原选中项」的比对。
             var title = string.IsNullOrWhiteSpace(grids[index].Title)
                 ? ArcLocalizationHub.Current?.Format("Grid.ResultSet", index + 1) ?? $"结果 {index + 1}"
                 : grids[index].Title;
-            ResultSets.Add(new ArcResultSet(title, grids[index]));
+            sets.Add(new ArcResultSet(title, grids[index]));
         }
+
+        // 攒好后一次换掉：逐条 Add 会在 Reset 之后继续发通知，选中项重建期间的重入就是「集合已修改」。
+        ResultSets.ReplaceAll(sets);
 
         IsGridOnly = _document.Results.Count > 0 && grids.Length == _document.Results.Count;
         RaisePropertyChanged(nameof(IsEmpty));

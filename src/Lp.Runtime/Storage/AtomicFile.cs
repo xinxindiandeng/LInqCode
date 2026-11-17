@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -7,7 +6,14 @@ namespace Lp.Runtime.Storage;
 /// <summary>临时文件 + 原子替换；同进程内按路径串行，避免并发写出半文件。</summary>
 internal static class AtomicFile
 {
-    private static readonly ConcurrentDictionary<string, object> Locks = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// 按路径分桶的写锁。用固定数量的桶，而不是「每个路径一个锁对象」——
+    /// 后者会为每个写过的完整路径永久保留一个条目（恢复快照、设置、连接仓库……），
+    /// 路径随会话累积就是慢性内存泄漏。分桶的代价只是不同路径偶尔共用一把锁。
+    /// </summary>
+    private static readonly object[] Locks = CreateLocks(BucketCount);
+
+    private const int BucketCount = 64;
 
     public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -23,7 +29,7 @@ internal static class AtomicFile
         var directory = Path.GetDirectoryName(fullPath)!;
         Directory.CreateDirectory(directory);
 
-        lock (Locks.GetOrAdd(fullPath, static _ => new object()))
+        lock (LockFor(fullPath))
         {
             var temp = fullPath + ".tmp-" + Guid.NewGuid().ToString("N");
             try
@@ -59,6 +65,20 @@ internal static class AtomicFile
             return false;
         }
     }
+
+    private static object[] CreateLocks(int count)
+    {
+        var buckets = new object[count];
+        for (var index = 0; index < count; index++)
+        {
+            buckets[index] = new object();
+        }
+
+        return buckets;
+    }
+
+    private static object LockFor(string fullPath) =>
+        Locks[(uint)StringComparer.OrdinalIgnoreCase.GetHashCode(fullPath) % (uint)Locks.Length];
 
     private static void MoveWithRetry(string source, string destination)
     {

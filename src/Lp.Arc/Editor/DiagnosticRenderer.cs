@@ -17,12 +17,19 @@ public sealed class DiagnosticRenderer : IBackgroundRenderer
     private readonly TextView _textView;
     private readonly List<DiagnosticInfo> _diagnostics = [];
 
+    /// <summary>按严重度缓存画笔：Draw 每帧对每条诊断都要用，查主题字典 + new Pen 是纯浪费。</summary>
+    private readonly Dictionary<DiagnosticSeverity, IPen> _pens = [];
+
     public DiagnosticRenderer(TextView textView)
     {
         ArgumentNullException.ThrowIfNull(textView);
         _textView = textView;
         // 深浅色切换后画线颜色要重取；不重画的话旧色会一直留在屏上。
-        _textView.ActualThemeVariantChanged += (_, _) => _textView.InvalidateLayer(KnownLayer.Background);
+        _textView.ActualThemeVariantChanged += (_, _) =>
+        {
+            _pens.Clear();
+            _textView.InvalidateLayer(KnownLayer.Background);
+        };
     }
 
     public KnownLayer Layer => KnownLayer.Background;
@@ -58,7 +65,7 @@ public sealed class DiagnosticRenderer : IBackgroundRenderer
             var length = end > start ? end - start : 1;
             length = Math.Min(length, document.TextLength - start);
 
-            var pen = new Pen(BrushFor(diagnostic.Severity), 1);
+            var pen = PenFor(diagnostic.Severity);
             foreach (var rect in BackgroundGeometryBuilder.GetRectsForSegment(
                          textView,
                          new SimpleSegment(start, Math.Max(1, length)),
@@ -78,6 +85,18 @@ public sealed class DiagnosticRenderer : IBackgroundRenderer
             var y = ((int)(x - rect.Left) / 2) % 2 == 0 ? bottom - 1 : bottom;
             context.DrawLine(pen, new Point(x, y), new Point(x + 2, y == bottom ? bottom - 1 : bottom));
         }
+    }
+
+    private IPen PenFor(DiagnosticSeverity severity)
+    {
+        if (_pens.TryGetValue(severity, out var cached))
+        {
+            return cached;
+        }
+
+        var pen = new Pen(BrushFor(severity), 1);
+        _pens[severity] = pen;
+        return pen;
     }
 
     private IBrush BrushFor(DiagnosticSeverity severity)

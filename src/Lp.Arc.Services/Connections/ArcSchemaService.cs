@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
-using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using Lp.Abstractions.Collections;
 using Lp.Abstractions.Schema;
 using Lp.Arc.Services.Mvvm;
 using Lp.Drivers.EFCore;
@@ -44,7 +44,7 @@ public sealed class ArcSchemaNode : ObservableObject
     /// <summary>节点所属连接；表和视图的右键操作靠它解析真实连接串。</summary>
     public ArcConnection Connection { get; }
 
-    public ObservableCollection<ArcSchemaNode> Children { get; } = new();
+    public BulkObservableCollection<ArcSchemaNode> Children { get; } = new();
 
     public bool IsExpandable => _loader is not null;
 
@@ -99,11 +99,7 @@ public sealed class ArcSchemaNode : ObservableObject
         try
         {
             var nodes = await _loader(CancellationToken.None).ConfigureAwait(true);
-            Children.Clear();
-            foreach (var node in nodes)
-            {
-                Children.Add(node);
-            }
+            Children.ReplaceAll(nodes);
 
             _isLoaded = true;
         }
@@ -148,7 +144,7 @@ public sealed class ArcSchemaService : ObservableObject
     }
 
     /// <summary>连接区的根节点：每个连接一项，展开时加载表/视图。</summary>
-    public ObservableCollection<ArcSchemaNode> Roots { get; } = new();
+    public BulkObservableCollection<ArcSchemaNode> Roots { get; } = new();
 
     public bool IsEmpty => Roots.Count == 0;
 
@@ -204,10 +200,10 @@ public sealed class ArcSchemaService : ObservableObject
     /// <summary>连接列表变化后重建根节点（编辑连接会换掉显示名与描述）。</summary>
     public void Rebuild()
     {
-        Roots.Clear();
+        var nodes = new List<ArcSchemaNode>(_connections.Connections.Count);
         foreach (var connection in _connections.Connections)
         {
-            Roots.Add(new ArcSchemaNode(
+            nodes.Add(new ArcSchemaNode(
                 connection.Name,
                 SchemaNodeKind.Connection,
                 connection.Description,
@@ -219,6 +215,7 @@ public sealed class ArcSchemaService : ObservableObject
             });
         }
 
+        Roots.ReplaceAll(nodes);
         RaiseEmptyChanged();
     }
 

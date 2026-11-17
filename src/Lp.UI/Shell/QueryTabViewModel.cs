@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using Lp.Abstractions.Collections;
 using Lp.Abstractions.Execution;
 using Lp.Abstractions.Inspection;
 using Lp.Abstractions.Results;
@@ -161,7 +162,7 @@ public sealed class QueryTabViewModel : ObservableObject
 
     public ObservableCollection<int> Breakpoints { get; } = new();
 
-    public ObservableCollection<int> VerifiedBreakpoints { get; } = new();
+    public BulkObservableCollection<int> VerifiedBreakpoints { get; } = new();
 
     public QueryInspection? Inspection => _inspection;
 
@@ -508,7 +509,7 @@ public sealed class QueryTabViewModel : ObservableObject
     public void ClearResults()
     {
         Chunks.Clear();
-        VerifiedBreakpoints.Clear();
+        VerifiedBreakpoints.ClearAll();
         _executedSql = null;
         OnPropertyChanged(nameof(SqlText));
         ExecutionLine = 0;

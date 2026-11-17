@@ -1,7 +1,7 @@
-using System.Collections.ObjectModel;
 using System.Data.Common;
 using System.Globalization;
 using System.IO;
+using Lp.Abstractions.Collections;
 using Lp.Abstractions.Connections;
 using Lp.Arc.Services.Mvvm;
 using Lp.Drivers.EFCore;
@@ -119,14 +119,26 @@ public sealed class ArcConnectionService
             .Select(driver => new ArcConnectionDriver(driver.DriverId, driver.Name))
             .ToArray();
 
-        _repository.LoadAsync().GetAwaiter().GetResult();
-        EnsureSampleConnection();
+        LoadFromDisk();
         Rebuild();
     }
 
+    /// <summary>读仓库 + 首次启动时建示例库，整段在线程池上跑完再返回。</summary>
+    /// <remarks>
+    /// 组装发生在界面线程：直接把异步链写在界面上等结果，续体一旦回灌界面线程就是
+    /// 「同步等自己」；而磁盘枚举（首启还要建 SQLite 库）也不该占着界面线程做。
+    /// 这里把 IO 挪到线程池、把死锁面消掉——冷启动的总等待时间不变，但界面不再承担磁盘工作。
+    /// </remarks>
+    private void LoadFromDisk() =>
+        Task.Run(async () =>
+        {
+            await _repository.LoadAsync().ConfigureAwait(false);
+            EnsureSampleConnection();
+        }).GetAwaiter().GetResult();
+
     public IReadOnlyList<ArcConnectionDriver> Drivers { get; }
 
-    public ObservableCollection<ArcConnection> Connections { get; } = new();
+    public BulkObservableCollection<ArcConnection> Connections { get; } = new();
 
     /// <summary>仓库读取时产生的告警（损坏备份、明文密码被移除等）。</summary>
     public IReadOnlyList<string> Warnings => _repository.LastWarnings;
@@ -260,8 +272,7 @@ public sealed class ArcConnectionService
     /// <summary>重新扫描仓库；Schema 树也应当跟着刷新。</summary>
     public void Reload()
     {
-        _repository.LoadAsync().GetAwaiter().GetResult();
-        EnsureSampleConnection();
+        LoadFromDisk();
         Rebuild();
     }
 
@@ -340,11 +351,15 @@ public sealed class ArcConnectionService
 
     private void Rebuild()
     {
-        Connections.Clear();
+        // 一次性换掉内容：逐条 Add 会在 Reset 通知之后继续发通知，
+        // 绑定了连接列表的控件在重建容器期间撞上就是「集合已修改」。
+        var items = new List<ArcConnection>(_repository.Connections.Count);
         foreach (var info in _repository.Connections)
         {
-            Connections.Add(new ArcConnection(info));
+            items.Add(new ArcConnection(info));
         }
+
+        Connections.ReplaceAll(items);
     }
 
     private static string WithPassword(string? connectionString, string password)

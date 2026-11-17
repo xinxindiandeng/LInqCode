@@ -43,13 +43,16 @@ public sealed class NuGetRestorer : IPackageRestorer, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         var references = new List<string>();
+        // 多包常见同一个依赖 DLL（EF Core 一套包互相引用几十个相同程序集）：
+        // 线性 Contains 是 O(n²) 字符串比较，换成集合去重后仍保持首次出现顺序。
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var package in packages)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var resolved = await EnsureRestoredAsync(package, cancellationToken).ConfigureAwait(false);
             foreach (var path in _cache.GetReferencePaths(resolved, TargetFramework))
             {
-                if (!references.Contains(path, StringComparer.OrdinalIgnoreCase))
+                if (seen.Add(path))
                 {
                     references.Add(path);
                 }
