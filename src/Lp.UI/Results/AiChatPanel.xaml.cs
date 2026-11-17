@@ -21,6 +21,9 @@ public partial class AiChatPanel : UserControl
 {
     private const int MaxHistory = 40;
 
+    // _history 只保留 40 条，但 FlowDocument.Blocks 此前只增不减：长会话的布局和内存持续涨。
+    private const int MaxTranscriptBlocks = 200;
+
     private readonly List<AiChatMessage> _history = [];
     private readonly CompositeFormat _proposalFormat;
     private AiPanelServices? _services;
@@ -541,8 +544,8 @@ public partial class AiChatPanel : UserControl
             Padding = new Thickness(8, 6, 8, 6),
             Background = SubtleBrush,
         };
-        TranscriptDocument.Blocks.Add(label);
-        TranscriptDocument.Blocks.Add(body);
+        AddTranscriptBlock(label);
+        AddTranscriptBlock(body);
         ScrollToEnd();
     }
 
@@ -555,8 +558,8 @@ public partial class AiChatPanel : UserControl
             Foreground = AccentBrush,
         };
         var body = new Paragraph(new Run(text)) { Margin = new Thickness(0, 2, 0, 8) };
-        TranscriptDocument.Blocks.Add(label);
-        TranscriptDocument.Blocks.Add(body);
+        AddTranscriptBlock(label);
+        AddTranscriptBlock(body);
         AiMarkdownRenderer.Replace(TranscriptDocument, body, text);
     }
 
@@ -564,7 +567,7 @@ public partial class AiChatPanel : UserControl
     {
         EmptyHint.Visibility = Visibility.Collapsed;
         var paragraph = new Paragraph { Margin = new Thickness(0, 2, 0, 8) };
-        TranscriptDocument.Blocks.Add(paragraph);
+        AddTranscriptBlock(paragraph);
         return paragraph;
     }
 
@@ -633,7 +636,7 @@ public partial class AiChatPanel : UserControl
         }
         else
         {
-            TranscriptDocument.Blocks.Add(paragraph);
+            AddTranscriptBlock(paragraph);
         }
 
         _reasoningParagraph = paragraph;
@@ -647,6 +650,27 @@ public partial class AiChatPanel : UserControl
         _lastStreamFlush = Environment.TickCount64;
     }
 
+    /// <summary>
+    /// 所有段落统一从这里追加：超过 MaxTranscriptBlocks 就淘汰最旧的，
+    /// 但在途的回答/思考段落永不淘汰，避免流式过程中把正在写的段落删掉。
+    /// </summary>
+    private void AddTranscriptBlock(Block block)
+    {
+        TranscriptDocument.Blocks.Add(block);
+        var blocks = TranscriptDocument.Blocks;
+        while (blocks.Count > MaxTranscriptBlocks)
+        {
+            var oldest = blocks.First();
+            if (ReferenceEquals(oldest, _assistantParagraph)
+                || ReferenceEquals(oldest, _reasoningParagraph))
+            {
+                break;
+            }
+
+            blocks.Remove(oldest);
+        }
+    }
+
     private void AddTimelineLine(string text, Brush brush)
     {
         var paragraph = new Paragraph(new Run(text))
@@ -656,7 +680,7 @@ public partial class AiChatPanel : UserControl
             FontSize = 11,
             Foreground = brush,
         };
-        TranscriptDocument.Blocks.Add(paragraph);
+        AddTranscriptBlock(paragraph);
         ScrollToEnd();
     }
 
@@ -667,7 +691,7 @@ public partial class AiChatPanel : UserControl
             Margin = new Thickness(0, 4, 0, 4),
             Foreground = ErrorBrush,
         };
-        TranscriptDocument.Blocks.Add(paragraph);
+        AddTranscriptBlock(paragraph);
         ScrollToEnd();
     }
 

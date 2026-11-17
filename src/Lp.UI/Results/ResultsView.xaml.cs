@@ -63,6 +63,7 @@ public partial class ResultsView : UserControl
     private QueryTabViewModel? _viewModel;
     private CancellationTokenSource? _inspectionCts;
     private ResultSetItem[] _resultSets = [];
+    private readonly ResultSetRowCache _rowCache = new();
 
     // 各页签控件按需创建：没用到的页签不占启动时间和内存。
     private SyntaxTextView? _expressionView;
@@ -466,9 +467,11 @@ public partial class ResultsView : UserControl
             Directory.CreateDirectory(ResultsFolder);
             var path = Path.Combine(ResultsFolder, $"result-{Guid.NewGuid():N}.html");
             File.WriteAllText(path, html, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            // 导航是异步的：上一份页面可能仍在显示，清理时两份都要保留。
+            var previous = _currentHtmlFile;
             _currentHtmlFile = path;
             core.Navigate($"https://{ResultsHostName}/{Path.GetFileName(path)}");
-            CleanupResultFiles(path);
+            CleanupResultFiles(path, previous);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -476,7 +479,8 @@ public partial class ResultsView : UserControl
         }
     }
 
-    private static void CleanupResultFiles(string keep)
+    /// <summary>清理过期结果页；keep 是即将显示的，previous 是导航尚未切走的上一份。</summary>
+    private static void CleanupResultFiles(string keep, string? previous = null)
     {
         try
         {
@@ -493,7 +497,8 @@ public partial class ResultsView : UserControl
             for (var i = 0; i < files.Length; i++)
             {
                 var file = files[i];
-                if (string.Equals(file.FullName, keep, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(file.FullName, keep, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(file.FullName, previous, StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
@@ -778,13 +783,20 @@ public partial class ResultsView : UserControl
     private void UpdateResultSets(IReadOnlyList<ResultChunk> gridChunks)
     {
         var selected = ResultSetPicker.SelectedIndex;
-        var items = gridChunks
-            .Select((chunk, index) => new ResultSetItem(
-                string.IsNullOrEmpty(chunk.Title)
-                    ? (LocalizationHub.Current?.Format("Grid.ResultSet", index + 1) ?? $"Result {index + 1}")
-                    : chunk.Title,
-                ToRows(chunk.Grid!)))
-            .ToArray();
+        var items = new ResultSetItem[gridChunks.Count];
+        for (var index = 0; index < gridChunks.Count; index++)
+        {
+            var chunk = gridChunks[index];
+            // 流式到达时只转换新增块；命中缓存直接复用，避免每 60ms 重算所有行。
+            var rows = _rowCache.GetOrAdd(chunk);
+            var title = string.IsNullOrEmpty(chunk.Title)
+                ? (LocalizationHub.Current?.Format("Grid.ResultSet", index + 1) ?? $"Result {index + 1}")
+                : chunk.Title;
+            items[index] = new ResultSetItem(title, rows);
+        }
+
+        // 换文档/清空后淘汰旧块，避免长期持有已不显示的大表。
+        _rowCache.RetainOnly(gridChunks);
 
         _resultSets = items;
         ResultSetPicker.ItemsSource = items;
@@ -802,41 +814,6 @@ public partial class ResultsView : UserControl
         {
             GridResults.Source = item.Rows;
         }
-    }
-
-    private static IReadOnlyList<IDictionary<string, string?>> ToRows(GridPayload grid)
-    {
-        var names = new List<string>(grid.Columns.Count);
-        var used = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (var column in grid.Columns)
-        {
-            var name = string.IsNullOrEmpty(column) ? "Column" : column;
-            if (used.TryGetValue(name, out var count))
-            {
-                used[name] = count + 1;
-                name = $"{name} ({count + 1})";
-            }
-            else
-            {
-                used[name] = 1;
-            }
-
-            names.Add(name);
-        }
-
-        var rows = new List<IDictionary<string, string?>>(grid.Rows.Count);
-        foreach (var values in grid.Rows)
-        {
-            var row = new Dictionary<string, string?>(names.Count, StringComparer.Ordinal);
-            for (var index = 0; index < names.Count; index++)
-            {
-                row[names[index]] = index < values.Count ? values[index] : null;
-            }
-
-            rows.Add(row);
-        }
-
-        return rows;
     }
 
     private sealed record ResultSetItem(string Title, IReadOnlyList<IDictionary<string, string?>> Rows);
@@ -927,6 +904,9 @@ public partial class ResultsView : UserControl
             switch (chunk.Kind)
             {
                 case ResultPayloadKind.Html:
+                    // 信任边界：Html 块来自用户自己的查询（Dump().ToHtmlString() 等），与脚本同属完全信任。
+                    // 原样注入 + WebView 启用脚本 + 结果目录映射是有意设计，不是安全沙箱。
+                    // 外部来源或 AI 生成的 HTML 不得走这条路，必须先按不可信内容净化。
                     builder.Append(chunk.Html);
                     break;
                 case ResultPayloadKind.Text:
