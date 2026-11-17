@@ -122,6 +122,9 @@ public partial class App : Application
                     return;
                 }
 
+                // 设置写盘是防抖的：退出前必须收割最后一次改动，否则拖完字号立刻关窗会丢配置。
+                preferencesSession.Flush();
+
                 documents.DisposeAllAsync().ContinueWith(
                     task => _ = task.Exception,
                     CancellationToken.None,
@@ -132,6 +135,9 @@ public partial class App : Application
             desktop.MainWindow = window;
             desktop.ShutdownRequested += (_, _) =>
             {
+                // 与关窗路径双保险：某些退出方式不经过 Closing，这里再收割一次设置并释放防抖定时器。
+                preferencesSession.Dispose();
+
                 // 进程隔离模式下每个标签各有一个 Lp.Host 子进程：不等到释放完成就退出，
                 // 这些子进程会变成孤儿（任务管理器里留一片 Lp.Host.exe）。
                 // 这里做有界等待（最多 3 秒）：已经要退出，短暂卡住界面没有副作用。

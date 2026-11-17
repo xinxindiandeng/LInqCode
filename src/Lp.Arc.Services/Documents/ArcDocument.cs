@@ -982,6 +982,9 @@ public sealed class ArcDocument : ObservableObject
         catch (DebugSessionException ex)
         {
             IsDebugging = false;
+            // 此时输出面板已切到「调试」页（见上方 SelectDebugTab）：失败原因必须写进调试页，
+            // 否则只留在结果页会被切走的页签藏住，用户看到的是空白调试面板。
+            Debug.ReportFailure(Loc("Debug.StartFailed", "调试启动失败") + ": " + ex.Message);
             Add(new ErrorResult(Loc("Debug.StartFailed", "调试启动失败"), ex.Message));
             HasError = true;
             StatusText = Loc("Debug.StartFailed", "调试启动失败");
@@ -991,6 +994,7 @@ public sealed class ArcDocument : ObservableObject
 #pragma warning restore CA1031
         {
             IsDebugging = false;
+            Debug.ReportFailure(Loc("Debug.StartFailed", "调试启动失败") + ": " + ex.Message);
             Add(new ErrorResult(Loc("Debug.StartFailed", "调试启动失败"), ex.Message));
             HasError = true;
             StatusText = Loc("Debug.StartFailed", "调试启动失败");

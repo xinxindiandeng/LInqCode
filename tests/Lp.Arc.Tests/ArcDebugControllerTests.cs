@@ -114,6 +114,35 @@ public sealed class ArcDebugControllerTests
     }
 
     [Fact]
+    public async Task StartFailureReceiptIsVisibleOnDebugTab()
+    {
+        // netcoredbg 缺失这类启动失败：界面已切到「调试」页，失败原因必须写进调试页输出，
+        // 不能只塞进「结果」页——那样用户看到的是一个空白的调试面板。
+        var document = Create(new ThrowingStartSessionFactory());
+
+        await document.StartDebugAsync();
+        document.Debug.FlushOutput();
+
+        Assert.False(document.IsDebugging);
+        Assert.Contains("未找到 netcoredbg", document.Debug.OutputText, StringComparison.Ordinal);
+        Assert.Contains("调试启动失败", document.Debug.OutputText, StringComparison.Ordinal);
+        Assert.Equal("已停止", document.Debug.StateText);
+    }
+
+    [Fact]
+    public void OutputFlushIsPostedBackToUiThread()
+    {
+        // Avalonia 禁止后台线程写绑定属性；输出刷新必须经组合根注入的 post 回写。
+        var postCount = 0;
+        var controller = new ArcDebugController(null, _ => postCount++);
+
+        controller.ReportFailure("适配器输出");
+        controller.FlushOutput();
+
+        Assert.True(postCount >= 1, "输出刷新没有走注入的 post，跨线程写会让调试输出区永久空白。");
+    }
+
+    [Fact]
     public async Task RapidBreakpointChangesAreSerialized()
     {
         // 第一次下发卡在会话里，第二次必须排队等着，不能并行打到调试器上（否则后发的可能先落地）。
@@ -175,6 +204,22 @@ public sealed class ArcDebugControllerTests
     private sealed class FakeDebugSessionFactory(FakeDebugSession session) : IDebugSessionFactory
     {
         public IDebugSession Create() => session;
+    }
+
+    /// <summary>模拟 netcoredbg 适配器缺失：会话在 StartAsync 内部解析适配器失败。</summary>
+    private sealed class ThrowingStartSessionFactory : IDebugSessionFactory
+    {
+        public IDebugSession Create() => new ThrowingStartSession();
+    }
+
+    private sealed class ThrowingStartSession : FakeDebugSession
+    {
+        public override Task<IReadOnlyList<DebugBreakpoint>> StartAsync(
+            DebugLaunchOptions options,
+            IReadOnlyList<BreakpointSpec> breakpoints,
+            CancellationToken cancellationToken) =>
+            Task.FromException<IReadOnlyList<DebugBreakpoint>>(
+                new DebugSessionException("未找到 netcoredbg 调试适配器（测试模拟）"));
     }
 
     /// <summary>第一次断点下发卡住不返回，用来观察第二次是否排队。</summary>
@@ -244,7 +289,7 @@ public sealed class ArcDebugControllerTests
 
         public event EventHandler? Terminated;
 
-        public Task<IReadOnlyList<DebugBreakpoint>> StartAsync(
+        public virtual Task<IReadOnlyList<DebugBreakpoint>> StartAsync(
             DebugLaunchOptions options,
             IReadOnlyList<BreakpointSpec> breakpoints,
             CancellationToken cancellationToken)

@@ -102,6 +102,72 @@ public sealed class ArcSettingsStoreTests
     }
 
     [Fact]
+    public void SessionSaveUpdatesCurrentImmediatelyButDefersDiskWrite()
+    {
+        var root = TempRoot();
+        var path = Path.Combine(root, "arc", "settings.json");
+        try
+        {
+            var session = new ArcPreferencesSession(new ArcSettingsStore(path), new ArcPreferences());
+
+            session.Save(new ArcPreferences { Theme = "dark", FontSize = 18 });
+
+            // 内存快照立即生效：界面读 Current 不卡顿。
+            Assert.Equal("dark", session.Current.Theme);
+            Assert.Equal(18, session.Current.FontSize);
+            // 落盘在防抖窗口内尚未发生。
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            DeleteQuietly(root);
+        }
+    }
+
+    [Fact]
+    public void SessionFlushPersistsLatestSnapshot()
+    {
+        var root = TempRoot();
+        var path = Path.Combine(root, "arc", "settings.json");
+        try
+        {
+            var store = new ArcSettingsStore(path);
+            var session = new ArcPreferencesSession(store, new ArcPreferences());
+            session.Save(new ArcPreferences { Theme = "light" });
+            session.Save(new ArcPreferences { Theme = "dark", FontSize = 22 });
+
+            session.Flush();
+
+            Assert.Equal(new ArcPreferences { Theme = "dark", FontSize = 22 }, store.Load());
+        }
+        finally
+        {
+            DeleteQuietly(root);
+        }
+    }
+
+    [Fact]
+    public void SessionDisposeFlushesPendingWrite()
+    {
+        var root = TempRoot();
+        var path = Path.Combine(root, "arc", "settings.json");
+        try
+        {
+            var store = new ArcSettingsStore(path);
+            var session = new ArcPreferencesSession(store, new ArcPreferences());
+            session.Save(new ArcPreferences { Theme = "dark", Culture = "en" });
+
+            session.Dispose();
+
+            Assert.Equal(new ArcPreferences { Theme = "dark", Culture = "en" }, store.Load());
+        }
+        finally
+        {
+            DeleteQuietly(root);
+        }
+    }
+
+    [Fact]
     public void NormalizeClampsTimeoutAndTheme()
     {
         var preferences = new ArcPreferences

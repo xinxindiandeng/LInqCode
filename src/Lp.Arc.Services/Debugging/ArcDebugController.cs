@@ -178,6 +178,15 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
 
     public bool IsDebugging(ArcDocument document) => IsActive && document is not null && ReferenceEquals(_document, document);
 
+    /// <summary>
+    /// 把调试启动失败的原因写进「调试」页的适配器输出。
+    /// <para>
+    /// 文档层在 <see cref="ArcDocument.StartDebugAsync"/> 一开始就把输出面板切到调试页，
+    /// 所以失败回执必须落在这里；只塞进结果页会被切走的页签藏住，用户看到的是空白调试面板。
+    /// </para>
+    /// </summary>
+    public void ReportFailure(string message) => AppendOutput(message);
+
     /// <summary>双击调用栈帧：把编辑器定位到该帧所在行。</summary>
     public void ActivateFrame(ArcDebugFrame? frame)
     {
@@ -244,9 +253,10 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
                 await session.DisposeAsync().ConfigureAwait(true);
             }
         }
-        catch (Exception ex)
+        catch
         {
-            AppendOutput(ex.Message);
+            // 错误不再写这里：rethrow 后由文档层 ReportFailure 统一回执到「调试」页，
+            // 避免同一条错误既进适配器输出又进文档输出（用户会看到两遍）。
             ExecutionLine = 0;
             await session.DisposeAsync().ConfigureAwait(true);
             if (ReferenceEquals(_session, session))
@@ -681,7 +691,9 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
         }
 
         // 刷新泵：窗口期满取一次快照；期间的新输出只置脏位，由泵循环继续收割。
-        // 通知在锁外发出——绑定处理器可能取别的锁，锁内触发有死锁面。
+        // 快照在后台线程生成，但绑定属性必须切回界面线程写——WPF 版用 Dispatcher.Post，
+        // Arc 用组合根注入的 post。直接在这里写会让 Avalonia 抛跨线程异常，
+        // 而这里又是在无人 await 的 Task.Run 里，异常被吞掉后调试输出区永远空白。
         _ = Task.Run(async () =>
         {
             while (true)
@@ -700,8 +712,12 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
                     text = _output.ToString();
                 }
 
-                OutputText = text!;
-                RaisePropertyChanged(nameof(HasOutput));
+                var snapshot = text!;
+                _post(() =>
+                {
+                    OutputText = snapshot;
+                    RaisePropertyChanged(nameof(HasOutput));
+                });
             }
         });
     }
@@ -736,8 +752,13 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
             text = _output.ToString();
         }
 
-        OutputText = text!;
-        RaisePropertyChanged(nameof(HasOutput));
+        // 与刷新泵同构：收割可以发生在任意线程，写绑定属性一律切回界面线程。
+        var snapshot = text!;
+        _post(() =>
+        {
+            OutputText = snapshot;
+            RaisePropertyChanged(nameof(HasOutput));
+        });
     }
 
     private void ClearOutput()
