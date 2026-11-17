@@ -46,7 +46,7 @@ public sealed class PluginHost : IPluginHost, IPluginManager, IPluginActivationS
         _health = new ModuleHealth(options.FailureWindow, options.FailureThreshold);
         _stateStore = new ModuleStateStore(options.StateRoot, PluginStateFileName);
         _contributions = options.Contributions ?? new ContributionRegistry();
-        _permissionStore = new PluginPermissionStore(options.StateRoot);
+        _permissionStore = new PluginPermissionStore(options.StateRoot, _logger);
         _permissions = new PluginPermissionBroker(options, _permissionStore, _logger);
         _loader = new PluginLoader(options, _registry, _permissions, _logger);
         _processLoader = new ProcessPluginLoader(options, _registry, _permissions, _logger);
@@ -103,7 +103,10 @@ public sealed class PluginHost : IPluginHost, IPluginManager, IPluginActivationS
                 return Task.FromResult(CreateReportLocked());
             }
 
-            task = _loadTask ??= LoadAllCoreAsync();
+            // 用 Task.Run 队列化启动：LoadAllCoreAsync 的同步段（CreateEnvironment + 发现，
+            // 含目录枚举与逐插件体积/签名校验的磁盘 IO）不再在 _gate 锁内、也不在调用方
+            // 线程（可能是 UI 线程）上执行；锁只包住单飞置位本身。
+            task = _loadTask ??= Task.Run(LoadAllCoreAsync);
         }
 
         return cancellationToken.CanBeCanceled ? task.WaitAsync(cancellationToken) : task;
@@ -800,10 +803,16 @@ public sealed class PluginHost : IPluginHost, IPluginManager, IPluginActivationS
             return;
         }
 
+        // 与 ModuleManager.ProbeUnloadAsync 对齐：每轮之间让出线程，避免连续 10 轮
+        // Gen2 回收 + 终结器等待把 UI 线程卡住。
         for (var attempt = 0; attempt < 10 && probe.IsAlive; attempt++)
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
+            if (probe.IsAlive)
+            {
+                await Task.Delay(10).ConfigureAwait(false);
+            }
         }
 
         if (probe.IsAlive)

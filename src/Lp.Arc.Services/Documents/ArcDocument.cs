@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics;
@@ -9,6 +10,7 @@ using Lp.Abstractions.Inspection;
 using Lp.Abstractions.NuGet;
 using Lp.Abstractions.Results;
 using Lp.Abstractions.Semantic;
+using Lp.Arc.Localization;
 using Lp.Arc.Services.Ai;
 using Lp.Arc.Services.Connections;
 using Lp.Arc.Services.Debugging;
@@ -107,9 +109,9 @@ public sealed class ArcDocument : ObservableObject
 
     /// <summary>上一次运行时的文本快照：跟当前文本不一致就说明结果已经过期。</summary>
     private string _ranCode = string.Empty;
-    private string _statusText = "就绪";
+    private string _statusText = Loc("Status.Ready", "就绪");
     private string _elapsedText = string.Empty;
-    private string _caretText = "行 1，列 1";
+    private string _caretText = ArcLocalizationHub.Current?.Format("Editor.Status.LineColumn", 1, 1) ?? "行 1，列 1";
     private bool _isRunning;
     private bool _isSelected;
     private bool _hasError;
@@ -119,6 +121,9 @@ public sealed class ArcDocument : ObservableObject
 
     /// <summary>用户在语言下拉里显式选过的类型；为空表示「按文件头 + 自动检测」。</summary>
     private QueryKind? _languageOverride;
+
+    /// <summary>打开文件时的原始头部：编辑器只显示代码正文，落盘/判定种类时用它拼回。</summary>
+    private QueryHeader? _fileHeader;
     private RuntimeOption _runtime = RuntimeCatalog.Options[0];
 
     private static readonly JsonSerializerOptions DebugRequestJson = new(JsonSerializerDefaults.Web)
@@ -181,6 +186,9 @@ public sealed class ArcDocument : ObservableObject
         SelectCommand = new RelayCommand(() => onSelect?.Invoke(this), () => onSelect is not null);
         CloseCommand = new RelayCommand(CloseAsync);
     }
+
+    /// <summary>取词：键存在用本地化文本，否则回退（与 <see cref="OutputPanelModel"/> 同一套路）。</summary>
+    private static string Loc(string key, string fallback) => ArcLocalizationHub.Current?[key] ?? fallback;
 
     /// <summary>标签名（如 <c>Query2.linq</c> 或打开的文件名）；保存/打开后由文档自己更新。</summary>
     public string Title
@@ -304,11 +312,11 @@ public sealed class ArcDocument : ObservableObject
         RunCommand.RaiseCanExecuteChanged();
         if (Debug.IsActive)
         {
-            StatusText = "调试中…";
+            StatusText = Loc("Debug.Running", "调试中…");
         }
         else if (IsDebugging)
         {
-            StatusText = "调试结束";
+            StatusText = Loc("Debug.Finished", "调试结束");
         }
     }
 
@@ -319,7 +327,7 @@ public sealed class ArcDocument : ObservableObject
     public string? ExecutedSql => _executedSql;
 
     /// <summary>当前语言种类（下拉覆盖优先，其次按文件头 + 文本检测）。</summary>
-    public QueryKind Kind => _languageOverride ?? QueryKindDetector.Detect(QueryDocument.Parse(Code));
+    public QueryKind Kind => _languageOverride ?? _fileHeader?.Kind ?? QueryKindDetector.Detect(QueryDocument.Parse(Code));
 
     public bool IsSqlQuery => Kind == QueryKind.Sql;
 
@@ -378,11 +386,13 @@ public sealed class ArcDocument : ObservableObject
     }
 
     /// <summary>从磁盘载入：路径与标题一起换掉，文本赋值不算用户改动，脏标记清零。</summary>
-    public void LoadFile(string path, string code)
+    /// <param name="fileHeader">文件原有头部；编辑器只显示正文，保存时用它拼回头部。</param>
+    public void LoadFile(string path, string code, QueryHeader? fileHeader = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(code);
 
+        _fileHeader = fileHeader;
         FilePath = Path.GetFullPath(path);
         Title = Path.GetFileName(FilePath);
         _suppressDirty = true;
@@ -445,7 +455,7 @@ public sealed class ArcDocument : ObservableObject
         }
     }
 
-    public string ConnectionDisplay => Connection?.Name ?? "未选择连接";
+    public string ConnectionDisplay => Connection?.Name ?? Loc("Schema.NoConnection", "未选择连接");
 
     /// <summary>NuGet 还原能力；离屏构造的文档可以为空（界面据此隐藏管理器）。</summary>
     public IPackageRestorer? PackageRestorer => _restorer;
@@ -526,7 +536,7 @@ public sealed class ArcDocument : ObservableObject
 
         if (_restorer is null)
         {
-            throw new InvalidOperationException("当前组合根没有配置 NuGet 还原器。");
+            throw new InvalidOperationException(Loc("Documents.NoNuGetRestorer", "当前组合根没有配置 NuGet 还原器。"));
         }
 
         var packages = references
@@ -584,18 +594,25 @@ public sealed class ArcDocument : ObservableObject
         return applied;
     }
 
-    /// <summary>解析当前文本；头部不完整时退回「无头部」，编辑动作才有机会修好它。</summary>
+    /// <summary>解析当前文本。编辑器正文不带头部（头部存在 _fileHeader 里），所以这里把文件头拼回去；
+    /// 用户后来自己往正文里写了头部或指令注释时，以编辑器文本为准。</summary>
     private QueryDocument ParseForEdit()
     {
         try
         {
-            return QueryDocument.Parse(Code);
+            var parsed = QueryDocument.Parse(Code);
+            return parsed.HadHeader || parsed.IsFileBasedApp || _fileHeader is null
+                ? parsed
+                : new QueryDocument(_fileHeader, Code, hadHeader: false);
         }
         catch (QueryParseException)
         {
-            return new QueryDocument(new QueryHeader(), Code, hadHeader: false);
+            return new QueryDocument(_fileHeader ?? new QueryHeader(), Code, hadHeader: false);
         }
     }
+
+    /// <summary>落盘用的完整文档：编辑器正文 + 文件头（若正文没有自带头部）。</summary>
+    public QueryDocument ParseForSave() => ParseForEdit();
 
     /// <summary>把修改后的头部写回编辑器文本（代码正文原样保留）。</summary>
     private void WriteHeader(QueryDocument document)
@@ -682,13 +699,15 @@ public sealed class ArcDocument : ObservableObject
         }
     }
 
-    public string RunLabel => IsRunning ? "运行中…" : "运行";
+    public string RunLabel => IsRunning ? Loc("Run.Running", "运行中…") : Loc("Run.Run", "运行");
 
     public ObservableCollection<DocumentResult> Results { get; } = new();
 
     public bool HasResults => Results.Count > 0;
 
-    public string ResultCountText => Results.Count == 0 ? "暂无结果" : $"{Results.Count} 个结果块";
+    public string ResultCountText => Results.Count == 0
+        ? Loc("Results.NoneYet", "暂无结果")
+        : ArcLocalizationHub.Current?.Format("Results.BlockCount", Results.Count) ?? $"{Results.Count} 个结果块";
 
     public RelayCommand RunCommand { get; }
 
@@ -717,7 +736,7 @@ public sealed class ArcDocument : ObservableObject
         _cancellation = cancellation;
         IsRunning = true;
         HasError = false;
-        StatusText = "编译中…";
+        StatusText = Loc("Run.Compiling", "编译中…");
         ElapsedText = string.Empty;
         // 先记下这次跑的是哪份文本，再清结果：过期标记据此判断，顺序反了会闪一下 `*`。
         _ranCode = Code;
@@ -725,34 +744,40 @@ public sealed class ArcDocument : ObservableObject
         _executedSql = null;
         ClearResults();
         RaiseStalenessChanged();
+        // 运行期间结果一块块到达：合并输出面板的全量重建，结束（或异常/取消）时刷一次。
+        Output.BeginResultsBatch();
 
         var stopwatch = Stopwatch.StartNew();
         try
         {
-            var document = QueryDocument.Parse(Code);
+            var document = ParseForEdit();
             if (_languageOverride is { } overridden)
             {
                 // 用户显式选了语言：以它为准，文件头里的 #kind 让位。
                 document.Header.SetKind(overridden);
             }
 
-            var kind = _languageOverride ?? QueryKindDetector.Detect(document);
+            // 有文件头（或正文自带头部）时直接用头里的种类；纯手写的新文档才按代码形态推断。
+            var kind = _languageOverride
+                ?? (document.HadHeader || _fileHeader is not null
+                    ? document.Header.Kind
+                    : QueryKindDetector.Detect(document));
             if (kind == QueryKind.Sql)
             {
                 if (_connections is null || Connection is null)
                 {
                     Add(new ErrorResult(
-                        "SQL 查询",
-                        "SQL 需要一个连接：请在工具栏「连接」里选择内置示例数据库（SQLite），或先新建一个连接。"));
+                        Loc("Results.Sql.Title", "SQL 查询"),
+                        Loc("Results.Sql.NeedsConnection", "SQL 需要一个连接：请在工具栏「连接」里选择内置示例数据库（SQLite），或先新建一个连接。")));
                     HasError = true;
-                    StatusText = "需要连接";
+                    StatusText = Loc("Run.NeedsConnection", "需要连接");
                     return;
                 }
 
                 var sqlConnection = await _connections
                     .ResolveAsync(Connection, cancellation.Token)
                     .ConfigureAwait(true);
-                StatusText = "运行中…";
+                StatusText = Loc("Run.Running", "运行中…");
                 _session ??= _sessionFactory.Create(_executionOptions);
                 await _session.StartAsync(cancellation.Token).ConfigureAwait(true);
                 var sqlSummary = await _session
@@ -781,7 +806,7 @@ public sealed class ArcDocument : ObservableObject
             {
                 AddDiagnostics(compiled.Diagnostics);
                 HasError = true;
-                StatusText = "编译失败";
+                StatusText = Loc("Run.CompileFailed", "编译失败");
                 return;
             }
 
@@ -804,17 +829,21 @@ public sealed class ArcDocument : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            StatusText = "已取消";
+            StatusText = Loc("Run.Cancelled", "已取消");
         }
         catch (Exception ex)
         {
             // 界面线程上的异常不能静默：宁可显示一条错误块，也不要「点了没反应」。
-            Add(new ErrorResult("运行异常", ex.Message));
+            Add(new ErrorResult(Loc("Run.Exception", "运行异常"), ex.Message));
             HasError = true;
-            StatusText = "运行失败";
+            StatusText = Loc("Run.Failed", "运行失败");
         }
         finally
         {
+            // 契约：RunAsync 返回时结果已全部写回。先排空结果泵，再做合并后的
+            // 最后一次输出面板重建（否则排空后的块各自触发重建）。
+            await DrainPendingChunksAsync().ConfigureAwait(true);
+            Output.EndResultsBatch();
             stopwatch.Stop();
             ElapsedText = $"{stopwatch.Elapsed.TotalMilliseconds:F0} ms";
             IsRunning = false;
@@ -838,21 +867,25 @@ public sealed class ArcDocument : ObservableObject
 
         if (!Debug.IsAvailable)
         {
-            Add(new ErrorResult("调试不可用", "组合根没有注入调试会话工厂，请检查 Lp.Debugger 的装配。"));
+            Add(new ErrorResult(
+                Loc("Debug.NotAvailable", "调试不可用"),
+                Loc("Debug.NoSessionFactory", "组合根没有注入调试会话工厂，请检查 Lp.Debugger 的装配。")));
             HasError = true;
-            StatusText = "调试不可用";
+            StatusText = Loc("Debug.NotAvailable", "调试不可用");
             return;
         }
 
         if (IsSqlQuery)
         {
-            Add(new ErrorResult("不支持调试", "SQL 查询没有可调试的托管代码；请切换为 C# 查询。"));
+            Add(new ErrorResult(
+                Loc("Debug.NotSupportedSql", "不支持调试"),
+                Loc("Debug.NotSupportedSqlDetail", "SQL 查询没有可调试的托管代码；请切换为 C# 查询。")));
             HasError = true;
-            StatusText = "不支持调试";
+            StatusText = Loc("Debug.NotSupportedSql", "不支持调试");
             return;
         }
 
-        StatusText = "调试启动中…";
+        StatusText = Loc("Debug.Starting", "调试启动中…");
         HasError = false;
         _ranCode = Code;
         ClearResults();
@@ -863,7 +896,7 @@ public sealed class ArcDocument : ObservableObject
 
         try
         {
-            var document = QueryDocument.Parse(Code);
+            var document = ParseForEdit();
             if (_languageOverride is { } overridden)
             {
                 document.Header.SetKind(overridden);
@@ -893,7 +926,7 @@ public sealed class ArcDocument : ObservableObject
             {
                 AddDiagnostics(compiled.Diagnostics);
                 HasError = true;
-                StatusText = "编译失败";
+                StatusText = Loc("Run.CompileFailed", "编译失败");
                 return;
             }
 
@@ -914,28 +947,28 @@ public sealed class ArcDocument : ObservableObject
 
             var specs = Breakpoints.Select(line => new BreakpointSpec(line)).ToArray();
             await Debug.StartAsync(this, options, specs, CancellationToken.None).ConfigureAwait(true);
-            StatusText = "调试中…";
+            StatusText = Loc("Debug.Running", "调试中…");
         }
         catch (OperationCanceledException)
         {
             IsDebugging = false;
-            StatusText = "已取消";
+            StatusText = Loc("Run.Cancelled", "已取消");
         }
         catch (DebugSessionException ex)
         {
             IsDebugging = false;
-            Add(new ErrorResult("调试启动失败", ex.Message));
+            Add(new ErrorResult(Loc("Debug.StartFailed", "调试启动失败"), ex.Message));
             HasError = true;
-            StatusText = "调试启动失败";
+            StatusText = Loc("Debug.StartFailed", "调试启动失败");
         }
 #pragma warning disable CA1031 // 调试启动失败必须给出可见回执：输出区不能因此把窗口带崩。
         catch (Exception ex)
 #pragma warning restore CA1031
         {
             IsDebugging = false;
-            Add(new ErrorResult("调试启动失败", ex.Message));
+            Add(new ErrorResult(Loc("Debug.StartFailed", "调试启动失败"), ex.Message));
             HasError = true;
-            StatusText = "调试启动失败";
+            StatusText = Loc("Debug.StartFailed", "调试启动失败");
         }
     }
 
@@ -961,7 +994,7 @@ public sealed class ArcDocument : ObservableObject
     /// <summary>先软取消（会话内部），再撤掉等待中的编译/执行。</summary>
     public async Task CancelAsync()
     {
-        StatusText = "正在取消…";
+        StatusText = Loc("Run.Cancelling", "正在取消…");
         _cancellation?.Cancel();
         if (_session is not null)
         {
@@ -1043,7 +1076,13 @@ public sealed class ArcDocument : ObservableObject
         await _onClose(this).ConfigureAwait(true);
     }
 
-    /// <summary>结果块到达（任意线程）。转成可显示的块的动作排到界面线程执行。</summary>
+    /// <summary>
+    /// 结果块到达（任意线程）。解析放后台线程，成品按到达顺序回界面线程应用。
+    /// </summary>
+    /// <remarks>
+    /// HTML 块是 <c>XDocument</c> 全量解析、Grid 块是全表布局（列宽计算 + 行物化），
+    /// 大块会把界面线程占住——违反语法树页已遵守的「后台算 + 回界面线程 Apply」约定。
+    /// </remarks>
     internal void Accept(ResultChunk chunk)
     {
         ArgumentNullException.ThrowIfNull(chunk);
@@ -1055,18 +1094,109 @@ public sealed class ArcDocument : ObservableObject
             return;
         }
 
-        _post(() =>
+        _pendingChunks.Enqueue(chunk);
+        if (Interlocked.Exchange(ref _chunkPumpRunning, 1) == 1)
         {
-            if (chunk.Kind == ResultPayloadKind.Html && chunk.Html is { } html)
+            return;
+        }
+
+        var pump = Task.Run(ProcessChunkQueueAsync);
+        _chunkPumpTask = pump;
+    }
+
+    /// <summary>结果泵：后台逐块解析并按序回界面线程应用，直到队列清空且无人再入队。</summary>
+    private async Task ProcessChunkQueueAsync()
+    {
+        while (true)
+        {
+            if (!_pendingChunks.TryDequeue(out var next))
             {
-                RawHtml.Add(html);
+                // 释放单飞标志后必须复查队列：调用方「先入队、再查标志」，
+                // 这里不复查就会丢掉「入队-泵刚退出」窗口里到达的块。
+                Interlocked.Exchange(ref _chunkPumpRunning, 0);
+                if (_pendingChunks.IsEmpty || Interlocked.Exchange(ref _chunkPumpRunning, 1) != 0)
+                {
+                    return;
+                }
+
+                continue;
             }
 
-            foreach (var item in ToItems(chunk))
+            try
             {
-                Add(item);
+                IReadOnlyList<DocumentResult> items;
+                try
+                {
+                    items = ToItems(next);
+                }
+                catch (Exception ex)
+                {
+                    // 解析失败降级成文本块：一个畸形 Dump 不能让结果泵停摆（否则后续块永远不上屏）。
+                    items = [new TextResult(TitleOf(next), Loc("Results.ParseFailed", "结果解析失败") + "：" + ex.Message)];
+                }
+
+                await PostToUiAsync(() => ApplyChunk(next, items)).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // 界面侧应用失败（文档已关闭等）：丢弃本块，泵继续吃后面的。
+            }
+        }
+    }
+
+    /// <summary>
+    /// 等待结果泵把已入队的块全部处理完。<see cref="RunAsync"/> 返回前必须排空——
+    /// 它的契约是「结果全部写回后完成」，这也是离屏验收与单测的确定性时序点。
+    /// </summary>
+    internal async Task DrainPendingChunksAsync()
+    {
+        while (true)
+        {
+            var pump = _chunkPumpTask;
+            if (pump is not null)
+            {
+                await pump.ConfigureAwait(true);
+            }
+
+            if (_pendingChunks.IsEmpty)
+            {
+                return;
+            }
+
+            // 泵退出与排空检查之间又有块入队：新泵的任务引用会出现在字段里，再等一轮。
+        }
+    }
+
+    private void ApplyChunk(ResultChunk chunk, IReadOnlyList<DocumentResult> items)
+    {
+        if (chunk.Kind == ResultPayloadKind.Html && chunk.Html is { } html)
+        {
+            RawHtml.Add(html);
+        }
+
+        foreach (var item in items)
+        {
+            Add(item);
+        }
+    }
+
+    /// <summary>把动作排进界面队列并等待其执行完。泵据此保证「解析 N+1」不会先于「应用 N」上屏。</summary>
+    private Task PostToUiAsync(Action action)
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _post(() =>
+        {
+            try
+            {
+                action();
+                completion.SetResult();
+            }
+            catch (Exception ex)
+            {
+                completion.SetException(ex);
             }
         });
+        return completion.Task;
     }
 
     /// <summary>会话状态变化（任意线程）。</summary>
@@ -1077,14 +1207,23 @@ public sealed class ArcDocument : ObservableObject
         {
             StatusText = status.Status switch
             {
-                QueryStatus.Running => "运行中…",
-                QueryStatus.Completed => "完成",
-                QueryStatus.Cancelled => "已取消",
-                QueryStatus.Failed => "运行失败",
+                QueryStatus.Running => Loc("Run.Running", "运行中…"),
+                QueryStatus.Completed => Loc("Run.Completed", "完成"),
+                QueryStatus.Cancelled => Loc("Run.Cancelled", "已取消"),
+                QueryStatus.Failed => Loc("Run.Failed", "运行失败"),
                 _ => StatusText,
             };
         });
     }
+
+    /// <summary>结果块队列：Accept 只入队，由单泵后台解析后按序回 UI 线程应用。</summary>
+    private readonly ConcurrentQueue<ResultChunk> _pendingChunks = new();
+
+    /// <summary>结果泵单飞标志（0/1）。保证解析并行度为一、且回 UI 顺序与块到达顺序一致。</summary>
+    private int _chunkPumpRunning;
+
+    /// <summary>最近一次启动的结果泵任务；排空等待据此收敛。</summary>
+    private volatile Task? _chunkPumpTask;
 
     private static QueryKind? KindFor(string language) => language switch
     {
@@ -1100,18 +1239,18 @@ public sealed class ArcDocument : ObservableObject
         switch (summary.Status)
         {
             case QueryStatus.Completed:
-                StatusText = "完成";
+                StatusText = Loc("Run.Completed", "完成");
                 break;
             case QueryStatus.Cancelled:
-                StatusText = "已取消";
+                StatusText = Loc("Run.Cancelled", "已取消");
                 break;
             default:
-                StatusText = "运行失败";
+                StatusText = Loc("Run.Failed", "运行失败");
                 HasError = true;
                 if (summary.Error is { } error)
                 {
                     // ErrorDescriptor 只有本地化键与参数，不带成品文案；这里先给键与代码，等接入本地化再翻译。
-                    Add(new ErrorResult("错误", $"{error.MessageKey}（{error.Code}）"));
+                    Add(new ErrorResult(Loc("Results.Error", "错误"), $"{error.MessageKey}（{error.Code}）"));
                 }
 
                 break;
@@ -1149,7 +1288,7 @@ public sealed class ArcDocument : ObservableObject
         ],
         ResultPayloadKind.Html when !string.IsNullOrWhiteSpace(chunk.Html) =>
             HtmlDumpParser.Parse(chunk.Html, TitleOf(chunk)),
-        ResultPayloadKind.Error => [new ErrorResult("错误", DescribeError(chunk))],
+        ResultPayloadKind.Error => [new ErrorResult(Loc("Results.Error", "错误"), DescribeError(chunk))],
         _ => [new TextResult(TitleOf(chunk), chunk.Text ?? string.Empty)],
     };
 
@@ -1158,8 +1297,8 @@ public sealed class ArcDocument : ObservableObject
         ? chunk.Kind switch
         {
             ResultPayloadKind.Html or ResultPayloadKind.Grid => "Dump",
-            ResultPayloadKind.Error => "错误",
-            _ => "输出",
+            ResultPayloadKind.Error => Loc("Results.Error", "错误"),
+            _ => Loc("Results.Output", "输出"),
         }
         : chunk.Title;
 
@@ -1167,7 +1306,7 @@ public sealed class ArcDocument : ObservableObject
     {
         if (chunk.Error is not { } error)
         {
-            return chunk.Text ?? "未知错误";
+            return chunk.Text ?? Loc("Results.UnknownError", "未知错误");
         }
 
         var detail = string.IsNullOrWhiteSpace(error.Details) ? error.Message : $"{error.Message}\n\n{error.Details}";

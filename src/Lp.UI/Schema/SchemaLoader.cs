@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Lp.Abstractions.Connections;
 using Lp.Abstractions.Schema;
 using Lp.UI.Localization;
@@ -5,11 +6,16 @@ using Lp.UI.Localization;
 namespace Lp.UI.Schema;
 
 /// <summary>Schema 懒加载与缓存。仅在展开节点时访问数据库，同一节点不重复查询。</summary>
+/// <remarks>
+/// 并发模型：LoadAsync 在 <c>ConfigureAwait(false)</c> 之后写缓存（线程池线程），
+/// Invalidate 由 UI 线程在删除连接时调用——读写来自不同线程，缓存必须是并发容器。
+/// </remarks>
 public sealed class SchemaLoader
 {
     private readonly Func<string, ISchemaProvider?> _providerLookup;
-    private readonly Dictionary<Guid, IReadOnlyList<SchemaNode>> _roots = [];
-    private readonly Dictionary<string, IReadOnlyList<SchemaNode>> _children = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<Guid, IReadOnlyList<SchemaNode>> _roots = [];
+    private readonly ConcurrentDictionary<string, IReadOnlyList<SchemaNode>> _children =
+        new(StringComparer.Ordinal);
 
     public SchemaLoader(Func<string, ISchemaProvider?> providerLookup)
     {
@@ -66,13 +72,13 @@ public sealed class SchemaLoader
             return;
         }
 
-        _roots.Remove(connectionId.Value);
+        _roots.TryRemove(connectionId.Value, out _);
         var prefix = connectionId.Value.ToString("N") + "/";
         foreach (var key in _children.Keys.ToArray())
         {
             if (key.StartsWith(prefix, StringComparison.Ordinal))
             {
-                _children.Remove(key);
+                _children.TryRemove(key, out _);
             }
         }
     }

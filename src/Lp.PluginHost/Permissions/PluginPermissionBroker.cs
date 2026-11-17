@@ -16,10 +16,12 @@ internal sealed class PluginPermissionStore
     private readonly string _path;
     private readonly Dictionary<string, Grant> _grants = new(StringComparer.Ordinal);
     private readonly object _gate = new();
+    private readonly ILogger? _logger;
 
-    public PluginPermissionStore(string stateRoot)
+    public PluginPermissionStore(string stateRoot, ILogger? logger = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(stateRoot);
+        _logger = logger;
         _path = Path.Combine(stateRoot, "plugin-permissions.json");
         Load();
     }
@@ -72,11 +74,20 @@ internal sealed class PluginPermissionStore
 
     private void Save()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        var temp = _path + ".tmp";
-        var file = new PermissionFile { Grants = new Dictionary<string, Grant>(_grants, StringComparer.Ordinal) };
-        File.WriteAllText(temp, JsonSerializer.Serialize(file, JsonOptions));
-        File.Move(temp, _path, overwrite: true);
+        // 写盘失败（磁盘满/权限/占用）不应阻断插件加载：内存授权已成立，落盘丢了
+        // 大不了下次重新征询。与 Load 侧对齐，只记录不抛。
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            var temp = _path + ".tmp";
+            var file = new PermissionFile { Grants = new Dictionary<string, Grant>(_grants, StringComparer.Ordinal) };
+            File.WriteAllText(temp, JsonSerializer.Serialize(file, JsonOptions));
+            File.Move(temp, _path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            _logger?.LogWarning(ex, "插件授权状态写盘失败：{Path}", _path);
+        }
     }
 
     private sealed class PermissionFile

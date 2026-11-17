@@ -43,6 +43,8 @@ public sealed class ArcDebugControllerTests
 
         session.StopAt(2, new DebugStackFrame(7, "Main", "query.linq", 2, 1));
         session.RaiseOutput("stdout", "hello");
+        // 输出刷新合并成 50ms 窗口，测试不等窗口：显式收割一次。
+        document.Debug.FlushOutput();
 
         Assert.True(document.Debug.IsPaused);
         Assert.Equal(2, document.Debug.ExecutionLine);

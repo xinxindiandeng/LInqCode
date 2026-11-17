@@ -38,6 +38,9 @@ public sealed class JsonLinesFileLoggerProvider : ILoggerProvider
         {
             if (_writer.BaseStream.Length > _maxBytes)
             {
+                // SetLength 只改长度不移动 Position：必须把读写指针拨回 0，
+                // 否则下一条日志写在旧末尾偏移处，中间被文件系统填 NUL，JSON Lines 从此损坏。
+                _writer.BaseStream.Seek(0, SeekOrigin.Begin);
                 _writer.BaseStream.SetLength(0);
             }
 

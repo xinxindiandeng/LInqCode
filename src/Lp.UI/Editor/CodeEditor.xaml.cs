@@ -858,6 +858,15 @@ public partial class CodeEditor : UserControl
             breakpoints.CollectionChanged += OnBreakpointsCollectionChanged;
         }
 
+        // VerifiedBreakpoints 在绑定发生时控件可能还没 Loaded（DP 回调里订阅被跳过），
+        // Loaded 必须把两个集合都补订齐——否则调试器回填验证结果后边栏不刷新，
+        // 已验证断点一直显示空心圈。
+        if (VerifiedBreakpoints is INotifyCollectionChanged verified)
+        {
+            verified.CollectionChanged -= OnBreakpointsCollectionChanged;
+            verified.CollectionChanged += OnBreakpointsCollectionChanged;
+        }
+
         SyncBreakpoints();
         ApplyExecutionLine(ExecutionLine);
         ScheduleDiagnostics();
@@ -869,6 +878,11 @@ public partial class CodeEditor : UserControl
         if (Breakpoints is INotifyCollectionChanged breakpoints)
         {
             breakpoints.CollectionChanged -= OnBreakpointsCollectionChanged;
+        }
+
+        if (VerifiedBreakpoints is INotifyCollectionChanged verified)
+        {
+            verified.CollectionChanged -= OnBreakpointsCollectionChanged;
         }
 
         _foldingTimer.Stop();

@@ -34,6 +34,11 @@ public sealed class ProcessQuerySession : IQuerySession
     private volatile IHostRpc? _host;
     private volatile bool _isRunning;
     private volatile TaskCompletionSource? _runCompletion;
+    private volatile CancellationTokenSource? _sqlCancellation;
+
+    // StartAsync 的检查-置位必须串行化：并发调用（双击运行、UI 防抖失效）会各自启动
+    // 一套宿主进程/管道，先启动的引用被覆盖成无人回收的孤儿进程。
+    private readonly SemaphoreSlim _startGate = new(1, 1);
 
     public ProcessQuerySession(
         ExecutionOptions options,
@@ -54,50 +59,70 @@ public sealed class ProcessQuerySession : IQuerySession
 
     public string SessionId { get; }
 
-    public bool IsRunning => _isRunning;
+    public bool IsRunning => _isRunning || _sqlCancellation is not null;
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        if (_rpc is not null)
+        if (_rpc is not null && _process is { HasExited: false })
         {
             return;
         }
 
-        var hostPath = _options.HostPath ?? Path.Combine(AppContext.BaseDirectory, "Lp.Host.exe");
-        if (!File.Exists(hostPath))
-        {
-            throw new FileNotFoundException("找不到查询宿主进程。", hostPath);
-        }
-
-        var pipeName = ProtocolConstants.PipePrefix + SessionId;
-        _pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
-        _process = StartHostProcess(hostPath, pipeName);
-
+        await _startGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await _pipe.ConnectAsync(10_000, cancellationToken).ConfigureAwait(false);
-
-            _rpc = RpcConnection.CreateRpc(_pipe, _relay);
-            _host = _rpc.Attach<IHostRpc>();
-            _rpc.StartListening();
-
-            var hello = await _host.HelloAsync(
-                    new HelloRequest(ProtocolConstants.CurrentVersion, "0.1.0", Array.Empty<string>()),
-                    cancellationToken)
-                .ConfigureAwait(false);
-
-            if (!hello.Accepted)
+            if (_rpc is not null && _process is { HasExited: false })
             {
-                throw new InvalidOperationException($"宿主拒绝握手：{hello.Reason}");
+                return;
             }
 
-            _logger.LogInformation("宿主已连接 Session={SessionId} Pid={Pid}", SessionId, _process.Id);
+            // rpc 还挂着但进程已退出（或调用方在半初始化状态重试）：先回收再重建。
+            if (_rpc is not null || _process is not null)
+            {
+                _logger.LogWarning("宿主已退出，重建");
+                ResetConnection();
+            }
+
+            var hostPath = _options.HostPath ?? Path.Combine(AppContext.BaseDirectory, "Lp.Host.exe");
+            if (!File.Exists(hostPath))
+            {
+                throw new FileNotFoundException("找不到查询宿主进程。", hostPath);
+            }
+
+            var pipeName = ProtocolConstants.PipePrefix + SessionId;
+            _pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            _process = StartHostProcess(hostPath, pipeName);
+
+            try
+            {
+                await _pipe.ConnectAsync(10_000, cancellationToken).ConfigureAwait(false);
+
+                _rpc = RpcConnection.CreateRpc(_pipe, _relay);
+                _host = _rpc.Attach<IHostRpc>();
+                _rpc.StartListening();
+
+                var hello = await _host.HelloAsync(
+                        new HelloRequest(ProtocolConstants.CurrentVersion, "0.1.0", Array.Empty<string>()),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (!hello.Accepted)
+                {
+                    throw new InvalidOperationException($"宿主拒绝握手：{hello.Reason}");
+                }
+
+                _logger.LogInformation("宿主已连接 Session={SessionId} Pid={Pid}", SessionId, _process.Id);
+            }
+            catch
+            {
+                // 超时/握手失败也要回收子进程与管道，否则重试会落在半初始化状态。
+                ResetConnection();
+                throw;
+            }
         }
-        catch
+        finally
         {
-            // 超时/握手失败也要回收子进程与管道，否则重试会落在半初始化状态。
-            ResetConnection();
-            throw;
+            _startGate.Release();
         }
     }
 
@@ -114,6 +139,11 @@ public sealed class ProcessQuerySession : IQuerySession
     }
 
     /// <summary>SQL 与参考程序一致走独立路径：不进入脚本宿主，避免脚本崩溃面。</summary>
+    /// <remarks>
+    /// SQL 运行不置 <see cref="_isRunning"/>（那是宿主内执行的标志）：否则 CancelAsync
+    /// 在硬取消窗口后看到「仍在运行」会把完全健康的宿主进程杀掉。SQL 取消走独立的
+    /// <see cref="_sqlCancellation"/>，直接取消 runner，不碰宿主。
+    /// </remarks>
     public async Task<QueryExecutionSummary> ExecuteSqlAsync(
         string queryId,
         string sql,
@@ -124,14 +154,20 @@ public sealed class ProcessQuerySession : IQuerySession
         ArgumentNullException.ThrowIfNull(connection);
         var runner = _sqlRunner
             ?? throw new InvalidOperationException("当前会话未配置数据库连接工厂。");
-        _isRunning = true;
+        var sqlCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _sqlCancellation = sqlCancellation;
         try
         {
-            return await runner.ExecuteAsync(queryId, sql, connection, sink, cancellationToken).ConfigureAwait(false);
+            return await runner.ExecuteAsync(queryId, sql, connection, sink, sqlCancellation.Token).ConfigureAwait(false);
         }
         finally
         {
-            _isRunning = false;
+            if (ReferenceEquals(_sqlCancellation, sqlCancellation))
+            {
+                _sqlCancellation = null;
+            }
+
+            sqlCancellation.Dispose();
         }
     }
 
@@ -204,7 +240,7 @@ public sealed class ProcessQuerySession : IQuerySession
         {
             return new QueryExecutionSummary(QueryStatus.Cancelled, TimeSpan.Zero);
         }
-        catch (Exception ex) when (ex is ConnectionLostException or IOException or InvalidOperationException or FileNotFoundException)
+        catch (Exception ex) when (IsHostFailure(ex))
         {
             _logger.LogError(ex, "宿主执行失败 Query={QueryId}", queryId);
             await StopHostAsync().ConfigureAwait(false);
@@ -263,6 +299,23 @@ public sealed class ProcessQuerySession : IQuerySession
 
     public async Task CancelAsync(CancellationToken cancellationToken)
     {
+        // SQL 路径：直接取消 runner 自己的链路 CTS。不进入下面的宿主取消流程——
+        // SQL 执行根本不在宿主里，杀宿主只会毁掉健康的 RPC 连接。
+        var sqlCancellation = _sqlCancellation;
+        if (sqlCancellation is not null)
+        {
+            try
+            {
+                sqlCancellation.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // SQL 运行恰好在读取与取消之间收尾：无需取消。
+            }
+
+            return;
+        }
+
         if (!_isRunning || _host is null)
         {
             return;
@@ -307,9 +360,20 @@ public sealed class ProcessQuerySession : IQuerySession
         }
     }
 
+    /// <summary>
+    /// 归因判断：只有「宿主侧」失败才允许杀宿主重建。
+    /// <see cref="InvalidOperationException"/> 不能一概而论——sink/流式管道的本地逻辑错误
+    /// 也会抛它，以前会被误归因为宿主故障，杀掉健康宿主并把副作用脚本重跑一次。
+    /// 因此只在宿主进程确实已退出（或从未连上）时才归因宿主。
+    /// </summary>
+    private bool IsHostFailure(Exception ex) =>
+        ex is ConnectionLostException or IOException or FileNotFoundException
+        || (ex is InvalidOperationException && (_process is null || _process.HasExited));
+
     public async ValueTask DisposeAsync()
     {
         await StopHostAsync().ConfigureAwait(false);
+        _startGate.Dispose();
     }
 
     private Process StartHostProcess(string hostPath, string pipeName)

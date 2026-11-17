@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Lp.Abstractions.Inspection;
+using Lp.Arc.Localization;
 using Lp.Arc.Services.Ai;
 using Lp.Arc.Services.Debugging;
 using Lp.Arc.Services.Documents;
@@ -33,6 +34,10 @@ public sealed class OutputPanelModel : ObservableObject
 
     /// <summary>用户最后一次自己选的结果集（位置 + 标题），连续运行时据此还原选中项。</summary>
     private int _preferredIndex = -1;
+
+    /// <summary>运行期合并计数与脏标记（界面线程访问）。</summary>
+    private int _resultsBatchDepth;
+    private bool _resultsPending;
     private string? _preferredTitle;
 
     /// <summary>正在按新的结果列表重设选中项：这时写进去的选中不算「用户选的」，别覆盖偏好。</summary>
@@ -59,15 +64,17 @@ public sealed class OutputPanelModel : ObservableObject
         Syntax = new SyntaxTableModel();
         Inspection = new InspectionModel(inspection);
 
+        // 页签标题取 WPF 版同名的资源键（Results.Tab.*），两种宿主的输出面板文案保持一致；
+        // 未装配本地化器（单元测试）时回退到中文资源里的同一句话。
         Tabs = new ObservableCollection<OutputTabItem>(
         [
-            new(OutputTab.Results, "结果", SelectTab),
-            new(OutputTab.Expression, "表达式", SelectTab),
-            new(OutputTab.Sql, "SQL", SelectTab),
-            new(OutputTab.Inspection, "检查", SelectTab),
-            new(OutputTab.Syntax, "语法", SelectTab),
-            new(OutputTab.Debug, "调试", SelectTab),
-            new(OutputTab.Ai, "AI", SelectTab),
+            new(OutputTab.Results, Loc("Results.Tab.Results", "结果"), SelectTab),
+            new(OutputTab.Expression, Loc("Results.Tab.Expression", "表达式"), SelectTab),
+            new(OutputTab.Sql, Loc("Results.Tab.Sql", "SQL"), SelectTab),
+            new(OutputTab.Inspection, Loc("Results.Tab.Inspection", "检查"), SelectTab),
+            new(OutputTab.Syntax, Loc("Results.Tab.Syntax", "语法"), SelectTab),
+            new(OutputTab.Debug, Loc("Results.Tab.Debug", "调试"), SelectTab),
+            new(OutputTab.Ai, Loc("Results.Tab.Ai", "AI"), SelectTab),
         ]);
         Tabs[0].IsSelected = true;
 
@@ -96,6 +103,11 @@ public sealed class OutputPanelModel : ObservableObject
     }
 
     public RelayCommand ToggleCollapsedCommand { get; }
+
+    /// <summary>
+    /// 取词：键存在用本地化文本，否则回退（与 WPF 的 <c>?? 兜底文案</c> 同一套路）。
+    /// </summary>
+    private static string Loc(string key, string fallback) => ArcLocalizationHub.Current?[key] ?? fallback;
 
     /// <summary>折叠后只留页签条：和 WPF 的左三角一样，把编辑区还回去。</summary>
     public bool IsCollapsed
@@ -265,15 +277,45 @@ public sealed class OutputPanelModel : ObservableObject
     /// <summary>
     /// 结果集变了（新一次运行、或结果被清空）。由 <see cref="ArcDocument"/> 在结果变动时调用。
     /// </summary>
+    /// <remarks>
+    /// 运行期间由 <see cref="BeginResultsBatch"/>/<see cref="EndResultsBatch"/> 包裹：
+    /// 每个结果块到达都全量重建结果集 + 整表拷贝（<see cref="GridPager.Load"/>）是 O(n²)，
+    /// 运行中只记脏标记，运行结束一次性刷新。
+    /// </remarks>
     public void OnResultsChanged()
+    {
+        if (_resultsBatchDepth > 0)
+        {
+            _resultsPending = true;
+            return;
+        }
+
+        RebuildResults();
+    }
+
+    /// <summary>开始合并结果刷新。必须在界面线程调用（与 <see cref="OnResultsChanged"/> 同一线程模型）。</summary>
+    public void BeginResultsBatch() => _resultsBatchDepth++;
+
+    /// <summary>结束合并；期间有过变更就做一次全量重建。</summary>
+    public void EndResultsBatch()
+    {
+        if (_resultsBatchDepth > 0 && --_resultsBatchDepth == 0 && _resultsPending)
+        {
+            _resultsPending = false;
+            RebuildResults();
+        }
+    }
+
+    private void RebuildResults()
     {
         var grids = _document.Results.OfType<GridResult>().ToArray();
 
         ResultSets.Clear();
         for (var index = 0; index < grids.Length; index++)
         {
+            // 无名表格的回退标题与 WPF 版一致（Grid.ResultSet）；标题用于「连续运行还原选中项」的比对。
             var title = string.IsNullOrWhiteSpace(grids[index].Title)
-                ? $"结果 {index + 1}"
+                ? ArcLocalizationHub.Current?.Format("Grid.ResultSet", index + 1) ?? $"结果 {index + 1}"
                 : grids[index].Title;
             ResultSets.Add(new ArcResultSet(title, grids[index]));
         }
@@ -366,15 +408,16 @@ public sealed class OutputPanelModel : ObservableObject
         if (_inspection is null)
         {
             ExpressionText = string.Empty;
-            ExpressionHint = "检查服务未接入：表达式树需要 Roslyn 语义服务。";
+            ExpressionHint = Loc("Results.Expression.NoService", "检查服务未接入：表达式树需要 Roslyn 语义服务。");
             return;
         }
 
         if (!isExpression)
         {
             // 语句模式没有「一个表达式」可言：硬算只会得到一棵包着整段代码的树。
+            // 提示文案与 WPF 版同一资源键（Results.Expression.Empty）。
             ExpressionText = string.Empty;
-            ExpressionHint = "只有「C# Expression」查询才有表达式树；当前是语句模式，可在工具栏切换语言。";
+            ExpressionHint = Loc("Results.Expression.Empty", "λ 视图仅适用于 C# Expression 查询。");
             return;
         }
 
@@ -383,18 +426,21 @@ public sealed class OutputPanelModel : ObservableObject
             ExpressionText = await Task
                 .Run(() => _inspection.DumpExpression(code), cancellationToken)
                 .ConfigureAwait(true);
-            ExpressionHint = string.IsNullOrWhiteSpace(ExpressionText) ? "这段表达式没有可显示的结构。" : string.Empty;
+            ExpressionHint = string.IsNullOrWhiteSpace(ExpressionText)
+                ? Loc("Results.Expression.Empty", "λ 视图仅适用于 C# Expression 查询。")
+                : string.Empty;
         }
         catch (OperationCanceledException)
         {
-            ExpressionHint = "已取消。";
+            ExpressionHint = Loc("Results.Cancelled", "查询已取消。");
         }
 #pragma warning disable CA1031 // 语义服务对破损代码可能抛任意异常；输出区不能因此崩掉。
         catch (Exception ex)
 #pragma warning restore CA1031
         {
             ExpressionText = string.Empty;
-            ExpressionHint = $"表达式树生成失败：{ex.Message}";
+            ExpressionHint = ArcLocalizationHub.Current?.Format("Results.Expression.Failed", ex.Message)
+                ?? $"表达式树生成失败：{ex.Message}";
         }
     }
 
@@ -409,7 +455,7 @@ public sealed class OutputPanelModel : ObservableObject
 
         SqlText = _document.ExecutedSql ?? string.Empty;
         SqlHint = string.IsNullOrWhiteSpace(SqlText)
-            ? "本次执行没有产生 SQL：只有走数据库驱动的查询才会翻译成 SQL。"
+            ? Loc("Results.Sql.Empty", "本次查询未使用 SQL。")
             : string.Empty;
     }
 
@@ -418,13 +464,13 @@ public sealed class OutputPanelModel : ObservableObject
         var code = _document.Code;
         if (string.IsNullOrWhiteSpace(code))
         {
-            Syntax.LoadFailed("没有代码可解析。");
+            Syntax.LoadFailed(Loc("Results.Syntax.Empty", "运行查询后可查看语法树。"));
             return;
         }
 
         if (_inspection is null)
         {
-            Syntax.LoadFailed("检查服务未接入：语法树需要 Roslyn。");
+            Syntax.LoadFailed(Loc("Results.Syntax.Empty", "运行查询后可查看语法树。"));
             return;
         }
 
@@ -438,13 +484,14 @@ public sealed class OutputPanelModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            Syntax.LoadFailed("已取消。");
+            Syntax.LoadFailed(Loc("Results.Cancelled", "查询已取消。"));
         }
 #pragma warning disable CA1031 // 同上：语法树是只读辅助视图，失败只写提示。
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            Syntax.LoadFailed($"语法树生成失败：{ex.Message}");
+            Syntax.LoadFailed(ArcLocalizationHub.Current?.Format("Results.Syntax.Failed", ex.Message)
+                ?? $"语法树生成失败：{ex.Message}");
         }
     }
 }

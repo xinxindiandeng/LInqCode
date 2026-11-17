@@ -26,6 +26,8 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
     private readonly Action<Action> _post;
     private readonly object _outputLock = new();
     private readonly StringBuilder _output = new();
+    private bool _outputDirty;
+    private bool _outputFlushArmed;
     private readonly Dictionary<string, string> _valueTracker = new(StringComparer.Ordinal);
 
     private IDebugSession? _session;
@@ -640,6 +642,9 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
         SelectedFrame = null;
     }
 
+    /// <summary>输出合并窗口：窗口内的多条输出合并成一次全量刷新，避免每条都整段重绑。</summary>
+    private static readonly TimeSpan OutputFlushWindow = TimeSpan.FromMilliseconds(50);
+
     private void AppendOutput(string text)
     {
         if (string.IsNullOrEmpty(text))
@@ -647,6 +652,7 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
             return;
         }
 
+        bool startedPump;
         lock (_outputLock)
         {
             _output.Append(text);
@@ -655,9 +661,73 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
                 _output.Remove(0, _output.Length - OutputLimit);
             }
 
-            OutputText = _output.ToString();
-            RaisePropertyChanged(nameof(HasOutput));
+            _outputDirty = true;
+            startedPump = ArmOutputFlushLocked();
         }
+
+        if (!startedPump)
+        {
+            return;
+        }
+
+        // 刷新泵：窗口期满取一次快照；期间的新输出只置脏位，由泵循环继续收割。
+        // 通知在锁外发出——绑定处理器可能取别的锁，锁内触发有死锁面。
+        _ = Task.Run(async () =>
+        {
+            while (true)
+            {
+                await Task.Delay(OutputFlushWindow).ConfigureAwait(false);
+                string? text = null;
+                lock (_outputLock)
+                {
+                    if (!_outputDirty)
+                    {
+                        _outputFlushArmed = false;
+                        break;
+                    }
+
+                    _outputDirty = false;
+                    text = _output.ToString();
+                }
+
+                OutputText = text!;
+                RaisePropertyChanged(nameof(HasOutput));
+            }
+        });
+    }
+
+    /// <summary>必须在 <see cref="_outputLock"/> 内调用。返回 true 表示本次调用负责启动泵。</summary>
+    private bool ArmOutputFlushLocked()
+    {
+        if (_outputFlushArmed)
+        {
+            return false;
+        }
+
+        _outputFlushArmed = true;
+        return true;
+    }
+
+    /// <summary>
+    /// 立即收割脏输出（不等 50ms 合并窗口）。单测的确定性时序点：
+    /// 与刷新泵并发时最多多做一次通知，无副作用。
+    /// </summary>
+    internal void FlushOutput()
+    {
+        string? text;
+        lock (_outputLock)
+        {
+            if (!_outputDirty)
+            {
+                return;
+            }
+
+            _outputDirty = false;
+            text = _output.ToString();
+        }
+
+        OutputText = text!;
+        RaisePropertyChanged(nameof(HasOutput));
     }
 
     private void ClearOutput()
@@ -665,8 +735,10 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
         lock (_outputLock)
         {
             _output.Clear();
-            OutputText = string.Empty;
-            RaisePropertyChanged(nameof(HasOutput));
+            _outputDirty = false;
         }
+
+        OutputText = string.Empty;
+        RaisePropertyChanged(nameof(HasOutput));
     }
 }
