@@ -34,6 +34,9 @@ public partial class AiChatPanel : UserControl
     private Paragraph? _assistantParagraph;
     private Paragraph? _reasoningParagraph;
     private StringBuilder _assistantText = new();
+    private readonly StringBuilder _streamPending = new();
+    private readonly StringBuilder _reasonPending = new();
+    private long _lastStreamFlush;
     private string? _lastUserMessage;
     private string? _documentId;
     private string? _documentTitle;
@@ -267,6 +270,7 @@ public partial class AiChatPanel : UserControl
         RetryButton.Visibility = Visibility.Collapsed;
         _reasoningParagraph = null;
         _assistantText = new StringBuilder();
+        ResetStreamBuffers();
         _assistantParagraph = AddStreamingParagraph();
         _busy = true;
         SetStatus(L("Dialog.AI.Working", "Generating…"));
@@ -316,6 +320,7 @@ public partial class AiChatPanel : UserControl
             if (_assistantText.Length > 0)
             {
                 var answer = _assistantText.ToString();
+                FlushStreamBuffers();
                 RenderAssistantMarkdown();
                 _history.Add(new AiChatMessage("user", message));
                 _history.Add(new AiChatMessage("assistant", answer));
@@ -409,6 +414,7 @@ public partial class AiChatPanel : UserControl
         _assistantParagraph = null;
         _reasoningParagraph = null;
         _assistantText = new StringBuilder();
+        ResetStreamBuffers();
         _lastUserMessage = null;
         RetryButton.Visibility = Visibility.Collapsed;
         foreach (var turn in session.Turns)
@@ -512,6 +518,7 @@ public partial class AiChatPanel : UserControl
         _assistantParagraph = null;
         _reasoningParagraph = null;
         _assistantText = new StringBuilder();
+        ResetStreamBuffers();
         _lastUserMessage = null;
         RetryButton.Visibility = Visibility.Collapsed;
         SetStatus(string.Empty);
@@ -561,40 +568,83 @@ public partial class AiChatPanel : UserControl
         return paragraph;
     }
 
+    /// <summary>流式 delta 合并：40ms 内的多个 token 只改一次 FlowDocument 并滚一次。
+    /// 逐 token Inlines.Add + ScrollToEnd 会让长回答持续整段重排，UI 打字机效果卡顿。</summary>
     private void AppendStreaming(string text)
     {
-        if (_assistantParagraph is null)
+        _streamPending.Append(text);
+        if (Environment.TickCount64 - _lastStreamFlush >= 40)
         {
-            _assistantParagraph = AddStreamingParagraph();
+            FlushStreamBuffers();
         }
-
-        _assistantParagraph.Inlines.Add(new Run(text));
-        ScrollToEnd();
     }
 
     private void AppendReasoning(string text)
     {
-        if (_reasoningParagraph is null)
+        _reasonPending.Append(text);
+        if (Environment.TickCount64 - _lastStreamFlush >= 40)
         {
-            _reasoningParagraph = new Paragraph
-            {
-                Margin = new Thickness(0, 4, 0, 4),
-                FontStyle = FontStyles.Italic,
-                Foreground = MutedBrush,
-            };
-            _reasoningParagraph.Inlines.Add(new Run(L("Dialog.AI.Reasoning", "Reasoning") + ": "));
-            if (_assistantParagraph is not null)
-            {
-                TranscriptDocument.Blocks.InsertBefore(_assistantParagraph, _reasoningParagraph);
-            }
-            else
-            {
-                TranscriptDocument.Blocks.Add(_reasoningParagraph);
-            }
+            FlushStreamBuffers();
+        }
+    }
+
+    private void FlushStreamBuffers()
+    {
+        _lastStreamFlush = Environment.TickCount64;
+        var changed = false;
+        if (_streamPending.Length > 0)
+        {
+            _assistantParagraph ??= AddStreamingParagraph();
+            _assistantParagraph.Inlines.Add(new Run(_streamPending.ToString()));
+            _streamPending.Clear();
+            changed = true;
         }
 
-        _reasoningParagraph.Inlines.Add(new Run(text));
-        ScrollToEnd();
+        if (_reasonPending.Length > 0)
+        {
+            EnsureReasoningParagraph().Inlines.Add(new Run(_reasonPending.ToString()));
+            _reasonPending.Clear();
+            changed = true;
+        }
+
+        if (changed)
+        {
+            ScrollToEnd();
+        }
+    }
+
+    private Paragraph EnsureReasoningParagraph()
+    {
+        if (_reasoningParagraph is not null)
+        {
+            return _reasoningParagraph;
+        }
+
+        var paragraph = new Paragraph
+        {
+            Margin = new Thickness(0, 4, 0, 4),
+            FontStyle = FontStyles.Italic,
+            Foreground = MutedBrush,
+        };
+        paragraph.Inlines.Add(new Run(L("Dialog.AI.Reasoning", "Reasoning") + ": "));
+        if (_assistantParagraph is not null)
+        {
+            TranscriptDocument.Blocks.InsertBefore(_assistantParagraph, paragraph);
+        }
+        else
+        {
+            TranscriptDocument.Blocks.Add(paragraph);
+        }
+
+        _reasoningParagraph = paragraph;
+        return paragraph;
+    }
+
+    private void ResetStreamBuffers()
+    {
+        _streamPending.Clear();
+        _reasonPending.Clear();
+        _lastStreamFlush = Environment.TickCount64;
     }
 
     private void AddTimelineLine(string text, Brush brush)

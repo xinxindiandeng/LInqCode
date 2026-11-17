@@ -10,14 +10,18 @@ namespace Lp.Core.Updates;
 ///
 /// 负载格式（发布脚本必须逐字节一致地生成它）：
 /// <code>
-/// lp-update-manifest-v1\n
+/// lp-update-manifest-v2\n
 /// {version.Length}:{version}\n
 /// {channel.Length}:{channel}\n
 /// {url.Length}:{url}\n
 /// {sha256.Length}:{sha256}\n
 /// {notes.Length}:{notes}\n
 /// {minVersion.Length}:{minVersion}\n
+/// {publishedAt.Length}:{publishedAt}\n
+/// {expiresAt.Length}:{expiresAt}\n
 /// </code>
+/// v2 在 v1 的六个字段后加了发布时间/有效期，防止旧签名清单被无限期重放；
+/// 旧客户端不认 v2（有意为之：签名契约变更必须整体升级）。
 /// 长度前缀按 UTF-16 码元计数（C# 的 <c>string.Length</c> 与 PowerShell 的
 /// <c>$value.Length</c> 同一个口径），这样 notes 里有换行也不会产生歧义；
 /// <c>\r</c> 在两端都先剔除，Windows 换行不会让签名失效。
@@ -25,7 +29,7 @@ namespace Lp.Core.Updates;
 public static class UpdateManifestSignature
 {
     /// <summary>负载前缀，改格式时一并升级，避免新旧清单互相误认。</summary>
-    public const string PayloadVersion = "lp-update-manifest-v1";
+    public const string PayloadVersion = "lp-update-manifest-v2";
 
     /// <summary>签名算法说明（写进文档与报告）。</summary>
     public const string Algorithm = "ECDSA P-256 / SHA-256（IEEE P1363 r‖s，Base64）";
@@ -42,6 +46,8 @@ public static class UpdateManifestSignature
         AppendField(builder, manifest.Sha256);
         AppendField(builder, manifest.Notes ?? string.Empty);
         AppendField(builder, manifest.MinVersion ?? string.Empty);
+        AppendField(builder, manifest.PublishedAt);
+        AppendField(builder, manifest.ExpiresAt);
         return builder.ToString();
     }
 
@@ -89,8 +95,10 @@ public static class UpdateManifestSignature
             return false;
         }
 
-        // P1363 定长拼接：P-256 的 r 与 s 各 32 字节。长度不对说明清单不是本算法签的。
-        var expectedLength = key.KeySize / 8 * 2;
+        // P1363 定长拼接：r 与 s 各占 (KeySize + 7) / 8 字节。不能用 KeySize / 8——
+        // P-521 的 KeySize=521 向下取整成 65，但实际每个分量是 66 字节。
+        var componentLength = (key.KeySize + 7) / 8;
+        var expectedLength = componentLength * 2;
         if (signature.Length != expectedLength)
         {
             error = $"签名长度 {signature.Length} 字节与公钥不匹配（应为 {expectedLength}）。";

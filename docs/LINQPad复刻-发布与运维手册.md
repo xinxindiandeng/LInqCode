@@ -119,22 +119,24 @@ zh-Hans/Lp.Localization.resources.dll
 |---|---|
 | 版本号 | SemVer，程序集版本 = 标签版本；开发期 `0.x.y` |
 | 通道 | `stable` / `beta`，由 `updates.channel` 配置 |
-| 更新清单 | `{ "version", "channel", "url", "sha256", "signature", "notes", "minVersion" }`，每个前端一份（`manifest-wpf-<channel>.json` / `manifest-arc-<channel>.json`） |
+| 更新清单 | `{ "version", "channel", "url", "sha256", "signature", "notes", "minVersion", "publishedAt", "expiresAt" }`，每个前端一份（`manifest-wpf-<channel>.json` / `manifest-arc-<channel>.json`） |
 | 清单签名 | ECDSA P-256 / SHA-256，签名覆盖规范化负载（不含 `signature` 本身），Base64 存于 `signature` |
 | 公钥 | 随包分发的 `update-public-key.pem`；私钥只留在发布机（`artifacts/update/keys/`，**不入库**） |
 | 降级 | 默认禁止；同通道内 `minVersion` 可强制最低可运行版本 |
+| 有效期 | `publishedAt` / `expiresAt` 均为 ISO-8601 UTC；`expiresAt` 必须晚于 `publishedAt`，过期清单即使签名有效也拒绝安装（默认 30 天，`-ValidDays` 可调）。两个字段都在签名负载内，改不了 |
 | 兼容承诺 | 新版本必须能读旧版 `settings.json` / `connections.json` / `.linq`（格式规范第 0 节） |
 
 **签名负载**（`Lp.Core.Updates.UpdateManifestSignature` 与 `scripts/release-common.ps1` 必须逐字节一致）：
 
 ```
-lp-update-manifest-v1\n
-<len>:<version>\n<len>:<channel>\n<len>:<url>\n<len>:<sha256>\n<len>:<notes>\n<len>:<minVersion>\n
+lp-update-manifest-v2\n
+<len>:<version>\n<len>:<channel>\n<len>:<url>\n<len>:<sha256>\n<len>:<notes>\n<len>:<minVersion>\n<len>:<publishedAt>\n<len>:<expiresAt>\n
 ```
 
 `len` 是 UTF-16 码元数（C# `string.Length` == PowerShell `.Length`），`\r` 两端都剔除。
-长度前缀的作用是让 `notes` 里出现换行也不产生歧义。**改格式必须同时改三处**：
-C# 实现、脚本实现、`SignedPayloadHasStableLayout` 测试，并升级 `lp-update-manifest-v1` 前缀。
+长度前缀的作用是让 `notes` 里出现换行也不产生歧义。v2 把发布时间/有效期也纳入签名，
+避免一份被截获的旧清单在过期后仍被无限期重放；旧客户端不认 v2（有意为之：签名契约变更整体升级）。
+**改格式必须同时改四处**：C# 实现、脚本实现、`SignedPayloadHasStableLayout` 测试、本节文档，并升级 `lp-update-manifest-v2` 前缀。
 
 **校验入口**（清单必须有人验，否则签名对不对无从得知）：
 

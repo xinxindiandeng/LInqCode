@@ -17,6 +17,9 @@ public enum UpdateAvailability
 
     /// <summary>清单自相矛盾（版本不高于本地，却声明了高于本地的 minVersion）。</summary>
     ManifestInconsistent,
+
+    /// <summary>清单已过期：签名有效但发布时间窗口已过，拒绝重放旧清单。</summary>
+    Expired,
 }
 
 /// <summary>比对结果：能否安装、是否强制、以及一句可展示的说明。</summary>
@@ -30,13 +33,28 @@ public sealed record UpdateDecision(UpdateAvailability Availability, string Mess
 public static class UpdateEvaluator
 {
     /// <summary>按当前版本与通道评估清单。</summary>
-    public static UpdateDecision Evaluate(UpdateManifest manifest, string currentVersion, string currentChannel)
+    /// <param name="now">可注入的当前时间（测试用）；默认取 UTC 现在。</param>
+    public static UpdateDecision Evaluate(
+        UpdateManifest manifest,
+        string currentVersion,
+        string currentChannel,
+        DateTimeOffset? now = null)
     {
         ArgumentNullException.ThrowIfNull(manifest);
 
         if (!UpdateVersion.TryParse(currentVersion, out var current))
         {
             throw new ArgumentException($"当前版本不是合法 SemVer：{currentVersion}", nameof(currentVersion));
+        }
+
+        // 有效期先于版本判断：一份过期的旧清单即使签名有效也不能把用户钉在旧版本上。
+        var instant = now ?? DateTimeOffset.UtcNow;
+        if (!DateTimeOffset.TryParse(manifest.ExpiresAt, out var expires)
+            || instant > expires)
+        {
+            return new UpdateDecision(
+                UpdateAvailability.Expired,
+                $"更新清单已于 {manifest.ExpiresAt} 过期，已忽略。");
         }
 
         if (!string.Equals(manifest.Channel, currentChannel, StringComparison.OrdinalIgnoreCase))

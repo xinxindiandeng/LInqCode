@@ -17,7 +17,7 @@ namespace Lp.UI.Tests;
 public sealed class QueryToolbarTests
 {
     [Fact]
-    public void SwitchingLanguageRecomputesExpressionTree()
+    public async Task SwitchingLanguageRecomputesExpressionTree()
     {
         var tab = new QueryTabViewModel(
             QueryDocument.Parse("<Query Kind=\"Statements\" />\n\n1 + 1"),
@@ -25,10 +25,11 @@ public sealed class QueryToolbarTests
             Local,
             inspectionService: new FakeInspection());
 
-        tab.EnsureSyntax();
+        await tab.EnsureSyntaxAsync();
         Assert.Empty(tab.ExpressionTreeText);
 
         tab.Language = "C# Expression";
+        await tab.EnsureSyntaxAsync();
 
         Assert.Equal("EXPR:1 + 1", tab.ExpressionTreeText);
         Assert.Equal("SYNTAX:1 + 1", tab.SyntaxText);

@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 发布流水线共用件：版本、体积口径、便携包、符号包、NOTICE、SBOM。
 
@@ -325,7 +325,7 @@ function Write-ReleaseDescriptor {
 #
 # 客户端（Lp.Core.Updates）与脚本必须生成**逐字节相同**的签名负载，否则清单
 # 永远验不过。负载格式见 UpdateManifestSignature 的注释：
-#   lp-update-manifest-v1\n<len>:<value>\n × 6（version/channel/url/sha256/notes/minVersion）
+#   lp-update-manifest-v2\n<len>:<value>\n × 8（version/channel/url/sha256/notes/minVersion/publishedAt/expiresAt）
 # 长度按 UTF-16 码元（C# 的 string.Length == PowerShell 的 .Length），\r 两端都剔除。
 # 改格式必须同时改两边 + 升级前缀，并把 Core 的 SignedPayloadHasStableLayout 一起改。
 # ---------------------------------------------------------------------------
@@ -409,7 +409,8 @@ function New-UpdateManifest {
         [Parameter(Mandatory)][string]$PrivateKeyPem,
         [Parameter(Mandatory)][string]$OutFile,
         [string]$Notes = '',
-        [string]$MinVersion
+        [string]$MinVersion,
+        [ValidateRange(1, 3650)][int]$ValidDays = 30
     )
 
     if (-not (Test-Path $PackagePath)) { throw "Package not found: $PackagePath" }
@@ -418,13 +419,19 @@ function New-UpdateManifest {
     $fileName = Split-Path -Leaf $PackagePath
     $url = ($UpdateBaseUrl.TrimEnd('/')) + '/' + $Channel + '/' + $fileName
 
-    $payload = 'lp-update-manifest-v1' + "`n" +
+    $now = (Get-Date).ToUniversalTime()
+    $publishedAt = $now.ToString('o')
+    $expiresAt = $now.AddDays($ValidDays).ToString('o')
+
+    $payload = 'lp-update-manifest-v2' + "`n" +
         (Format-UpdateField $Version) +
         (Format-UpdateField $Channel) +
         (Format-UpdateField $url) +
         (Format-UpdateField $sha256) +
         (Format-UpdateField $Notes) +
-        (Format-UpdateField ($MinVersion ?? ''))
+        (Format-UpdateField ($MinVersion ?? '')) +
+        (Format-UpdateField $publishedAt) +
+        (Format-UpdateField $expiresAt)
 
     $key = [System.Security.Cryptography.ECDsa]::Create()
     try {
@@ -444,6 +451,8 @@ function New-UpdateManifest {
         signature  = [Convert]::ToBase64String($signature)
         notes      = $Notes
         minVersion = $(if ($MinVersion) { $MinVersion } else { $null })
+        publishedAt = $publishedAt
+        expiresAt   = $expiresAt
     }
 
     New-Item (Split-Path -Parent $OutFile) -ItemType Directory -Force | Out-Null
@@ -545,13 +554,15 @@ function Assert-UpdateManifestSignature {
     if (-not (Test-Path $PublicKeyPath)) { return "Update public key missing: $PublicKeyPath" }
 
     $manifest = Get-Content $ManifestPath -Raw | ConvertFrom-Json
-    $payload = 'lp-update-manifest-v1' + "`n" +
+    $payload = 'lp-update-manifest-v2' + "`n" +
         (Format-UpdateField ([string]$manifest.version)) +
         (Format-UpdateField ([string]$manifest.channel)) +
         (Format-UpdateField ([string]$manifest.url)) +
         (Format-UpdateField ([string]$manifest.sha256)) +
         (Format-UpdateField ([string]$manifest.notes)) +
-        (Format-UpdateField ([string]$manifest.minVersion))
+        (Format-UpdateField ([string]$manifest.minVersion)) +
+        (Format-UpdateField ([string]$manifest.publishedAt)) +
+        (Format-UpdateField ([string]$manifest.expiresAt))
 
     $key = [System.Security.Cryptography.ECDsa]::Create()
     try {
@@ -577,13 +588,15 @@ function Assert-UpdateManifestSignature {
     # 篡改自检：改动一个字符必须验不过，否则等于没有签名。
     $tampered = $manifest.PSObject.Copy()
     $tampered.notes = "$($manifest.notes)×"
-    $tamperedPayload = 'lp-update-manifest-v1' + "`n" +
+    $tamperedPayload = 'lp-update-manifest-v2' + "`n" +
         (Format-UpdateField ([string]$tampered.version)) +
         (Format-UpdateField ([string]$tampered.channel)) +
         (Format-UpdateField ([string]$tampered.url)) +
         (Format-UpdateField ([string]$tampered.sha256)) +
         (Format-UpdateField ([string]$tampered.notes)) +
-        (Format-UpdateField ([string]$tampered.minVersion))
+        (Format-UpdateField ([string]$tampered.minVersion)) +
+        (Format-UpdateField ([string]$tampered.publishedAt)) +
+        (Format-UpdateField ([string]$tampered.expiresAt))
 
     $key = [System.Security.Cryptography.ECDsa]::Create()
     try {

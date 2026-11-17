@@ -9,6 +9,10 @@ public sealed class UpdateManifestTests
 {
     private const string ValidSha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
+    // 固定时间戳：版本判定测试要不依赖机器时钟，签名负载测试要能逐字节断言。
+    private const string PublishedAt = "2026-01-01T00:00:00.0000000Z";
+    private const string ExpiresAt = "2099-01-01T00:00:00.0000000Z";
+
     /// <summary>生成一对测试密钥（每次新生成，签名与验签都走真实 ECDSA 路径）。</summary>
     private static (ECDsa Key, string PublicKeyPem) CreateKey()
     {
@@ -26,6 +30,8 @@ public sealed class UpdateManifestTests
             Signature = "AA==",
             Notes = notes,
             MinVersion = null,
+            PublishedAt = PublishedAt,
+            ExpiresAt = ExpiresAt,
         };
 
     private static string ToJson(UpdateManifest manifest) => JsonSerializer.Serialize(new
@@ -37,6 +43,8 @@ public sealed class UpdateManifestTests
         signature = manifest.Signature,
         notes = manifest.Notes,
         minVersion = manifest.MinVersion,
+        publishedAt = manifest.PublishedAt,
+        expiresAt = manifest.ExpiresAt,
     });
 
     [Fact]
@@ -50,6 +58,8 @@ public sealed class UpdateManifestTests
         Assert.Equal("stable", manifest.Channel);
         Assert.Equal("0.1.0", manifest.MinVersion);
         Assert.Equal(ValidSha, manifest.Sha256);
+        Assert.Equal(PublishedAt, manifest.PublishedAt);
+        Assert.Equal(ExpiresAt, manifest.ExpiresAt);
     }
 
     [Theory]
@@ -58,6 +68,8 @@ public sealed class UpdateManifestTests
     [InlineData("url")]
     [InlineData("sha256")]
     [InlineData("signature")]
+    [InlineData("publishedAt")]
+    [InlineData("expiresAt")]
     public void RejectsMissingRequiredField(string field)
     {
         using var document = JsonDocument.Parse(ToJson(NewManifest()));
@@ -74,6 +86,26 @@ public sealed class UpdateManifestTests
 
         Assert.False(UpdateManifestReader.TryRead(JsonSerializer.Serialize(payload), out _, out var error));
         Assert.Contains(field, error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("not-a-time", ExpiresAt)]
+    [InlineData(PublishedAt, "not-a-time")]
+    public void RejectsMalformedTimestamps(string published, string expires)
+    {
+        var json = ToJson(NewManifest() with { PublishedAt = published, ExpiresAt = expires });
+
+        Assert.False(UpdateManifestReader.TryRead(json, out _, out var error));
+        Assert.Contains("时间戳", error);
+    }
+
+    [Fact]
+    public void RejectsNonPositiveValidityWindow()
+    {
+        var json = ToJson(NewManifest() with { ExpiresAt = PublishedAt });
+
+        Assert.False(UpdateManifestReader.TryRead(json, out _, out var error));
+        Assert.Contains("expiresAt", error);
     }
 
     [Theory]
@@ -142,6 +174,8 @@ public sealed class UpdateManifestTests
     [InlineData("sha256")]
     [InlineData("notes")]
     [InlineData("minVersion")]
+    [InlineData("publishedAt")]
+    [InlineData("expiresAt")]
     public void TamperedFieldBreaksSignature(string field)
     {
         var (key, pem) = CreateKey();
@@ -157,6 +191,8 @@ public sealed class UpdateManifestTests
                 "url" => manifest with { Url = "https://evil.test/a.zip" },
                 "sha256" => manifest with { Sha256 = new string('a', 64) },
                 "notes" => manifest with { Notes = "被改过的说明" },
+                "publishedAt" => manifest with { PublishedAt = "2026-01-02T00:00:00.0000000Z" },
+                "expiresAt" => manifest with { ExpiresAt = "2099-01-02T00:00:00.0000000Z" },
                 _ => manifest with { MinVersion = "0.0.1" },
             };
 
@@ -218,21 +254,31 @@ public sealed class UpdateManifestTests
             Signature = "ignored",
             Notes = "第一行\r\n第二行",
             MinVersion = null,
+            PublishedAt = PublishedAt,
+            ExpiresAt = ExpiresAt,
         };
 
         var payload = UpdateManifestSignature.BuildSignedPayload(manifest);
 
         // 只剔除 \r：长度前缀已经消掉「notes 里有换行」的歧义，换行本身要保留。
-        var expected = "lp-update-manifest-v1\n"
+        var expected = "lp-update-manifest-v2\n"
             + "5:0.2.0\n"
             + "6:stable\n"
             + "26:https://example.test/a.zip\n"
             + $"64:{ValidSha}\n"
             + "7:第一行\n第二行\n"
-            + "0:\n";
+            + "0:\n"
+            + $"{PublishedAt.Length}:{PublishedAt}\n"
+            + $"{ExpiresAt.Length}:{ExpiresAt}\n";
         Assert.Equal(expected, payload);
         // 签名不含 signature 字段本身：否则签不出来也验不了。
         Assert.DoesNotContain("ignored", payload, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SignedPayloadUsesV2Prefix()
+    {
+        Assert.Equal("lp-update-manifest-v2", UpdateManifestSignature.PayloadVersion);
     }
 
     // ---- 版本判定 ----
@@ -309,6 +355,29 @@ public sealed class UpdateManifestTests
 
         Assert.Equal(UpdateAvailability.ChannelMismatch, decision.Availability);
         Assert.False(decision.CanApply);
+    }
+
+    [Fact]
+    public void ExpiredManifestIsIgnored()
+    {
+        var manifest = NewManifest("0.2.0") with { ExpiresAt = "2026-02-01T00:00:00.0000000Z" };
+        var decision = UpdateEvaluator.Evaluate(
+            manifest, "0.1.0", "stable", DateTimeOffset.Parse("2026-03-01T00:00:00Z"));
+
+        Assert.Equal(UpdateAvailability.Expired, decision.Availability);
+        Assert.False(decision.CanApply);
+        Assert.Contains("过期", decision.Message);
+    }
+
+    [Fact]
+    public void ManifestAtExpiryBoundaryIsStillApplied()
+    {
+        var manifest = NewManifest("0.2.0") with { ExpiresAt = "2026-02-01T00:00:00.0000000Z" };
+        var decision = UpdateEvaluator.Evaluate(
+            manifest, "0.1.0", "stable", DateTimeOffset.Parse("2026-02-01T00:00:00Z"));
+
+        Assert.Equal(UpdateAvailability.Available, decision.Availability);
+        Assert.True(decision.CanApply);
     }
 
     [Fact]

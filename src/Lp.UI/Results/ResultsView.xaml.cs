@@ -582,7 +582,7 @@ public partial class ResultsView : UserControl
 
         if (tag is "expression" or "syntax")
         {
-            _viewModel?.EnsureSyntax();
+            _ = EnsureSyntaxThenRefreshAsync();
         }
 
         RefreshAuxiliaryTexts();
@@ -591,6 +591,18 @@ public partial class ResultsView : UserControl
             ApplyPaneToggles();
             MaybeLoadInspection();
         }
+    }
+
+    private async Task EnsureSyntaxThenRefreshAsync()
+    {
+        var tab = _viewModel;
+        if (tab is null)
+        {
+            return;
+        }
+
+        await tab.EnsureSyntaxAsync().ConfigureAwait(true);
+        RefreshAuxiliaryTexts();
     }
 
     private void RefreshAuxiliaryTexts()

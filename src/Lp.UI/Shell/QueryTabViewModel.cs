@@ -43,6 +43,7 @@ public sealed class QueryTabViewModel : ObservableObject
     private SyntaxTreeSnapshot? _syntaxTree;
     private string _expressionTreeText = string.Empty;
     private bool _nativeLoading;
+    private Task? _syntaxTask;
     private bool _resultsPanelEnabled = true;
     private string? _executedSql;
 
@@ -91,7 +92,8 @@ public sealed class QueryTabViewModel : ObservableObject
                 Code = EnsureProgramEntry(Code);
             }
 
-            EnsureSyntax();
+            // 语言切换只触发后台解析，不阻塞属性 setter（UI 线程）。
+            _ = EnsureSyntaxAsync();
             OnPropertyChanged(nameof(Document));
             OnPropertyChanged(nameof(SqlText));
             OnPropertyChanged(nameof(IsFrameworkSelectorVisible));
@@ -170,21 +172,11 @@ public sealed class QueryTabViewModel : ObservableObject
 
     public bool HasInspection => _inspection is { IsEmpty: false };
 
-    public string SyntaxText
-    {
-        get
-        {
-            // 文本树只有少量入口会用到，改成按需生成：打开 Syntax 页签时只解析一次（给表格与关系图），
-            // 不再为没人看的文本树做第二次解析。
-            if (_syntaxText is null || !string.Equals(_syntaxCode, Code, StringComparison.Ordinal))
-            {
-                _syntaxCode = Code;
-                _syntaxText = _inspectionService?.DumpSyntax(Code) ?? string.Empty;
-            }
-
-            return _syntaxText;
-        }
-    }
+    /// <summary>
+    /// 只读缓存：语法树的 Roslyn 解析放在 <see cref="EnsureSyntaxAsync"/> 的后台任务里，
+    /// getter 绝不在绑定时同步解析（大脚本切页签会卡死 UI）。
+    /// </summary>
+    public string SyntaxText => _syntaxText ?? string.Empty;
 
     public SyntaxTreeSnapshot? SyntaxTree => _syntaxTree;
 
@@ -270,22 +262,62 @@ public sealed class QueryTabViewModel : ObservableObject
         }
     }
 
-    public void EnsureSyntax()
+    public Task EnsureSyntaxAsync(CancellationToken cancellationToken = default)
     {
-        if (string.Equals(_syntaxCode, Code, StringComparison.Ordinal))
+        var code = Code;
+        if (string.Equals(_syntaxCode, code, StringComparison.Ordinal) || _inspectionService is null)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        _syntaxCode = Code;
-        _syntaxText = null;
-        _syntaxTree = _inspectionService?.BuildSyntaxTree(Code);
-        _expressionTreeText = _document.Header.Kind == QueryKind.Expression
-            ? _inspectionService?.DumpExpression(Code) ?? string.Empty
-            : string.Empty;
-        OnPropertyChanged(nameof(SyntaxText));
-        OnPropertyChanged(nameof(SyntaxTree));
-        OnPropertyChanged(nameof(ExpressionTreeText));
+        // 单飞：并发切换页签时后来者等同一份解析，而不是直接拿着旧文本返回。
+        if (_syntaxTask is { IsCompleted: false } existing)
+        {
+            return existing;
+        }
+
+        var revision = Revision;
+        var kind = _document.Header.Kind;
+        var service = _inspectionService;
+        return _syntaxTask = EnsureSyntaxCoreAsync(service, code, revision, kind, cancellationToken);
+    }
+
+    private async Task EnsureSyntaxCoreAsync(
+        IQueryInspectionService service,
+        string code,
+        int revision,
+        QueryKind kind,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var (text, tree, expression) = await Task.Run(
+                () => (
+                    service.DumpSyntax(code),
+                    service.BuildSyntaxTree(code),
+                    kind == QueryKind.Expression ? service.DumpExpression(code) : string.Empty),
+                cancellationToken).ConfigureAwait(true);
+            if (revision != Revision || !string.Equals(code, Code, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _syntaxCode = code;
+            _syntaxText = text;
+            _syntaxTree = tree;
+            _expressionTreeText = expression;
+            OnPropertyChanged(nameof(SyntaxText));
+            OnPropertyChanged(nameof(SyntaxTree));
+            OnPropertyChanged(nameof(ExpressionTreeText));
+        }
+        catch (OperationCanceledException)
+        {
+            // 代码改了/页签关了：保留旧文本，下次切换会重新解析。
+        }
+        catch (Exception)
+        {
+            // 语法解析失败不该让页签切换变成"点了没反应"：保留旧文本。
+        }
     }
 
     public int Revision { get; private set; }

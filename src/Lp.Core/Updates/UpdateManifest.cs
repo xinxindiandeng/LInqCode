@@ -32,6 +32,12 @@ public sealed record UpdateManifest
 
     /// <summary>低于该版本必须升级才能继续；为空表示不强制。</summary>
     public string? MinVersion { get; init; }
+
+    /// <summary>发布时间（ISO-8601 "O" 格式，UTC）。</summary>
+    public required string PublishedAt { get; init; }
+
+    /// <summary>清单有效期截止（ISO-8601 "O" 格式，UTC）。过期清单即使签名有效也拒绝安装。</summary>
+    public required string ExpiresAt { get; init; }
 }
 
 /// <summary>清单读取：字段完整性与格式校验，任何一条不满足都拒绝整份清单。</summary>
@@ -79,7 +85,9 @@ public static class UpdateManifestReader
                 || !TryTakeRequired(root, "channel", out var channel, out error)
                 || !TryTakeRequired(root, "url", out var url, out error)
                 || !TryTakeRequired(root, "sha256", out var sha256, out error)
-                || !TryTakeRequired(root, "signature", out var signature, out error))
+                || !TryTakeRequired(root, "signature", out var signature, out error)
+                || !TryTakeRequired(root, "publishedAt", out var publishedAt, out error)
+                || !TryTakeRequired(root, "expiresAt", out var expiresAt, out error))
             {
                 return false;
             }
@@ -122,6 +130,19 @@ public static class UpdateManifestReader
                 return false;
             }
 
+            if (!DateTimeOffset.TryParse(publishedAt, out var published)
+                || !DateTimeOffset.TryParse(expiresAt, out var expires))
+            {
+                error = $"publishedAt/expiresAt 不是合法时间戳：{publishedAt} / {expiresAt}";
+                return false;
+            }
+
+            if (expires <= published)
+            {
+                error = "expiresAt 必须晚于 publishedAt。";
+                return false;
+            }
+
             manifest = new UpdateManifest
             {
                 Version = version,
@@ -131,6 +152,8 @@ public static class UpdateManifestReader
                 Signature = signature,
                 Notes = notes,
                 MinVersion = minVersion,
+                PublishedAt = publishedAt,
+                ExpiresAt = expiresAt,
             };
             return true;
         }
