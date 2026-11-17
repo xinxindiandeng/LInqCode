@@ -43,7 +43,9 @@ public sealed class MutexSingleInstance : ISingleInstance
         }
 
         var payload = JsonSerializer.Serialize(arguments);
-        for (var attempt = 0; attempt < 20; attempt++)
+        // 最多约 1s：主线程启动路径同步等待，不能让「通知主实例」拖慢冷启动。
+        // 连接超时 150ms + 递增退避（25/50/100/100ms），兼顾主实例尚在启动的容错。
+        for (var attempt = 0; attempt < 5; attempt++)
         {
             if (_disposed)
             {
@@ -57,7 +59,7 @@ public sealed class MutexSingleInstance : ISingleInstance
                     _pipeName,
                     PipeDirection.Out,
                     PipeOptions.Asynchronous);
-                client.Connect(250);
+                client.Connect(150);
                 using var writer = new StreamWriter(client, new UTF8Encoding(false));
                 writer.WriteLine(payload);
                 writer.Flush();
@@ -66,11 +68,11 @@ public sealed class MutexSingleInstance : ISingleInstance
             catch (TimeoutException)
             {
                 // 主实例还在启动、管道尚未就绪，稍后重试。
-                Thread.Sleep(100);
+                Thread.Sleep(Math.Min(25 << attempt, 100));
             }
             catch (IOException)
             {
-                Thread.Sleep(100);
+                Thread.Sleep(Math.Min(25 << attempt, 100));
             }
             catch (UnauthorizedAccessException)
             {

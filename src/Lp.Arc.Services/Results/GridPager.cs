@@ -20,6 +20,7 @@ public sealed class GridPager : ObservableObject
 
     private GridResult? _source;
     private List<GridRow> _rows = [];
+    private IReadOnlyList<GridRow> _pageRows = [];
     private int _pageSize = DefaultPageSize;
     private int _pageIndex;
     private int? _sortColumn;
@@ -58,25 +59,20 @@ public sealed class GridPager : ObservableObject
 
     public int PageCount => _rows.Count == 0 ? 1 : ((_rows.Count - 1) / PageSize) + 1;
 
-    /// <summary>本页的行，界面直接绑它。</summary>
-    public IReadOnlyList<GridRow> PageRows
+    /// <summary>本页的行，界面直接绑它。页切片在状态变化时才重算，读取不分配。</summary>
+    public IReadOnlyList<GridRow> PageRows => _pageRows;
+
+    private void RefreshPageRows()
     {
-        get
+        if (_rows.Count == 0 || _pageIndex * PageSize >= _rows.Count)
         {
-            if (_rows.Count == 0)
-            {
-                return [];
-            }
-
-            var start = _pageIndex * PageSize;
-            if (start >= _rows.Count)
-            {
-                return [];
-            }
-
-            var count = Math.Min(PageSize, _rows.Count - start);
-            return _rows.GetRange(start, count);
+            _pageRows = [];
+            return;
         }
+
+        var start = _pageIndex * PageSize;
+        var count = Math.Min(PageSize, _rows.Count - start);
+        _pageRows = _rows.GetRange(start, count);
     }
 
     /// <summary>表头右上的行数：本页行数与总数不同时写成 <c>500 / 12000 行</c>。</summary>
@@ -151,10 +147,32 @@ public sealed class GridPager : ObservableObject
             _sortDescending = false;
         }
 
-        var ascending = _rows.Select((row, index) => (row, index)).ToList();
-        ascending.Sort((left, right) =>
+        // 每行排序键只解析一次：原实现在比较函数里对每个 cell 反复 double.TryParse，
+        // 万行排序约 13 万次比较 × 2 次解析；这里把解析提到排序前，总计 O(n)。
+        var keyed = _rows.Select((row, index) =>
         {
-            var result = CompareCells(left.row, right.row, columnIndex);
+            var text = GridText.CellText(row, columnIndex);
+            var isNumber = double.TryParse(
+                text,
+                System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var number);
+            return (row, index, text, isNumber, number);
+        }).ToList();
+
+        keyed.Sort((left, right) =>
+        {
+            int result;
+            // 两边都能当数字读才比数值；否则退回序数比较（空串排最前，与 WPF 版一致）。
+            if (left.isNumber && right.isNumber)
+            {
+                result = left.number.CompareTo(right.number);
+            }
+            else
+            {
+                result = string.Compare(left.text, right.text, StringComparison.OrdinalIgnoreCase);
+            }
+
             if (_sortDescending)
             {
                 result = -result;
@@ -164,7 +182,7 @@ public sealed class GridPager : ObservableObject
             return result != 0 ? result : left.index.CompareTo(right.index);
         });
 
-        _rows = [.. ascending.Select(pair => pair.row)];
+        _rows = [.. keyed.Select(entry => entry.row)];
         _pageIndex = 0;
         RaisePageChanged();
         RaisePropertyChanged(nameof(SortColumn));
@@ -211,23 +229,9 @@ public sealed class GridPager : ObservableObject
             ? string.Empty
             : GridText.ToCsv(_source, rows ?? PageRows);
 
-    private static int CompareCells(GridRow left, GridRow right, int column)
-    {
-        var leftText = GridText.CellText(left, column);
-        var rightText = GridText.CellText(right, column);
-
-        // 两边都能当数字读才比数值；否则退回序数比较（null 排最前，与 WPF 版一致）。
-        if (double.TryParse(leftText, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var leftNumber)
-            && double.TryParse(rightText, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var rightNumber))
-        {
-            return leftNumber.CompareTo(rightNumber);
-        }
-
-        return string.Compare(leftText, rightText, StringComparison.OrdinalIgnoreCase);
-    }
-
     private void RaisePageChanged()
     {
+        RefreshPageRows();
         RaisePropertyChanged(nameof(PageIndex));
         RaisePropertyChanged(nameof(PageCount));
         RaisePropertyChanged(nameof(PageRows));

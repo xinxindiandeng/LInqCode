@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Threading;
 using Lp.Abstractions.Plugins;
 
 namespace Lp.PluginHost.Discovery;
@@ -13,6 +14,7 @@ public sealed class PluginDiscoveryCache
 
     private readonly ConcurrentDictionary<string, Entry> _entries =
         new(StringComparer.OrdinalIgnoreCase);
+    private long _accessSequence;
 
     internal int Count => _entries.Count;
 
@@ -28,6 +30,8 @@ public sealed class PluginDiscoveryCache
             _entries.TryGetValue(fullPath, out var cached) &&
             string.Equals(cached.Stamp, stamp, StringComparison.Ordinal))
         {
+            // 命中也刷新 LRU 序号，使淘汰反映真实使用频率而非写入顺序。
+            _entries[fullPath] = cached with { LastAccess = Interlocked.Increment(ref _accessSequence) };
             return cached.Item;
         }
 
@@ -36,13 +40,33 @@ public sealed class PluginDiscoveryCache
         {
             if (_entries.Count >= MaxEntries)
             {
-                _entries.Clear();
+                EvictOne();
             }
 
-            _entries[fullPath] = new Entry(stamp, item);
+            _entries[fullPath] = new Entry(stamp, item, Interlocked.Increment(ref _accessSequence));
         }
 
         return item;
+    }
+
+    private void EvictOne()
+    {
+        // 只淘汰最久未访问的一条，避免 Clear() 造成的缓存雪崩（全量重走磁盘校验）。
+        string? oldestKey = null;
+        long oldestAccess = long.MaxValue;
+        foreach (var pair in _entries)
+        {
+            if (pair.Value.LastAccess < oldestAccess)
+            {
+                oldestAccess = pair.Value.LastAccess;
+                oldestKey = pair.Key;
+            }
+        }
+
+        if (oldestKey is not null)
+        {
+            _entries.TryRemove(oldestKey, out _);
+        }
     }
 
     public void Invalidate(string directory)
@@ -83,5 +107,5 @@ public sealed class PluginDiscoveryCache
         }
     }
 
-    private sealed record Entry(string Stamp, PluginDiscoveryItem Item);
+    private sealed record Entry(string Stamp, PluginDiscoveryItem Item, long LastAccess);
 }

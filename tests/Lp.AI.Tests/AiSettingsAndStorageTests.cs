@@ -65,7 +65,8 @@ public sealed class AiSettingsAndStorageTests
 
         var withUser = await catalog.ListAsync(CancellationToken.None);
         var mine = Assert.Single(withUser, item => item.Id == "my-skill");
-        Assert.False(mine.Enabled);
+        // 缺省启用：新放进来的技能无需先手动开启即生效（与内置技能一致）。
+        Assert.True(mine.Enabled);
         Assert.Equal("my prompt", await catalog.LoadPromptAsync("my-skill", CancellationToken.None));
 
         await catalog.SetEnabledAsync("my-skill", true, CancellationToken.None);

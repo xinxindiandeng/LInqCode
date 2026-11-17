@@ -142,8 +142,9 @@ internal sealed class ProcessDebugAdapterTransport : IDebugAdapterTransport
         {
             await _errorPump.ConfigureAwait(false);
         }
-        catch (IOException)
+        catch (Exception)
         {
+            // 进程被杀时错误泵可能以任意异常结束；这里只负责观察，避免未观察的 TaskException。
         }
 
         _process.Dispose();
@@ -165,11 +166,9 @@ internal sealed class ProcessDebugAdapterTransport : IDebugAdapterTransport
                 }
             }
         }
-        catch (IOException)
+        catch (Exception)
         {
-        }
-        catch (ObjectDisposedException)
-        {
+            // 适配器退出/进程被杀会让 stderr 读取以各种异常结束；错误泵是best-effort，观察即可。
         }
     }
 }

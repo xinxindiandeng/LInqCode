@@ -15,6 +15,10 @@ internal static partial class SecretScrubber
         return PasswordPattern().Replace(message, "$1=***");
     }
 
-    [GeneratedRegex(@"(?i)\b(password|pwd)\s*=\s*[^;]*")]
+    // 与 Lp.Diagnostics.Redactor 的连接串脱敏键保持一致：除 password/pwd 外，
+    // user id/uid、api key、token、secret、authentication 同样会泄露凭据。
+    [GeneratedRegex(
+        @"(?i)\b(password|pwd|user\s*id|uid|api[_-]?key|token|secret|authentication)\s*=\s*[^;]*",
+        RegexOptions.CultureInvariant)]
     private static partial Regex PasswordPattern();
 }

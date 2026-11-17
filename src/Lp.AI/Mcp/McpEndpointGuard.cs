@@ -1,5 +1,5 @@
 using System.Net;
-using System.Net.Sockets;
+using Lp.AI.Safety;
 
 namespace Lp.AI.Mcp;
 
@@ -45,26 +45,9 @@ internal static class McpEndpointGuard
             return false;
         }
 
-        if (address.IsIPv4MappedToIPv6)
-        {
-            address = address.MapToIPv4();
-        }
-
-        if (IPAddress.IsLoopback(address))
-        {
-            return false;
-        }
-
-        if (address.AddressFamily == AddressFamily.InterNetworkV6)
-        {
-            return address.Equals(IPAddress.IPv6Any) ||
-                address.Equals(IPAddress.IPv6None) ||
-                address.IsIPv6LinkLocal ||
-                address.IsIPv6Multicast;
-        }
-
-        var bytes = address.GetAddressBytes();
-        return bytes[0] is 0 or >= 224 ||
-            (bytes[0] == 169 && bytes[1] == 254);
+        // 回环地址已在上游按「本地 MCP server 合法」放行；这里复用 AI 端点的私网/保留判定，
+        // 补上此前漏掉的 10/8、172.16/12、192.168/16、100.64/10、组播与文档地址。
+        // 与 EndpointValidator 共用一份实现，避免两套判定再次漂移。
+        return EndpointValidator.IsPrivateOrReserved(address);
     }
 }

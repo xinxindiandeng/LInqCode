@@ -43,7 +43,7 @@ public readonly record struct UpdateVersion(int Major, int Minor, int Patch, str
 
             foreach (var segment in prerelease.Split('.'))
             {
-                if (segment.Length == 0)
+                if (!IsValidPrereleaseIdentifier(segment))
                 {
                     return false;
                 }
@@ -135,8 +135,46 @@ public readonly record struct UpdateVersion(int Major, int Minor, int Patch, str
             ? string.Create(CultureInfo.InvariantCulture, $"{Major}.{Minor}.{Patch}")
             : string.Create(CultureInfo.InvariantCulture, $"{Major}.{Minor}.{Patch}-{Prerelease}");
 
-    private static bool TryParseNumber(string text, out int value) =>
-        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value);
+    private static bool TryParseNumber(string text, out int value)
+    {
+        value = 0;
+        if (string.IsNullOrEmpty(text))
+        {
+            return false;
+        }
+
+        // SemVer 2.0.0：数字标识符禁止前导零（"0" 本身合法，"01" 非法）。
+        if (text.Length > 1 && text[0] == '0')
+        {
+            return false;
+        }
+
+        return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value);
+    }
+
+    /// <summary>预发布标识符只能含 ASCII 字母数字与连字符；纯数字段同样禁止前导零。</summary>
+    private static bool IsValidPrereleaseIdentifier(string segment)
+    {
+        if (segment.Length == 0)
+        {
+            return false;
+        }
+
+        var allDigits = true;
+        foreach (var c in segment)
+        {
+            var isDigit = c is >= '0' and <= '9';
+            var isLetter = c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z');
+            if (!isDigit && !isLetter && c != '-')
+            {
+                return false;
+            }
+
+            allDigits &= isDigit;
+        }
+
+        return !allDigits || segment.Length == 1 || segment[0] != '0';
+    }
 
     private static int ComparePrerelease(string left, string right)
     {

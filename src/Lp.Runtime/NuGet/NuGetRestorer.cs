@@ -12,7 +12,7 @@ public sealed class NuGetRestorer : IPackageRestorer, IDisposable
     private readonly bool _ownsClient;
     private readonly Uri _source;
     private readonly Uri _searchSource;
-    private bool _disposed;
+    private int _disposed;
 
     public NuGetRestorer(
         NuGetCache cache,
@@ -40,7 +40,7 @@ public sealed class NuGetRestorer : IPackageRestorer, IDisposable
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(packages);
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
 
         var references = new List<string>();
         // 多包常见同一个依赖 DLL（EF Core 一套包互相引用几十个相同程序集）：
@@ -294,7 +294,7 @@ public sealed class NuGetRestorer : IPackageRestorer, IDisposable
 
     public async Task<IReadOnlyList<NuGetPackageInfo>> SearchAsync(string query, CancellationToken cancellationToken)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         var url = new Uri(
             _searchSource,
             "?q=" + Uri.EscapeDataString((query ?? string.Empty).Trim()) + "&take=30&semVerLevel=2.0.0&prerelease=false");
@@ -344,7 +344,7 @@ public sealed class NuGetRestorer : IPackageRestorer, IDisposable
     public async Task<IReadOnlyList<string>> GetVersionsAsync(string packageId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageId);
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         var versions = await FetchVersionsAsync(packageId, cancellationToken).ConfigureAwait(false);
         return versions.OrderByDescending(version => version, NuGetVersionComparer.Instance).ToArray();
     }
@@ -352,14 +352,14 @@ public sealed class NuGetRestorer : IPackageRestorer, IDisposable
     public async Task<PackageRef> DownloadAsync(PackageRef package, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(package);
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         return await EnsureRestoredAsync(package, cancellationToken).ConfigureAwait(false);
     }
 
     public Task<bool> RemoveAsync(PackageRef package, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(package);
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         return Task.FromResult(_cache.Remove(package));
     }
 
@@ -388,12 +388,11 @@ public sealed class NuGetRestorer : IPackageRestorer, IDisposable
 
     public void Dispose()
     {
-        if (_disposed)
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
             return;
         }
 
-        _disposed = true;
         if (_ownsClient)
         {
             _client.Dispose();

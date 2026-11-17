@@ -194,7 +194,8 @@ public sealed class FileAiSkillCatalog : IAiSkillCatalog
                 manifest.Description ?? string.Empty,
                 string.IsNullOrWhiteSpace(manifest.Version) ? "0.0.0" : manifest.Version,
                 manifest.Triggers ?? [],
-                state.TryGetValue(id, out var enabled) && enabled,
+                // 与内置技能一致的缺省值：未显式禁用即启用，新放进来的 SKILL.md 才能直接生效。
+                !state.TryGetValue(id, out var enabled) || enabled,
                 BuiltIn: false,
                 error);
         }

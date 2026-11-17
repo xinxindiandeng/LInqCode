@@ -40,6 +40,7 @@ internal sealed class ProcessPluginSession : IAsyncDisposable
     private JsonRpc? _rpc;
     private IPluginRpc? _proxy;
     private Task<string>? _stderr;
+    private Task<string>? _stdout;
     private string? _pluginId;
     private int? _exitCode;
 
@@ -213,8 +214,9 @@ internal sealed class ProcessPluginSession : IAsyncDisposable
             {
                 rpc.Dispose();
             }
-            catch (Exception)
+            catch (Exception exception)
             {
+                _logger?.LogDebug(exception, "进程插件 RPC 释放异常：{PluginId}", _pluginId);
             }
         }
 
@@ -224,8 +226,9 @@ internal sealed class ProcessPluginSession : IAsyncDisposable
             {
                 await _server.DisposeAsync().ConfigureAwait(false);
             }
-            catch (Exception)
+            catch (Exception exception)
             {
+                _logger?.LogDebug(exception, "进程插件管道服务释放异常：{PluginId}", _pluginId);
             }
 
             _server = null;
@@ -266,7 +269,7 @@ internal sealed class ProcessPluginSession : IAsyncDisposable
         }
 
         _stderr = process.StandardError.ReadToEndAsync();
-        _ = process.StandardOutput.ReadToEndAsync();
+        _stdout = process.StandardOutput.ReadToEndAsync();
         return process;
     }
 
@@ -370,11 +373,34 @@ internal sealed class ProcessPluginSession : IAsyncDisposable
         }
         finally
         {
+            // 进程已退出，排空 stdout/stderr 读取任务并观察其异常，避免未观察的 TaskException。
+            await ObserveDrainAsync(_stdout, "stdout").ConfigureAwait(false);
+            await ObserveDrainAsync(_stderr, "stderr").ConfigureAwait(false);
+            _stdout = null;
+            _stderr = null;
+
             process.Dispose();
             _process = null;
         }
 
         return exitCode;
+    }
+
+    private async Task ObserveDrainAsync(Task<string>? drain, string name)
+    {
+        if (drain is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await drain.ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            _logger?.LogDebug(exception, "进程插件 {Stream} 排空异常：{PluginId}", name, _pluginId);
+        }
     }
 
     private async Task<string> ReadStderrAsync()
@@ -396,8 +422,9 @@ internal sealed class ProcessPluginSession : IAsyncDisposable
 
             return (await stderr.ConfigureAwait(false)).Trim();
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            _logger?.LogDebug(exception, "进程插件 stderr 读取异常：{PluginId}", _pluginId);
             return string.Empty;
         }
     }

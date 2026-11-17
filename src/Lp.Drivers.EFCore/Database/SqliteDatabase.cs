@@ -20,7 +20,8 @@ public static class SqliteDatabase
             Directory.CreateDirectory(directory);
         }
 
-        using var connection = new SqliteConnection($"Data Source={fullPath}");
+        var connectionString = new SqliteConnectionStringBuilder { DataSource = fullPath }.ToString();
+        using var connection = new SqliteConnection(connectionString);
         connection.Open();
         using var command = connection.CreateCommand();
         // VACUUM 会把库头写盘，避免留下 0 字节文件让后续工具误判。

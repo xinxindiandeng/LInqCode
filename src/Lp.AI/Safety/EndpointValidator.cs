@@ -76,15 +76,30 @@ public sealed class EndpointValidator
     public static bool IsBlockedAddress(IPAddress address)
     {
         ArgumentNullException.ThrowIfNull(address);
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+
+        // 回环 + 私网/保留地址一律拒绝。回环单独判，供 MCP 等允许本地回环的调用方复用 IsPrivateOrReserved。
+        return IPAddress.IsLoopback(address) || IsPrivateOrReserved(address);
+    }
+
+    /// <summary>
+    /// 私网、链路本地、运营商保留、文档与组播地址（不含回环）。
+    /// 供需要放行回环但仍要挡住内网/保留段的调用方（如 MCP 端点校验）复用。
+    /// </summary>
+    public static bool IsPrivateOrReserved(IPAddress address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        if (address.IsIPv4MappedToIPv6)
+        {
+            return IsPrivateOrReserved(address.MapToIPv4());
+        }
+
         if (address.AddressFamily == AddressFamily.InterNetworkV6)
         {
-            if (address.IsIPv4MappedToIPv6)
-            {
-                return IsBlockedAddress(address.MapToIPv4());
-            }
-
             if (address.Equals(IPAddress.IPv6Any) ||
-                address.Equals(IPAddress.IPv6Loopback) ||
                 address.IsIPv6LinkLocal ||
                 address.IsIPv6SiteLocal ||
                 address.IsIPv6Multicast)
@@ -102,9 +117,11 @@ public sealed class EndpointValidator
         }
 
         var octets = address.GetAddressBytes();
+        // 注意：回环（127/8）不在此列——它由 IsBlockedAddress 的 IPAddress.IsLoopback 单独拦截，
+        // 而 MCP 等允许本地回环的调用方只复用本方法，因此这里必须放行回环。
         return octets[0] switch
         {
-            0 or 10 or 127 => true,
+            0 or 10 => true,
             100 when octets[1] is >= 64 and <= 127 => true,
             169 when octets[1] == 254 => true,
             172 when octets[1] is >= 16 and <= 31 => true,

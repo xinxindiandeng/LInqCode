@@ -142,7 +142,11 @@ public sealed class AiChatService : IAiAssistant
         var timeoutSpan = profile is { RequestTimeoutSeconds: > 0 }
             ? TimeSpan.FromSeconds(profile.RequestTimeoutSeconds)
             : _options.RequestTimeout;
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        // 三者联动：调用方取消、超时、以及消费者提前退出时的 abandon。
+        // 缺了 abandon，foreach 提前 break 后 producer 会一直跑到请求超时，finally 空等数十秒。
+        using var abandon = new CancellationTokenSource();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken, abandon.Token);
         timeout.CancelAfter(timeoutSpan);
 
         var channel = Channel.CreateUnbounded<AiChatEvent>(new UnboundedChannelOptions
@@ -166,6 +170,8 @@ public sealed class AiChatService : IAiAssistant
         }
         finally
         {
+            // 先让 producer 看到取消（正常读完时它对已取消的 token 无感），再等待其收尾。
+            abandon.Cancel();
             await producer.ConfigureAwait(false);
         }
     }

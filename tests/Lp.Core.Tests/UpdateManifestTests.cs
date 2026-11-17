@@ -252,6 +252,28 @@ public sealed class UpdateManifestTests
         Assert.Equal(expected, Math.Sign(a.CompareTo(b)));
     }
 
+    [Theory]
+    [InlineData("01.0.0")]       // 主版本前导零
+    [InlineData("1.02.0")]       // 次版本前导零
+    [InlineData("1.0.03")]       // 修订号前导零
+    [InlineData("1.0.0-beta.01")] // 预发布数字段前导零
+    [InlineData("1.0.0-beta_1")] // 下划线非法
+    [InlineData("1.0.0-be%ta")]  // 百分号非法
+    [InlineData("1.0.0-beta..1")] // 空预发布段
+    public void InvalidSemVerIsRejected(string text)
+    {
+        Assert.False(UpdateVersion.TryParse(text, out _));
+    }
+
+    [Theory]
+    [InlineData("0.0.0")]
+    [InlineData("1.0.0-0")]
+    [InlineData("1.0.0-alpha.1+build.5")]
+    public void ValidSemVerIsAccepted(string text)
+    {
+        Assert.True(UpdateVersion.TryParse(text, out _));
+    }
+
     [Fact]
     public void NewerVersionIsAvailable()
     {

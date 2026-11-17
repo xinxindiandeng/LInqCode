@@ -22,6 +22,8 @@ internal static class DapJson
 internal sealed class DapClient : IAsyncDisposable
 {
     private const int MaxMessageBytes = 32 * 1024 * 1024;
+    // 单请求兜底超时：DAP 请求都是快速响应型（长等待靠 stopped 事件），适配器卡死时不能无限挂起。
+    private static readonly TimeSpan DefaultRequestTimeout = TimeSpan.FromSeconds(30);
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
     private readonly Stream _input;
@@ -69,6 +71,8 @@ internal sealed class DapClient : IAsyncDisposable
         // 先登记再检查关闭：DisposeAsync 只有在在途请求全部退出后才释放写锁与 CTS。
         var sequence = 0;
         Interlocked.Increment(ref _activeRequests);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(DefaultRequestTimeout);
         try
         {
             if (Volatile.Read(ref _closed) != 0)
@@ -83,7 +87,7 @@ internal sealed class DapClient : IAsyncDisposable
                 _pending[sequence] = completion;
             }
 
-            using var registration = cancellationToken.Register(static state =>
+            using var registration = timeout.Token.Register(static state =>
                 ((TaskCompletionSource<JsonNode?>)state!).TrySetCanceled(), completion);
 
             var request = new JsonObject

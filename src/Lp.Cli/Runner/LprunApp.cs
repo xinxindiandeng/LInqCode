@@ -98,7 +98,8 @@ public sealed class LprunApp : IDisposable
 
         if (args.Language is { } language)
         {
-            document.Header.Kind = language;
+            // 走 SetKind 而非直赋，避免 KindWasSpecified 误判为「脚本内未指定」而被重新推断覆盖。
+            document.Header.SetKind(language);
         }
 
         // File-Based App 里暂时无法映射的指令不能静默吞掉，写到 stderr 让作者知道被忽略了。
@@ -331,9 +332,26 @@ public sealed class LprunApp : IDisposable
         }
     }
 
+    private const long MaxConnectionsFileBytes = 8L * 1024 * 1024;
+
     private ConnectionInfo? FindConnection(string name)
     {
         if (!File.Exists(_connectionsPath))
+        {
+            return null;
+        }
+
+        // 预检大小，避免畸形/超大 connections.json 一次性读入内存；超限按「找不到连接」处理。
+        FileInfo fileInfo;
+        try
+        {
+            fileInfo = new FileInfo(_connectionsPath);
+            if (fileInfo.Length > MaxConnectionsFileBytes)
+            {
+                return null;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return null;
         }

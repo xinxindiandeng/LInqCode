@@ -78,9 +78,36 @@ public static class Program
         rpc.StartListening();
 
         logger.LogInformation("RPC 已就绪");
-        await Task.WhenAny(hostRpc.ShutdownRequested, rpc.Completion).ConfigureAwait(false);
-        logger.LogInformation("宿主退出");
+        var completed = await Task.WhenAny(hostRpc.ShutdownRequested, rpc.Completion).ConfigureAwait(false);
+
+        // WhenAny 只返回先完成的任务，另一个若以异常结束将成为未观察异常；
+        // 客户端崩溃时宿主常表现为 RPC Completion fault，必须留下日志与错误记录。
+        await ObserveCompletionAsync(hostRpc.ShutdownRequested, "关闭请求", logger).ConfigureAwait(false);
+        await ObserveCompletionAsync(rpc.Completion, "RPC 连接", logger).ConfigureAwait(false);
+        logger.LogInformation("宿主退出，先完成任务：{Kind}",
+            ReferenceEquals(completed, rpc.Completion) ? "RPC连接" : "关闭请求");
         return 0;
+    }
+
+    private static async Task ObserveCompletionAsync(Task task, string name, ILogger logger)
+    {
+        if (!task.IsCompleted)
+        {
+            return;
+        }
+
+        try
+        {
+            await task.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // 正常关闭路径，不算异常。
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "宿主 {Name} 异常结束", name);
+        }
     }
 
     private static string? ReadPipeName(string[] args) => ReadOption(args, "--pipe");

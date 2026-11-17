@@ -31,6 +31,10 @@ public sealed class McpComponentTests
     [InlineData("https://0.0.0.0:8080", "不可路由地址")]
     [InlineData("https://224.0.0.1", "组播地址")]
     [InlineData("https://[::]", "IPv6 任意地址")]
+    [InlineData("https://10.0.0.5/sse", "私网 10/8")]
+    [InlineData("https://172.16.0.1/sse", "私网 172.16/12")]
+    [InlineData("https://192.168.1.1/sse", "私网 192.168/16")]
+    [InlineData("https://169.254.169.254/sse", "链路本地元数据")]
     [InlineData("ftp://mcp.example.com", "非 http")]
     [InlineData("not-a-url", "非法地址")]
     public void EndpointGuardRejectsUnsafeEndpoints(string endpoint, string reason)
