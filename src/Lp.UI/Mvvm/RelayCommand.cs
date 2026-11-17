@@ -1,6 +1,14 @@
 using System.Windows.Input;
+using Lp.Diagnostics.ErrorReporting;
 
 namespace Lp.UI.Mvvm;
+
+/// <summary>AsyncRelayCommand 默认错误路径的出口：App 启动时接入上报器，
+/// 未注册 <c>onError</c> 的命令异常不再只在 Debug 输出里可见（Release 下完全丢失）。</summary>
+public static class AsyncCommandErrorSink
+{
+    public static IErrorReporter? Reporter { get; set; }
+}
 
 public sealed class RelayCommand : ICommand
 {
@@ -86,6 +94,10 @@ public sealed class AsyncRelayCommand : ICommand
             }
             else
             {
+                // 默认路径接全局上报：命令异常静默丢失（Release 无 Debug 输出）等于「点了没反应」且无痕迹。
+                AsyncCommandErrorSink.Reporter?.Report(
+                    ex,
+                    new ErrorContext { Source = ErrorSource.Application, ComponentId = "AsyncRelayCommand" });
                 System.Diagnostics.Debug.WriteLine(ex);
             }
         }

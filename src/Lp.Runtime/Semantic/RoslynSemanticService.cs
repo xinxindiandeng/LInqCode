@@ -379,44 +379,57 @@ public sealed class RoslynSemanticService : ISemanticService
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
+        // 编译构建移出锁：锁内重建（引用收集数百次文件探测 + ParseText + 建编译）
+        // 会让诊断/补全/悬停全部串行阻塞在 _gate 上。锁只保护缓存字段，
+        // 构建完成后双检——另一个线程可能已经为同一快照建好上下文。
         lock (_gate)
         {
             if (_last is { } cached && cached.Matches(snapshot))
             {
                 return cached;
             }
-
-            var options = snapshot.EffectiveOptions;
-            var generated = ScriptQueryGenerator.TryGenerate(snapshot.Document, MappedPath, out var script)
-                ? script
-                : WrapperGenerator.Generate(snapshot.Document, MappedPath);
-            var references = ResolveReferences(options);
-            var parseOptions = new CSharpParseOptions(
-                LanguageVersion.Preview,
-                kind: generated.IsScript ? SourceCodeKind.Script : SourceCodeKind.Regular,
-                preprocessorSymbols: options.Defines);
-            var tree = CSharpSyntaxTree.ParseText(
-                generated.Source,
-                parseOptions,
-                path: MappedPath,
-                encoding: Encoding.UTF8,
-                cancellationToken: cancellationToken);
-            var compilation = CSharpCompilation.Create(
-                "LpSemantic",
-                new[] { tree },
-                references,
-                new CSharpCompilationOptions(
-                    generated.IsScript ? OutputKind.ConsoleApplication : OutputKind.DynamicallyLinkedLibrary,
-                    scriptClassName: generated.IsScript ? ScriptQueryGenerator.ScriptClassName : null,
-                    optimizationLevel: options.Optimize ? OptimizationLevel.Release : OptimizationLevel.Debug,
-                    nullableContextOptions: NullableContextOptions.Enable,
-                    allowUnsafe: true,
-                    concurrentBuild: true));
-
-            var context = new SemanticContext(snapshot, options, generated, compilation, tree);
-            _last = context;
-            return context;
         }
+
+        var options = snapshot.EffectiveOptions;
+        var generated = ScriptQueryGenerator.TryGenerate(snapshot.Document, MappedPath, out var script)
+            ? script
+            : WrapperGenerator.Generate(snapshot.Document, MappedPath);
+        var references = ResolveReferences(options);
+        var parseOptions = new CSharpParseOptions(
+            LanguageVersion.Preview,
+            kind: generated.IsScript ? SourceCodeKind.Script : SourceCodeKind.Regular,
+            preprocessorSymbols: options.Defines);
+        var tree = CSharpSyntaxTree.ParseText(
+            generated.Source,
+            parseOptions,
+            path: MappedPath,
+            encoding: Encoding.UTF8,
+            cancellationToken: cancellationToken);
+        var compilation = CSharpCompilation.Create(
+            "LpSemantic",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(
+                generated.IsScript ? OutputKind.ConsoleApplication : OutputKind.DynamicallyLinkedLibrary,
+                scriptClassName: generated.IsScript ? ScriptQueryGenerator.ScriptClassName : null,
+                optimizationLevel: options.Optimize ? OptimizationLevel.Release : OptimizationLevel.Debug,
+                nullableContextOptions: NullableContextOptions.Enable,
+                allowUnsafe: true,
+                concurrentBuild: true));
+
+        var context = new SemanticContext(snapshot, options, generated, compilation, tree);
+        lock (_gate)
+        {
+            // 双检：并发构建同一快照时保留先入库者，避免互相覆盖。
+            if (_last is { } cached && cached.Matches(snapshot))
+            {
+                return cached;
+            }
+
+            _last = context;
+        }
+
+        return context;
     }
 
     /// <summary>

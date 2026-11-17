@@ -1,5 +1,6 @@
 using Avalonia;
 using Lp.Arc.Diagnostics;
+using Lp.Arc.Services.Mvvm;
 using Lp.Arc.Verification;
 
 namespace Lp.Arc;
@@ -19,6 +20,8 @@ internal static class Program
     {
         // 最先装：之后任何阶段（组合根、窗口、异步回调）抛出的异常都能留下记录。
         ArcExceptionLog.Install();
+        // 命令兜底接到同一份日志：RelayCommand 捕获的异常不再裸奔，也不再静默。
+        RelayCommand.DefaultExecutionFailed = ex => ArcExceptionLog.Write(ex, "Command");
 
         if (args.Contains("--update-check", StringComparer.Ordinal))
         {

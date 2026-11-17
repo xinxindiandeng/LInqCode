@@ -97,8 +97,20 @@ public sealed class MutexSingleInstance : ISingleInstance
         catch (AggregateException)
         {
         }
+        catch (ObjectDisposedException)
+        {
+            // 监听任务内部可能恰好在取消后触碰了已释放的资源
+        }
 
-        _cts.Dispose();
+        // 必须等监听任务真正退出再释放 CTS：ListenAsync 若仍停在 WaitForConnectionAsync/
+        // ReadLineAsync 上，提前 Dispose 会让它抛 ObjectDisposedException（不在 catch 白名单），
+        // 成为未观察任务异常并被 CrashGuard 上报为假阳性。超时未退出时宁可留下 CTS 不释放
+        // （进程即将退出，资源由进程回收），也不制造假阳性。
+        if (_listener is null || _listener.IsCompleted)
+        {
+            _cts.Dispose();
+        }
+
         try
         {
             _mutex.ReleaseMutex();
@@ -141,6 +153,11 @@ public sealed class MutexSingleInstance : ISingleInstance
             catch (IOException)
             {
                 // 客户端提前断开或管道被替换，继续等待下一次连接。
+            }
+            catch (ObjectDisposedException)
+            {
+                // Dispose 超时后与监听循环的竞态：直接退出，不再重建管道。
+                break;
             }
             catch (UnauthorizedAccessException)
             {

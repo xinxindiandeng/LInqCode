@@ -14,6 +14,7 @@ using Lp.Platform.Abstractions;
 using Lp.Platform.Windows;
 using Lp.Runtime.Settings;
 using Lp.UI.Localization;
+using Lp.UI.Mvvm;
 using Lp.UI.Services;
 using Lp.UI.Themes;
 using Microsoft.Extensions.Logging;
@@ -61,6 +62,8 @@ public partial class App : Application, IDisposable
                     _loggerFactory.CreateLogger<JsonLinesErrorSink>()),
             ]);
         CrashGuard.Install(_reporter, _loggerFactory.CreateLogger("Crash"));
+        // 未注册 onError 的 AsyncRelayCommand 默认走这里：命令异常至少进错误日志，不再只留 Debug 输出。
+        AsyncCommandErrorSink.Reporter = _reporter;
 
         var culture = settings.Ui.Culture;
         var localizer = Localizer.Create(

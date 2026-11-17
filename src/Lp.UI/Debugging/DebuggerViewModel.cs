@@ -17,6 +17,8 @@ public sealed class DebuggerViewModel : ObservableObject, IDisposable
     private readonly ILocalizer _localizer;
     private readonly object _outputLock = new();
     private readonly StringBuilder _output = new();
+    private bool _outputDirty;
+    private bool _outputFlushArmed;
 
     private IDebugSession? _session;
     private QueryTabViewModel? _tab;
@@ -717,6 +719,9 @@ public sealed class DebuggerViewModel : ObservableObject, IDisposable
         SelectedFrame = null;
     }
 
+    /// <summary>输出合并窗口：窗口内多条输出合并成一次全量刷新，避免每条输出都整段重绑（O(n²)）。</summary>
+    private static readonly TimeSpan OutputFlushWindow = TimeSpan.FromMilliseconds(50);
+
     private void AppendOutput(string text)
     {
         if (string.IsNullOrEmpty(text))
@@ -724,6 +729,7 @@ public sealed class DebuggerViewModel : ObservableObject, IDisposable
             return;
         }
 
+        bool startedPump;
         lock (_outputLock)
         {
             _output.Append(text);
@@ -732,8 +738,63 @@ public sealed class DebuggerViewModel : ObservableObject, IDisposable
                 _output.Remove(0, _output.Length - OutputLimit);
             }
 
-            OutputText = _output.ToString();
+            _outputDirty = true;
+            if (_outputFlushArmed)
+            {
+                startedPump = false;
+            }
+            else
+            {
+                _outputFlushArmed = true;
+                startedPump = true;
+            }
         }
+
+        if (!startedPump)
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            while (true)
+            {
+                await Task.Delay(OutputFlushWindow).ConfigureAwait(false);
+                string? text = null;
+                lock (_outputLock)
+                {
+                    if (!_outputDirty)
+                    {
+                        _outputFlushArmed = false;
+                        break;
+                    }
+
+                    _outputDirty = false;
+                    text = _output.ToString();
+                }
+
+                // 刷新走调度器（绑定目标在 UI 线程），快照在后台线程生成。
+                Post(() => OutputText = text!);
+            }
+        });
+    }
+
+    /// <summary>立即收割脏输出（不等合并窗口）；单测的确定性时序点。</summary>
+    internal void FlushOutput()
+    {
+        string? text;
+        lock (_outputLock)
+        {
+            if (!_outputDirty)
+            {
+                return;
+            }
+
+            _outputDirty = false;
+            text = _output.ToString();
+        }
+
+        Post(() => OutputText = text!);
     }
 
     private void ClearOutput()
@@ -741,8 +802,10 @@ public sealed class DebuggerViewModel : ObservableObject, IDisposable
         lock (_outputLock)
         {
             _output.Clear();
-            OutputText = string.Empty;
+            _outputDirty = false;
         }
+
+        OutputText = string.Empty;
     }
 
     private void Post(Action action)

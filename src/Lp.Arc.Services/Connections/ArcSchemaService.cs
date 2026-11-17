@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using Lp.Abstractions.Schema;
@@ -123,12 +124,17 @@ public sealed class ArcSchemaNode : ObservableObject
 /// Schema 树门面：把连接列表变成一组可展开的根节点，并把子节点加载委托给驱动的
 /// <see cref="ISchemaProvider"/>。缓存与 WPF 版的 <c>SchemaLoader</c> 同语义。
 /// </summary>
+/// <remarks>
+/// 缓存必须是并发容器：LoadAsync 在 <c>ConfigureAwait(false)</c> 之后写缓存（线程池线程），
+/// 树展开与 AI 的 <c>LoadRootNodesAsync</c> 可并发调用，Invalidate 由 UI 线程触发。
+/// </remarks>
 public sealed class ArcSchemaService : ObservableObject
 {
     private readonly ArcConnectionService _connections;
     private readonly Dictionary<string, ISchemaProvider> _providers;
-    private readonly Dictionary<Guid, IReadOnlyList<SchemaNode>> _roots = [];
-    private readonly Dictionary<string, IReadOnlyList<SchemaNode>> _children = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<Guid, IReadOnlyList<SchemaNode>> _roots = [];
+    private readonly ConcurrentDictionary<string, IReadOnlyList<SchemaNode>> _children =
+        new(StringComparer.Ordinal);
 
     public ArcSchemaService(ArcConnectionService connections)
     {
@@ -227,13 +233,13 @@ public sealed class ArcSchemaService : ObservableObject
             return;
         }
 
-        _roots.Remove(connectionId.Value);
+        _roots.TryRemove(connectionId.Value, out _);
         var prefix = connectionId.Value.ToString("N") + "/";
         foreach (var key in _children.Keys.ToArray())
         {
             if (key.StartsWith(prefix, StringComparison.Ordinal))
             {
-                _children.Remove(key);
+                _children.TryRemove(key, out _);
             }
         }
 

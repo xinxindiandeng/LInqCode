@@ -10,7 +10,7 @@ namespace Lp.AI.Settings;
 /// <summary>
 /// 多配置 AI 设置；JSON 只保存端点和密钥引用，密钥正文始终落在 ISecretStore。
 /// </summary>
-public sealed class AiSettingsService : IAiSettingsService
+public sealed class AiSettingsService : IAiSettingsService, IDisposable
 {
     private const int SchemaVersion = 1;
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -26,6 +26,7 @@ public sealed class AiSettingsService : IAiSettingsService
     private readonly HttpMessageHandler? _handler;
     private readonly string _path;
     private readonly object _gate = new();
+    private readonly SemaphoreSlim _writeGate = new(1, 1);
     private AiSettingsSnapshot _current;
 
     public AiSettingsService(
@@ -60,7 +61,17 @@ public sealed class AiSettingsService : IAiSettingsService
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var normalized = Normalize(snapshot);
-        await WriteFileAsync(normalized, cancellationToken);
+        // 写盘串行化：并发保存会同时写同一个临时文件，产生 IOException 或损坏的目标文件。
+        await _writeGate.WaitAsync(cancellationToken);
+        try
+        {
+            await WriteFileAsync(normalized, cancellationToken);
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
+
         lock (_gate)
         {
             _current = normalized;
@@ -273,12 +284,34 @@ public sealed class AiSettingsService : IAiSettingsService
 
     private async Task WriteFileAsync(AiSettingsSnapshot snapshot, CancellationToken cancellationToken)
     {
+        if (File.Exists(_path) && IsReparsePoint(_path))
+        {
+            throw new InvalidOperationException("AI 设置文件是符号链接，已拒绝写入。");
+        }
+
         var file = new SettingsFile(SchemaVersion, snapshot.ActiveProfileId, snapshot.Profiles.ToList());
         var json = JsonSerializer.Serialize(file, JsonOptions);
-        var temporary = _path + ".tmp";
-        await File.WriteAllTextAsync(temporary, json, cancellationToken);
-        File.Move(temporary, _path, overwrite: true);
+        // 临时文件带 GUID：并发写同一固定临时名会互相踩（写门内是串行的，这里防的是
+        // 与历史残留/外部进程的碰撞），与同工程 FileAiChatSessionStore 的范式对齐。
+        var temporary = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await File.WriteAllTextAsync(temporary, json, cancellationToken);
+            File.Move(temporary, _path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporary))
+            {
+                File.Delete(temporary);
+            }
+        }
     }
+
+    private static bool IsReparsePoint(string path) =>
+        File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+
+    public void Dispose() => _writeGate.Dispose();
 
     private static string ResolveModelsEndpoint(string endpoint)
     {

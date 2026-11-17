@@ -10,6 +10,9 @@ internal static class MetadataReferenceCache
     private static readonly ConcurrentDictionary<string, MetadataReference> Cache =
         new(StringComparer.OrdinalIgnoreCase);
 
+    private static readonly ConcurrentDictionary<string, bool> ManagedProbeCache =
+        new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// 建/取一个元数据引用；有 XML 文档就一并挂上。
     /// </summary>
@@ -29,11 +32,16 @@ internal static class MetadataReferenceCache
     }
 
     /// <summary>无 deps.json 时 TPA 会混入程序目录下的原生库，Roslyn 只接受带元数据的文件。</summary>
-    public static bool IsManagedAssembly(string path)
+    /// <remarks>结果按路径缓存：语义服务每次按键都会对同一批 TPA 路径重新探测，
+    /// 无缓存意味着每键数百次 <c>File.OpenRead</c>+PEReader。</remarks>
+    public static bool IsManagedAssembly(string path) =>
+        ManagedProbeCache.GetOrAdd(Path.GetFullPath(path), ProbeManagedAssembly);
+
+    private static bool ProbeManagedAssembly(string fullPath)
     {
         try
         {
-            using var stream = File.OpenRead(path);
+            using var stream = File.OpenRead(fullPath);
             using var reader = new PEReader(stream);
             return reader.HasMetadata;
         }

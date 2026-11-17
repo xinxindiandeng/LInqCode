@@ -491,7 +491,17 @@ public sealed class AiChatService : IAiAssistant
             return;
         }
 
-        var prompt = await _skills.LoadPromptAsync(explicitSkill.Id, cancellationToken);
+        string? prompt;
+        try
+        {
+            prompt = await _skills.LoadPromptAsync(explicitSkill.Id, cancellationToken);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            // 显式路由命中的技能读不出来时降级为跳过：技能加载失败不该让整次对话变成 ProviderError。
+            prompt = null;
+        }
+
         if (!string.IsNullOrWhiteSpace(prompt))
         {
             var limit = Math.Min(_options.MaxSkillPromptChars, 16_000);

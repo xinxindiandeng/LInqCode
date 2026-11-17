@@ -38,6 +38,20 @@ public sealed class RelayCommand : ICommand
 
     public event EventHandler? CanExecuteChanged;
 
+    /// <summary>命令异常兜底：async void 的异常直达调度器，会话已释放等预期竞态
+    /// 不该靠全局兜底处理器，而且「按钮灰了没恢复」比异常本身更难排查。</summary>
+    public event EventHandler<Exception>? ExecutionFailed;
+
+    private static Action<Exception>? _defaultExecutionFailed;
+
+    /// <summary>实例级 <see cref="ExecutionFailed"/> 无人订阅时的兜底出口；
+    /// 组合根（Lp.Arc）启动时接入异常日志，避免命令异常被静默吞掉。</summary>
+    public static Action<Exception>? DefaultExecutionFailed
+    {
+        get => _defaultExecutionFailed;
+        set => _defaultExecutionFailed = value;
+    }
+
     public bool CanExecute(object? parameter) => !_running && (_canExecute?.Invoke() ?? true);
 
     public async void Execute(object? parameter)
@@ -52,6 +66,19 @@ public sealed class RelayCommand : ICommand
         try
         {
             await _execute().ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            // finally 已复位 _running 并恢复按钮；这里只负责不让异常裸奔到调度器。
+            var handler = ExecutionFailed;
+            if (handler is not null)
+            {
+                handler(this, ex);
+            }
+            else
+            {
+                DefaultExecutionFailed?.Invoke(ex);
+            }
         }
         finally
         {

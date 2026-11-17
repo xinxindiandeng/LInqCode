@@ -129,8 +129,9 @@ public sealed class FileAiSkillCatalog : IAiSkillCatalog
         var text = File.ReadAllText(path);
         if (text.Length > _options.MaxSkillPromptChars)
         {
-            throw new InvalidOperationException(
-                $"技能 {skillId} 的提示词超过 {_options.MaxSkillPromptChars} 字符上限。");
+            // 超限返回 null（跳过该技能）而不是抛异常：ListAsync 路径对同一文件是标 Error
+            // 跳过，两处语义应一致——一个坏技能文件不能让整次 AI 对话失败。
+            return Task.FromResult<string?>(null);
         }
 
         return Task.FromResult<string?>(text);

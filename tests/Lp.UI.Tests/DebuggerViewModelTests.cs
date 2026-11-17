@@ -66,6 +66,9 @@ public sealed class DebuggerViewModelTests
         await Assert.ThrowsAsync<DebugSessionException>(
             () => debugger.StartAsync(tab, Options(), [], CancellationToken.None));
 
+        // 输出刷新合并成 50ms 窗口，测试不等窗口：显式收割一次。
+        debugger.FlushOutput();
+
         Assert.Contains("netcoredbg", debugger.OutputText, StringComparison.Ordinal);
         Assert.False(tab.IsDebugging);
         Assert.False(debugger.IsActive);

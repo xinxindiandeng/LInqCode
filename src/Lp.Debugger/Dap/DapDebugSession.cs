@@ -73,12 +73,15 @@ public sealed class DapDebugSession : IDebugSession
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(breakpoints);
-        if (State != DebugState.Idle)
+        // 原子抢占 Idle→Starting：检查-置位之间留了窗口，并发双启会创建两套
+        // transport/client，只有一套被字段持有，另一套的子进程直接泄漏。
+        if (Interlocked.CompareExchange(ref _state, (int)DebugState.Starting, (int)DebugState.Idle)
+            != (int)DebugState.Idle)
         {
             throw new InvalidOperationException("调试会话已经启动。");
         }
 
-        SetState(DebugState.Starting);
+        StateChanged?.Invoke(this, new DebugStateChangedEventArgs(DebugState.Starting));
         try
         {
             _sourcePath = options.SourcePath;
