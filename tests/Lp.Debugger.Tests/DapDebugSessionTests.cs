@@ -49,6 +49,47 @@ public sealed class DapDebugSessionTests
     }
 
     [Fact]
+    public async Task AdapterHandshakeFailureCarriesActionableHint()
+    {
+        // 真实 netcoredbg 握手失败时，DAP 只回一句 "Failed command 'configurationDone' : 0x80004005"。
+        // 用户拿到十六进制号无从下手，所以启动失败必须自带下一步。
+        var adapter = new FakeDapAdapter(SourcePath, 3)
+        {
+            ConfigurationDoneFailure = "Failed command 'configurationDone' : 0x80004005",
+        };
+        adapter.Start();
+        await using var session = new DapDebugSession(_ => adapter);
+
+        var error = await Assert.ThrowsAsync<DebugSessionException>(
+            () => session.StartAsync(Options(SourcePath), [new BreakpointSpec(3)], CancellationToken.None)
+                .WaitAsync(Timeout));
+
+        Assert.Contains("0x80004005", error.Message);
+        Assert.Contains(DebugMessages.AdapterStartFailedHint, error.Message);
+        // 启动失败会走 StopCoreAsync，会话收尾成 Terminated 而不是留在 Starting。
+        Assert.Equal(DebugState.Terminated, session.State);
+    }
+
+    [Fact]
+    public async Task ProtocolFailureWithoutAdapterCodeIsNotDressedUpAsHandshakeFailure()
+    {
+        // 提示只挂在 E_FAIL 上：其它协议错误保持原文，避免每条报错都拖一段无关长文。
+        var adapter = new FakeDapAdapter(SourcePath, 3)
+        {
+            ConfigurationDoneFailure = "Failed command 'configurationDone' : malformed request",
+        };
+        adapter.Start();
+        await using var session = new DapDebugSession(_ => adapter);
+
+        var error = await Assert.ThrowsAsync<DebugSessionException>(
+            () => session.StartAsync(Options(SourcePath), [new BreakpointSpec(3)], CancellationToken.None)
+                .WaitAsync(Timeout));
+
+        Assert.Contains("malformed request", error.Message);
+        Assert.DoesNotContain(DebugMessages.AdapterStartFailedHint, error.Message);
+    }
+
+    [Fact]
     public async Task StepOverAdvancesExecutionLine()
     {
         var adapter = new FakeDapAdapter(SourcePath, 3);

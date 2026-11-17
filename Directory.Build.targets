@@ -34,6 +34,38 @@
           SkipUnchangedFiles="true" />
   </Target>
 
+  <!--
+    netcoredbg 是调试后端的运行时依赖：NetCoreDbgLocator 按 AppContext.BaseDirectory\netcoredbg\ 查找。
+    源在 third-party\netcoredbg（由 scripts\fetch-netcoredbg.ps1 获取，二进制不入库）；
+    缺失时只警告不报错，避免克隆仓库后必须先联网才能构建。只复制到两个真正需要调试的前端。
+  -->
+  <PropertyGroup>
+    <_NetCoreDbgSource>$(MSBuildThisFileDirectory)third-party\netcoredbg</_NetCoreDbgSource>
+    <_NeedsNetCoreDbg Condition="'$(MSBuildProjectName)' == 'Lp.Arc' or '$(MSBuildProjectName)' == 'Lp.App'">true</_NeedsNetCoreDbg>
+  </PropertyGroup>
+
+  <Target Name="CopyNetCoreDbg"
+          AfterTargets="Build;Publish"
+          Condition="'$(_NeedsNetCoreDbg)' == 'true' and Exists('$(_NetCoreDbgSource)\netcoredbg.exe')">
+    <ItemGroup>
+      <!-- 只复制运行时必需项：README/.gitignore 不随包，避免发布体积与合规文件里混入仓库说明。 -->
+      <_NetCoreDbgFile Include="$(_NetCoreDbgSource)\**\*.exe;$(_NetCoreDbgSource)\**\*.dll;$(_NetCoreDbgSource)\**\LICENSE" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_NetCoreDbgFile)"
+          DestinationFiles="@(_NetCoreDbgFile->'$(OutDir)netcoredbg\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_NetCoreDbgFile)"
+          DestinationFiles="@(_NetCoreDbgFile->'$(PublishDir)netcoredbg\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true"
+          Condition="'$(PublishDir)' != ''" />
+  </Target>
+
+  <Target Name="WarnMissingNetCoreDbg"
+          AfterTargets="Build"
+          Condition="'$(_NeedsNetCoreDbg)' == 'true' and !Exists('$(_NetCoreDbgSource)\netcoredbg.exe')">
+    <Warning Text="缺少 third-party\netcoredbg\netcoredbg.exe：Arc/WPF 的调试功能不可用。运行 scripts\fetch-netcoredbg.ps1 获取。" />
+  </Target>
+
   <!-- 清理旧构建遗留的清单，避免关闭生成后仍被复制进发布包。自包含的清单是运行时必需品，不能删。 -->
   <Target Name="RemoveDependencyManifests"
           AfterTargets="Build;Publish"

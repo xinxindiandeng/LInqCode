@@ -80,6 +80,14 @@ internal sealed class ProcessDebugAdapterTransport : IDebugAdapterTransport
             WorkingDirectory = workingDirectory,
         };
         startInfo.ArgumentList.Add("--interpreter=vscode");
+
+        // 排障开关：只在显式设置时加 --log，正常路径不产生额外磁盘写入。
+        var logPath = Environment.GetEnvironmentVariable(NetCoreDbgLocator.LogEnvironmentVariable);
+        if (!string.IsNullOrWhiteSpace(logPath))
+        {
+            startInfo.ArgumentList.Add($"--log={logPath}");
+        }
+
         if (environment is not null)
         {
             foreach (var (key, value) in environment)

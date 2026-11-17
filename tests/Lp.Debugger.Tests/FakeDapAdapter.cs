@@ -55,6 +55,12 @@ internal sealed class FakeDapAdapter : IDebugAdapterTransport
 
     public List<string> Commands { get; } = new();
 
+    /// <summary>
+    /// 让 <c>configurationDone</c> 以失败响应返回，用于验证失败信息是否把
+    /// 「只有一行 0x80004005」翻译成可执行的下一步。
+    /// </summary>
+    public string? ConfigurationDoneFailure { get; init; }
+
     public void Start() => _loop = Task.Run(() => RunAsync(_cts.Token));
 
     public void Kill()
@@ -135,6 +141,13 @@ internal sealed class FakeDapAdapter : IDebugAdapterTransport
                 await RespondBreakpointsAsync(requestSequence, cancellationToken).ConfigureAwait(false);
                 break;
             case "configurationDone":
+                if (ConfigurationDoneFailure is { } failure)
+                {
+                    await RespondFailureAsync(requestSequence, command, failure, cancellationToken)
+                        .ConfigureAwait(false);
+                    break;
+                }
+
                 await RespondAsync(requestSequence, command, null, cancellationToken).ConfigureAwait(false);
                 await SendStoppedAsync("breakpoint", cancellationToken).ConfigureAwait(false);
                 break;
@@ -306,6 +319,25 @@ internal sealed class FakeDapAdapter : IDebugAdapterTransport
         {
             response["body"] = body;
         }
+
+        return WriteAsync(response, cancellationToken);
+    }
+
+    private Task RespondFailureAsync(
+        int? requestSequence,
+        string command,
+        string message,
+        CancellationToken cancellationToken)
+    {
+        var response = new JsonObject
+        {
+            ["seq"] = ++_sequence,
+            ["type"] = "response",
+            ["request_seq"] = requestSequence,
+            ["success"] = false,
+            ["command"] = command,
+            ["message"] = message,
+        };
 
         return WriteAsync(response, cancellationToken);
     }

@@ -70,9 +70,11 @@ param(
     [switch]$SkipSmoke
 )
 
-# 体积口径按形态分开：自包含自带运行时，拿框架依赖的 90 MB 去卡它没有意义。
-if ($MaxMegabytes -le 0) { $MaxMegabytes = if ($SelfContained) { 200 } else { 90 } }
-if ($MaxFiles -le 0) { $MaxFiles = if ($SelfContained) { 400 } else { 160 } }
+# 体积口径按形态分开：自包含自带运行时，拿框架依赖的上限去卡它没有意义。
+# 框架依赖的 100 MB / 170 文件已含随包调试器 netcoredbg（约 8.6 MB / 7 文件，官方 win64 zip）；
+# 不含它时实测 85.9 MB / 154 文件。上限不能再往回压，否则调试功能会被体积门禁逼掉。
+if ($MaxMegabytes -le 0) { $MaxMegabytes = if ($SelfContained) { 210 } else { 100 } }
+if ($MaxFiles -le 0) { $MaxFiles = if ($SelfContained) { 400 } else { 170 } }
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'release-common.ps1')
@@ -122,8 +124,8 @@ $files = $metrics.Files
 # 静态检查：符号与文档不该出现在用户包里（SkiaSharp/HarfBuzzSharp 的原生 pdb 是最大单项）。
 Add-SymbolFindings -Files $files -Errors $errors
 
-# 关键运行期文件：主程序 + 检查宿主（缺失时原生反汇编栏必然空白）。
-foreach ($required in 'Lp.Arc.exe', 'Lp.Arc.dll', 'Lp.Host.exe', 'Lp.Host.dll') {
+# 关键运行期文件：主程序 + 检查宿主（缺失时原生反汇编栏必然空白）+ 调试适配器（缺失时调试直接失败）。
+foreach ($required in 'Lp.Arc.exe', 'Lp.Arc.dll', 'Lp.Host.exe', 'Lp.Host.dll', 'netcoredbg\netcoredbg.exe') {
     if (-not (Test-Path (Join-Path $PublishDir $required))) {
         $errors.Add("Runtime payload missing: $required")
     }

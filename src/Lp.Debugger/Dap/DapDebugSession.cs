@@ -123,18 +123,55 @@ public sealed class DapDebugSession : IDebugSession
         }
         catch (Exception ex)
         {
+            // 先抓 stderr 再 stop：适配器的致命原因通常只写在 stderr 里，
+            // 只回一句 0x80004005 用户无从下手。
+            var standardError = _transport?.StandardError.Trim() ?? string.Empty;
             await StopCoreAsync().ConfigureAwait(false);
-            if (ex is DebugSessionException or OperationCanceledException)
+
+            if (ex is OperationCanceledException)
             {
                 throw;
             }
 
-            throw new DebugSessionException($"启动调试失败：{ex.Message}", ex)
+            if (ex is DebugSessionException sessionException)
+            {
+                if (string.IsNullOrEmpty(standardError))
+                {
+                    throw new DebugSessionException(
+                        WithAdapterHint(sessionException.Message),
+                        sessionException)
+                    {
+                        Code = sessionException.Code,
+                    };
+                }
+
+                throw new DebugSessionException(
+                    $"{WithAdapterHint(sessionException.Message)}{Environment.NewLine}适配器 stderr：{standardError}",
+                    sessionException)
+                {
+                    Code = sessionException.Code,
+                };
+            }
+
+            var detail = string.IsNullOrEmpty(standardError)
+                ? ex.Message
+                : $"{ex.Message}{Environment.NewLine}适配器 stderr：{standardError}";
+            throw new DebugSessionException($"启动调试失败：{detail}", ex)
             {
                 Code = DebugErrorCodes.InitializeFailed,
             };
         }
     }
+
+    /// <summary>
+    /// 适配器侧握手失败只剩十六进制号，补一句「下一步怎么办」。
+    /// 只在真的是 E_FAIL 时追加，协议层错误保持原样，避免每条报错都挂一段长文。
+    /// </summary>
+    private static string WithAdapterHint(string message) =>
+        message.Contains("0x80004005", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("E_FAIL", StringComparison.OrdinalIgnoreCase)
+            ? $"{message}{Environment.NewLine}{DebugMessages.AdapterStartFailedHint}"
+            : message;
 
     public Task<IReadOnlyList<DebugBreakpoint>> SetBreakpointsAsync(
         IReadOnlyList<BreakpointSpec> breakpoints,
@@ -448,7 +485,9 @@ public sealed class DapDebugSession : IDebugSession
             return factory(options);
         }
 
-        var adapterPath = NetCoreDbgLocator.Resolve(options.AdapterPath)
+        // 用 ResolveRunnable 而不是 Resolve：netcoredbg 在含非 ASCII 字符的目录里
+        // 会静默握手失败，这里顺手把适配器镜像到 ASCII 目录。
+        var adapterPath = NetCoreDbgLocator.ResolveRunnable(options.AdapterPath)
             ?? throw new DebugSessionException(NetCoreDbgLocator.MissingAdapterMessage)
             {
                 Code = DebugErrorCodes.AdapterNotFound,
@@ -485,6 +524,15 @@ public sealed class DapDebugSession : IDebugSession
             ["cwd"] = options.WorkingDirectory,
             ["stopAtEntry"] = false,
             ["justMyCode"] = false,
+            // netcoredbg 的 VSCode 协议实现会**无条件**读取 env（vscodeprotocol.cpp 里直接
+            // args["env"].get<...>()），缺键就抛 json out_of_range，launch 处理器整个异常退出：
+            // 目标进程根本没被创建，configurationDone 只能等到 5 秒超时后回 0x80004005。
+            // DAP 规范里 env 是可选的，所以这不是「严格校验」而是适配器的硬要求，必须显式给空对象。
+            // netcoredbg 的 VSCode 协议用 arguments.at("env") 读环境变量：DAP 规范里 env 可选，
+            // 缺键会抛 json out_of_range（被它内部 catch 成一行 LOGI 日志，不影响结果）。
+            // 显式给空对象，让 trace 里不再出现这条噪声；不要顺手塞进本进程环境——
+            // 适配器自己会合并父进程环境，多塞一份反而会把我们的变量泄进被调试查询。
+            ["env"] = new JsonObject(),
         };
     }
 

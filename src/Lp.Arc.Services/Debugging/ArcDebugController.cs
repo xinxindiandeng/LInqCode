@@ -17,10 +17,6 @@ namespace Lp.Arc.Services.Debugging;
 public sealed class ArcDebugController : ObservableObject, IDisposable
 {
     private const int OutputLimit = 200_000;
-    private const string MissingAdapterMessage =
-        "未找到 netcoredbg 调试适配器。请将 netcoredbg 解压到程序目录的 netcoredbg 子目录（保留 LICENSE 与 dbgshim.dll），"
-        + "或设置环境变量 LP_NETCOREDBG_PATH 指向 netcoredbg 可执行文件；"
-        + "也会自动尝试 VS Code / Trae / Cursor 等编辑器扩展内置的 netcoredbg。";
 
     private readonly IDebugSessionFactory? _factory;
     private readonly Action<Action> _post;
@@ -215,7 +211,7 @@ public sealed class ArcDebugController : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(options);
         if (_factory is null)
         {
-            throw new DebugSessionException(MissingAdapterMessage) { Code = DebugErrorCodes.AdapterNotFound };
+            throw new DebugSessionException(DebugMessages.NetCoreDbgMissing) { Code = DebugErrorCodes.AdapterNotFound };
         }
 
         await StopAsync().ConfigureAwait(true);

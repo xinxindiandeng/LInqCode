@@ -307,7 +307,7 @@ public sealed class DebuggerViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(options);
         if (_factory is null)
         {
-            throw new DebugSessionException(NetCoreDbgMissingMessage) { Code = DebugErrorCodes.AdapterNotFound };
+            throw new DebugSessionException(DebugMessages.NetCoreDbgMissing) { Code = DebugErrorCodes.AdapterNotFound };
         }
 
         await StopAsync().ConfigureAwait(true);
@@ -840,11 +840,6 @@ public sealed class DebuggerViewModel : ObservableObject, IDisposable
 
         dispatcher.BeginInvoke(new Action(() => _ = action()));
     }
-
-    private const string NetCoreDbgMissingMessage =
-        "未找到 netcoredbg 调试适配器。请将 netcoredbg 解压到程序目录的 netcoredbg 子目录（保留 LICENSE 与 dbgshim.dll），"
-        + "或设置环境变量 LP_NETCOREDBG_PATH 指向 netcoredbg 可执行文件；"
-        + "也会自动尝试 VS Code / Trae / Cursor 等编辑器扩展内置的 netcoredbg。";
 }
 
 public sealed class DebugFrameItem

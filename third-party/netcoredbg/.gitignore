@@ -1,0 +1,6 @@
+# netcoredbg 二进制由 scripts/fetch-netcoredbg.ps1 下载，不入库。
+# 只保留说明、许可证与本忽略文件；构建时 Directory.Build.targets 会把它复制到前端输出目录。
+*
+!README.md
+!LICENSE
+!.gitignore
