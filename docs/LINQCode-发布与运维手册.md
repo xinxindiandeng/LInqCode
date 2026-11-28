@@ -56,8 +56,8 @@ pwsh scripts/release.ps1 -Channel beta -MinVersion 0.1.0            # 预览通�
 - 用户包不得包含：`*.pdb`、`*.xml`、上游示例归档/整理文档（`samples/示例库导出.zip`、`samples/示例整理.md`）、程序根目录的 `plugin.json`。
 - 示例插件必须发布为 `plugins/<插件ID>/<入口程序集>.dll` 与 `plugins/<插件ID>/plugin.json`。
 - 发布两种形态，共用一条流水线：
-  - **精简包（默认）**：解压后（框架依赖）**≤ 45 MB、≤ 115 个文件**；不含转换示例库。
-  - **完整包**：`-IncludeSampleLibrary` 构建，**≤ 46 MB、≤ 470 个文件**；内嵌转换示例库。
+  - **精简包（默认）**：解压后（框架依赖）**≤ 55 MB、≤ 125 个文件**；不含转换示例库，但含随包分发的 `netcoredbg` 调试适配器（约 8.4 MB / 8 文件）。
+  - **完整包**：`-IncludeSampleLibrary` 构建，**≤ 56 MB、≤ 480 个文件**；内嵌转换示例库。
   - 转换示例库同时单独产出 `artifacts/portable/LinqCode-<ver>-sample-library.zip`，精简包用户解压到安装根目录即可启用。
 - 包内关键运行期文件必须存在：`LinqCode.Host.exe`、`WebView2Loader.dll`、Roslyn/EF Core/SqlClient/反编译程序集、`tools/LinqCode.InstructionAssistant/LinqCode.InstructionAssistant.exe`。
 - 打包与门禁统一走 `scripts/release.ps1`（两个前端）或 `scripts/package-release.ps1`（仅 WPF）。

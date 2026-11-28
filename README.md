@@ -53,7 +53,7 @@ pwsh scripts/release.ps1 -UpdateBaseUrl https://dl.example.com/lp   # 清单里�
 
 | 前端 | 单独命令 | 基线（框架依赖） |
 |---|---|---|
-| WPF（`LinqCode.App`） | `pwsh scripts/package-release.ps1` | 43 MB / 115 文件（门禁 ≤ 45 MB / 118） |
+| WPF（`LinqCode.App`） | `pwsh scripts/package-release.ps1` | 51.6 MB / 120 文件（门禁 ≤ 55 MB / 125，含 netcoredbg 适配器） |
 | Avalonia（`LinqCode.Arc`） | `pwsh scripts/package-arc.ps1` | 85.93 MB / 154 文件（门禁 ≤ 90 MB / 160） |
 | Avalonia 离线包 | `pwsh scripts/package-arc.ps1 -SelfContained` | 164.43 MB / 343 文件（门禁 ≤ 200 MB / 400） |
 | Arc Linux / macOS | `pwsh scripts/package-arc.ps1 -Runtime linux-x64`（`linux-arm64` / `osx-x64` / `osx-arm64` 同理） | 与 win-x64 同口径；只跑静态门禁，宿主按目标 RID 重新构建 |

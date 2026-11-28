@@ -8,6 +8,7 @@
       "linqcode.localization": {
         "type": "Project"
       }
-    }
+    },
+    "net10.0-windows7.0/win-x64": {}
   }
 }

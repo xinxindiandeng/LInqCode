@@ -509,7 +509,9 @@ function Test-UpdateManifestGate {
 
     # 篡改：改动 notes 的一个字符。签名覆盖 notes，所以必然验签失败。
     $tamperedPath = Join-Path $WorkDir 'update-check-tampered.json'
-    $tampered = Get-Content $ManifestPath -Raw | ConvertFrom-Json
+    # PS 7.5+ 的 ConvertFrom-Json 会把 ISO 时间串自动转成 DateTime，[string] 再转回来就是
+    # 本地化格式，签名负载逐字节不一致。这里固定按字符串读，和 C# 侧保持一致。
+    $tampered = Get-Content $ManifestPath -Raw | ConvertFrom-Json -DateKind String
     $tampered.notes = "$($tampered.notes)×"
     $tampered | ConvertTo-Json -Depth 4 | Set-Content $tamperedPath -Encoding UTF8
 
@@ -563,7 +565,8 @@ function Assert-UpdateManifestSignature {
     if (-not (Test-Path $ManifestPath)) { return 'Update manifest was not produced.' }
     if (-not (Test-Path $PublicKeyPath)) { return "Update public key missing: $PublicKeyPath" }
 
-    $manifest = Get-Content $ManifestPath -Raw | ConvertFrom-Json
+    # 同 Test-UpdateManifestGate：时间字段必须按字符串读，否则签名负载被本地化格式污染。
+    $manifest = Get-Content $ManifestPath -Raw | ConvertFrom-Json -DateKind String
     $payload = 'lp-update-manifest-v2' + "`n" +
         (Format-UpdateField ([string]$manifest.version)) +
         (Format-UpdateField ([string]$manifest.channel)) +

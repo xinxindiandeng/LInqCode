@@ -19,7 +19,8 @@ The publish output is checked against the release gates:
   * runtime payload present (LinqCode.Host.exe, WebView2Loader.dll, Roslyn, EF Core,
     SqlClient, decompiler, sample plugin, instruction assistant tool)
   * samples/示例库 present only in full mode
-  * slim: size <= 45 MB, files <= 115; full: size <= 46 MB, files <= 470
+  * slim: size <= 55 MB, files <= 125; full: size <= 56 MB, files <= 480
+    (the slim envelope includes the bundled netcoredbg adapter, ~8.4 MB / 8 files)
 
 Packaging runs only after every gate is green; a failed build must not leave a
 zip that someone could mistake for a release.
@@ -54,8 +55,8 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $artifactsRoot = Join-Path $repoRoot 'artifacts'
 $mode = if ($IncludeSampleLibrary) { 'full' } else { 'slim' }
-if ($MaxMegabytes -le 0) { $MaxMegabytes = if ($IncludeSampleLibrary) { 46 } else { 45 } }
-if ($MaxFiles -le 0) { $MaxFiles = if ($IncludeSampleLibrary) { 470 } else { 118 } }
+if ($MaxMegabytes -le 0) { $MaxMegabytes = if ($IncludeSampleLibrary) { 56 } else { 55 } }
+if ($MaxFiles -le 0) { $MaxFiles = if ($IncludeSampleLibrary) { 480 } else { 125 } }
 
 $Version = Resolve-LpVersion -RepoRoot $repoRoot -Version $Version
 $publishDir = Join-Path $artifactsRoot "publish\LinqCode.App\release_$Runtime"
