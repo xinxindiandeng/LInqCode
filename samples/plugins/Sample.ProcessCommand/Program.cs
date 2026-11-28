@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
-using Lp.Protocol.Plugins;
-using Lp.Protocol.Rpc;
+using LinqCode.Protocol.Plugins;
+using LinqCode.Protocol.Rpc;
 using Sample.ProcessCommand;
 
 // 进程插件示例：宿主用 --pipe / --token 启动本程序，双方通过命名管道上的
-// JSON-RPC 通信。程序只依赖 Lp.Protocol，不引用任何宿主实现。
+// JSON-RPC 通信。程序只依赖 LinqCode.Protocol，不引用任何宿主实现。
 var pipeName = GetArgument(PluginRpcConstants.PipeArgument);
 var token = GetArgument(PluginRpcConstants.TokenArgument);
 if (string.IsNullOrEmpty(pipeName) || string.IsNullOrEmpty(token))

@@ -1,6 +1,6 @@
-using Lp.Abstractions.Connections;
-using Lp.Abstractions.Plugins;
-using Lp.Extensibility;
+using LinqCode.Abstractions.Connections;
+using LinqCode.Abstractions.Plugins;
+using LinqCode.Extensibility;
 
 namespace TestPlugins;
 
@@ -198,7 +198,7 @@ public sealed class DriverPlugin : IPlugin
     {
         public override string Name => "Test Driver";
 
-        public override string Author => "Lp.Tests";
+        public override string Author => "LinqCode.Tests";
 
         public override string GetConnectionDescription(IConnectionInfo cxInfo) => cxInfo.Name;
 
@@ -229,9 +229,9 @@ public sealed class RendererLanguagePlugin : IPlugin
     {
         public string Id => "test.renderer";
 
-        public bool CanRender(Lp.Core.Results.ObjectNode node) => false;
+        public bool CanRender(LinqCode.Core.Results.ObjectNode node) => false;
 
-        public string Render(Lp.Core.Results.ObjectNode node) => string.Empty;
+        public string Render(LinqCode.Core.Results.ObjectNode node) => string.Empty;
     }
 
     private sealed class TestLanguage : ILanguageProvider

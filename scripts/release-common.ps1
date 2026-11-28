@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 发布流水线共用件：版本、体积口径、便携包、符号包、NOTICE、SBOM。
 
@@ -114,7 +114,7 @@ function New-SymbolBundle {
     为发布负载收托管符号，单独成包（不随用户包分发）。
     .DESCRIPTION
     按负载里的每个 *.dll 反查 pdb，而不是「拷某个目录下的全部 pdb」：
-      * 单个工程的 bin 目录收不齐依赖的符号（实测 Lp.App 的 bin 有 104 个 dll、1 个 pdb），
+      * 单个工程的 bin 目录收不齐依赖的符号（实测 LinqCode.App 的 bin 有 104 个 dll、1 个 pdb），
         旧写法只按 pivot 扫 artifacts/bin 又会把测试工程的 pdb 一起装进去；
       * 反查得到的集合正好等于「发出去的程序集」，一个不多一个不少。
     目录结构按负载的相对路径保留，避免 zh-Hans 下的资源 pdb 与根目录同名互相覆盖。
@@ -191,7 +191,7 @@ function New-SampleLibraryZip {
     if (-not (Test-Path $source)) { return $null }
 
     New-Item $OutRoot -ItemType Directory -Force | Out-Null
-    $zip = Join-Path $OutRoot "Lp-$Version-sample-library.zip"
+    $zip = Join-Path $OutRoot "LinqCode-$Version-sample-library.zip"
     if (Test-Path $zip) { Remove-Item $zip -Force }
 
     $sourceRoot = (Resolve-Path -LiteralPath $source).Path
@@ -323,7 +323,7 @@ function Write-ReleaseDescriptor {
 # ---------------------------------------------------------------------------
 # 更新清单
 #
-# 客户端（Lp.Core.Updates）与脚本必须生成**逐字节相同**的签名负载，否则清单
+# 客户端（LinqCode.Core.Updates）与脚本必须生成**逐字节相同**的签名负载，否则清单
 # 永远验不过。负载格式见 UpdateManifestSignature 的注释：
 #   lp-update-manifest-v2\n<len>:<value>\n × 8（version/channel/url/sha256/notes/minVersion/publishedAt/expiresAt）
 # 长度按 UTF-16 码元（C# 的 string.Length == PowerShell 的 .Length），\r 两端都剔除。
@@ -408,6 +408,7 @@ function New-UpdateManifest {
         [Parameter(Mandatory)][string]$UpdateBaseUrl,
         [Parameter(Mandatory)][string]$PrivateKeyPem,
         [Parameter(Mandatory)][string]$OutFile,
+        [string]$GitHubRepo,
         [string]$Notes = '',
         [string]$MinVersion,
         [ValidateRange(1, 3650)][int]$ValidDays = 30
@@ -417,7 +418,16 @@ function New-UpdateManifest {
 
     $sha256 = (Get-FileHash $PackagePath -Algorithm SHA256).Hash.ToLowerInvariant()
     $fileName = Split-Path -Leaf $PackagePath
-    $url = ($UpdateBaseUrl.TrimEnd('/')) + '/' + $Channel + '/' + $fileName
+    if ($GitHubRepo) {
+        # 开源发布走 GitHub Releases：标签固定 v<版本>，包作为该 Release 的资产上传。
+        if ($GitHubRepo -notmatch '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$') {
+            throw "GitHubRepo must be owner/repo: $GitHubRepo"
+        }
+        $url = "https://github.com/$GitHubRepo/releases/download/v$Version/$fileName"
+    }
+    else {
+        $url = ($UpdateBaseUrl.TrimEnd('/')) + '/' + $Channel + '/' + $fileName
+    }
 
     $now = (Get-Date).ToUniversalTime()
     $publishedAt = $now.ToString('o')

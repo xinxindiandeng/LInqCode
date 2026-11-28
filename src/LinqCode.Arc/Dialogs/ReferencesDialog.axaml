@@ -1,0 +1,160 @@
+<Window x:Class="LinqCode.Arc.Dialogs.ReferencesDialog"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:LinqCode.Arc.Localization"
+        x:CompileBindings="False"
+        Title="{loc:Loc Dialog.References.Title}"
+        Width="880"
+        Height="560"
+        MinWidth="720"
+        MinHeight="440"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource ForegroundBrush}"
+        FontFamily="{DynamicResource UiFontFamily}"
+        FontSize="12">
+  <Grid Margin="18,14">
+    <!-- 行定义写成元素：字符串写法在运行期会丢掉星号行，编辑器区曾被压成 5px。 -->
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <TextBlock Text="{loc:Loc Dialog.References.AssembliesHint}"
+               FontSize="11"
+               Foreground="{DynamicResource MutedForegroundBrush}" />
+
+    <Grid Grid.Row="1" Margin="0,10,0,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="16" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <!-- 左：程序集引用 -->
+      <Grid Grid.Column="0">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="{loc:Loc Dialog.References.Assemblies}" FontWeight="SemiBold" />
+
+        <Border Grid.Row="1"
+                Margin="0,6,0,0"
+                Background="{DynamicResource PanelBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+          <ListBox x:Name="ReferenceList"
+                   Background="Transparent"
+                   BorderThickness="0">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <TextBlock Text="{Binding Path}"
+                             FontFamily="{DynamicResource MonoFontFamily}"
+                             TextTrimming="CharacterEllipsis"
+                             VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1"
+                             Text="{loc:Loc Dialog.References.NotFound}"
+                             Foreground="{DynamicResource ErrorBrush}"
+                             IsVisible="{Binding Missing}"
+                             FontSize="11"
+                             VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Border>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+          <Button Content="{loc:Loc Dialog.References.Add}"
+                  Classes="dialog"
+                  Click="OnAddReferenceClick" />
+          <Button Content="{loc:Loc Dialog.References.Remove}"
+                  Classes="dialog"
+                  Click="OnRemoveReferenceClick" />
+        </StackPanel>
+      </Grid>
+
+      <!-- 右：命名空间导入 / 排除 -->
+      <Grid Grid.Column="2">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="{loc:Loc Dialog.References.Namespaces}" FontWeight="SemiBold" />
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,6,0,0">
+          <TextBox x:Name="NamespaceBox"
+                   PlaceholderText="{loc:Loc Dialog.References.NamespacesHint}"
+                   KeyDown="OnNamespaceKeyDown" />
+          <Button Grid.Column="1"
+                  Content="{loc:Loc Dialog.References.AddNamespace}"
+                  Classes="dialog"
+                  Click="OnAddNamespaceClick" />
+        </Grid>
+
+        <Border Grid.Row="2"
+                Margin="0,6,0,0"
+                Background="{DynamicResource PanelBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+          <ListBox x:Name="NamespaceList"
+                   Background="Transparent"
+                   BorderThickness="0"
+                   DoubleTapped="OnNamespaceDoubleTapped" />
+        </Border>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" Margin="0,8,0,10">
+          <Button Content="{loc:Loc Dialog.References.Remove}"
+                  Classes="dialog"
+                  Click="OnRemoveNamespaceClick" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="4" Text="{loc:Loc Dialog.References.Excluded}" FontWeight="SemiBold" />
+
+        <Border Grid.Row="5"
+                Margin="0,6,0,0"
+                Background="{DynamicResource PanelBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+          <ListBox x:Name="ExcludedList"
+                   Background="Transparent"
+                   BorderThickness="0"
+                   DoubleTapped="OnExcludedDoubleTapped" />
+        </Border>
+      </Grid>
+    </Grid>
+
+    <TextBlock x:Name="StatusText"
+               Grid.Row="2"
+               Margin="0,10,0,0"
+               TextWrapping="Wrap"
+               FontSize="11"
+               Foreground="{DynamicResource MutedForegroundBrush}" />
+
+    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
+      <Button Content="{loc:Loc Dialog.Cancel}"
+              Classes="dialog"
+              IsCancel="True"
+              Click="OnCancelClick" />
+      <Button Content="{loc:Loc Dialog.Confirm}"
+              Classes="dialogAccent"
+              IsDefault="True"
+              Click="OnOkClick" />
+    </StackPanel>
+  </Grid>
+</Window>

@@ -1,8 +1,8 @@
 # ADR-0009 MCP HTTP 端点守卫：字符串校验 + 接受 DNS 重绑定残余风险
 
 > 状态：已接受（含明确已知限制） · 影响阶段：M8 / M4（AI 助手） · 日期：2026-11-14
-> 相关代码：`src/Lp.AI/Mcp/McpEndpointGuard.cs`、`src/Lp.AI/Mcp/McpConnection.cs`
-> 相关文档：`LINQPad复刻-安全与隐私规范.md` §5.1（已知限制）
+> 相关代码：`src/LinqCode.AI/Mcp/McpEndpointGuard.cs`、`src/LinqCode.AI/Mcp/McpConnection.cs`
+> 相关文档：`LINQCode-安全与隐私规范.md` §5.1（已知限制）
 
 ## 背景
 

@@ -1,0 +1,234 @@
+<Window x:Class="LinqCode.Arc.Shell.InstructionAssistantWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:instructions="using:LinqCode.Arc.Services.Instructions"
+        xmlns:loc="using:LinqCode.Arc.Localization"
+        Title="{loc:Loc Key=InstructionAssistant.WindowTitle}"
+        Width="860"
+        Height="620"
+        MinWidth="660"
+        MinHeight="440"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource ForegroundBrush}"
+        FontFamily="{DynamicResource UiFontFamily}"
+        FontSize="12">
+    <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="12">
+        <Grid ColumnDefinitions="*,Auto">
+            <TextBox x:Name="SearchBox"
+                     Height="32"
+                     VerticalContentAlignment="Center"
+                     PlaceholderText="{loc:Loc Key=InstructionAssistant.SearchHint}"
+                     TextChanged="OnSearchChanged" />
+            <ComboBox x:Name="SetBox"
+                      Grid.Column="1"
+                      Width="118"
+                      Height="32"
+                      Margin="10,0,0,0"
+                      SelectionChanged="OnFilterChanged" />
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnDefinitions="280,12,*">
+            <Border Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6">
+                <Panel>
+                    <ListBox x:Name="ResultList"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Padding="2"
+                             SelectionChanged="OnSelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="instructions:ArcInstruction">
+                                <StackPanel Margin="4,3" Spacing="1">
+                                    <TextBlock Text="{Binding Mnemonic}"
+                                               FontFamily="{DynamicResource MonoFontFamily}"
+                                               FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Text="{Binding SetLabel}"
+                                                   FontSize="10"
+                                                   FontFamily="{DynamicResource MonoFontFamily}"
+                                                   Foreground="{DynamicResource MutedForegroundBrush}" />
+                                        <TextBlock Text="{Binding Category}"
+                                                   FontSize="11"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource MutedForegroundBrush}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock x:Name="EmptyHint"
+                               Text="{loc:Loc Key=InstructionAssistant.Empty}"
+                               IsVisible="False"
+                               IsHitTestVisible="False"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource MutedForegroundBrush}"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               Margin="18" />
+                </Panel>
+            </Border>
+
+            <Border Grid.Column="2"
+                    Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6">
+                <Grid RowDefinitions="*,Auto">
+                    <Panel>
+                        <ScrollViewer x:Name="DetailScroll"
+                                      IsVisible="False"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      Padding="16,14">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <TextBlock x:Name="MnemonicText"
+                                               FontFamily="{DynamicResource MonoFontFamily}"
+                                               FontSize="20"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center" />
+                                    <Border Padding="6,2"
+                                            VerticalAlignment="Center"
+                                            Background="{DynamicResource PanelAltBrush}"
+                                            BorderBrush="{DynamicResource BorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="3">
+                                        <TextBlock x:Name="SetText"
+                                                   FontFamily="{DynamicResource MonoFontFamily}"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource MutedForegroundBrush}" />
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock x:Name="CategoryText"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource MutedForegroundBrush}" />
+                                <TextBlock x:Name="SummaryText"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           TextWrapping="Wrap" />
+                                <TextBlock x:Name="DescriptionText"
+                                           TextWrapping="Wrap"
+                                           LineHeight="19" />
+
+                                <TextBlock Text="{loc:Loc Key=InstructionAssistant.Syntax}" FontSize="11"
+                                           Foreground="{DynamicResource MutedForegroundBrush}"
+                                           Margin="0,8,0,0" />
+                                <Border Background="{DynamicResource PanelAltBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="4"
+                                        Padding="10,8">
+                                    <SelectableTextBlock x:Name="SyntaxText"
+                                                         FontFamily="{DynamicResource MonoFontFamily}"
+                                                         TextWrapping="Wrap" />
+                                </Border>
+
+                                <TextBlock Text="{loc:Loc Key=InstructionAssistant.Example}" FontSize="11"
+                                           Foreground="{DynamicResource MutedForegroundBrush}"
+                                           Margin="0,8,0,0" />
+                                <Border Background="{DynamicResource PanelAltBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="4"
+                                        Padding="4">
+                                    <TextBox x:Name="ExampleText"
+                                             IsReadOnly="True"
+                                             AcceptsReturn="True"
+                                             FontFamily="{DynamicResource MonoFontFamily}"
+                                             FontSize="12"
+                                             MinHeight="56"
+                                             MaxHeight="220"
+                                             Background="Transparent"
+                                             BorderThickness="0"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                             ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                                </Border>
+
+                                <TextBlock Text="{loc:Loc Key=InstructionAssistant.Pseudocode}" FontSize="11"
+                                           Foreground="{DynamicResource MutedForegroundBrush}"
+                                           Margin="0,8,0,0" />
+                                <Border Background="{DynamicResource PanelAltBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="4"
+                                        Padding="10,8">
+                                    <SelectableTextBlock x:Name="PseudocodeText"
+                                                         FontFamily="{DynamicResource MonoFontFamily}"
+                                                         TextWrapping="Wrap" />
+                                </Border>
+
+                                <StackPanel x:Name="WalkthroughPanel" Spacing="5">
+                                    <TextBlock Text="{loc:Loc Key=InstructionAssistant.Walkthrough}" FontSize="11"
+                                               Foreground="{DynamicResource MutedForegroundBrush}"
+                                               Margin="0,8,0,0" />
+                                    <ItemsControl x:Name="WalkthroughList">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="instructions:ArcInstructionLine">
+                                                <StackPanel Margin="0,0,0,6" Spacing="1">
+                                                    <TextBlock Text="{Binding Code}"
+                                                               FontFamily="{DynamicResource MonoFontFamily}"
+                                                               TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding Explanation}"
+                                                               FontSize="11"
+                                                               TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource MutedForegroundBrush}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+
+                                <StackPanel x:Name="NotesPanel" Spacing="4">
+                                    <TextBlock Text="{loc:Loc Key=InstructionAssistant.Notes}" FontSize="11"
+                                               Foreground="{DynamicResource MutedForegroundBrush}"
+                                               Margin="0,8,0,0" />
+                                    <SelectableTextBlock x:Name="NotesText" TextWrapping="Wrap" />
+                                </StackPanel>
+
+                                <StackPanel x:Name="AliasesPanel" Spacing="4">
+                                    <TextBlock Text="{loc:Loc Key=InstructionAssistant.Aliases}" FontSize="11"
+                                               Foreground="{DynamicResource MutedForegroundBrush}"
+                                               Margin="0,8,0,0" />
+                                    <SelectableTextBlock x:Name="AliasesText" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <TextBlock x:Name="EmptyDetail"
+                                   Text="{loc:Loc Key=InstructionAssistant.EmptyDetail}"
+                                   IsHitTestVisible="False"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource MutedForegroundBrush}"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   Margin="28" />
+                    </Panel>
+
+                    <Border Grid.Row="1"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="0,1,0,0"
+                            Padding="12,8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock x:Name="StatusText"
+                                       VerticalAlignment="Center"
+                                       FontSize="11"
+                                       Foreground="{DynamicResource MutedForegroundBrush}" />
+                            <Button Grid.Column="1"
+                                    x:Name="CopyExampleButton"
+                                    Content="{loc:Loc Key=InstructionAssistant.CopyExample}"
+                                    Classes="dialog"
+                                    Click="OnCopyExampleClick" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

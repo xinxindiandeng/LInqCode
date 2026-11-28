@@ -1,0 +1,12 @@
+# 文本文件按平台原生换行检出，仓库内统一 LF；二进制文件不做转换。
+* text=auto
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.snk binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.zip binary
+*.dll binary
+*.exe binary
+*.pdb binary

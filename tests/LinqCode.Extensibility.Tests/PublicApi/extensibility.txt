@@ -1,0 +1,155 @@
+abstract class LinqCode.Extensibility.DataContextDriver
+  public abstract System.String Author { get; }
+  public abstract System.String GetConnectionDescription(LinqCode.Abstractions.Connections.IConnectionInfo cxInfo)
+  public abstract System.String Name { get; }
+  public virtual LinqCode.Extensibility.ICustomMemberProvider GetCustomDisplayMemberProvider(System.Object obj)
+  public virtual System.Boolean ShowConnectionDialog(LinqCode.Abstractions.Connections.IConnectionInfo cxInfo, LinqCode.Abstractions.Connections.ConnectionDialogOptions options)
+  public virtual System.Boolean TestConnection(LinqCode.Abstractions.Connections.IConnectionInfo cxInfo)
+  public virtual System.Collections.Generic.IEnumerable<System.String> GetAssembliesToAdd(LinqCode.Abstractions.Connections.IConnectionInfo cxInfo)
+  public virtual System.Collections.Generic.IEnumerable<System.String> GetNamespacesToAdd(LinqCode.Abstractions.Connections.IConnectionInfo cxInfo)
+  public virtual System.Collections.Generic.IEnumerable<System.String> GetNamespacesToRemove(LinqCode.Abstractions.Connections.IConnectionInfo cxInfo)
+  public virtual System.Object CreateContext(LinqCode.Abstractions.Connections.IConnectionInfo cxInfo, LinqCode.Extensibility.QueryExecutionManager mgr)
+  public virtual System.Version Version { get; }
+  public virtual System.Void InitializeContext(LinqCode.Abstractions.Connections.IConnectionInfo cxInfo, System.Object context, LinqCode.Extensibility.QueryExecutionManager mgr)
+  public virtual System.Void OnQueryFinishing(LinqCode.Abstractions.Connections.IConnectionInfo cxInfo, System.Object context, LinqCode.Extensibility.QueryExecutionManager mgr)
+  public virtual System.Void PreprocessObjectToWrite(System.Object& obj, LinqCode.Extensibility.ObjectGraphInfo info)
+  public virtual System.Void TearDownContext(LinqCode.Abstractions.Connections.IConnectionInfo cxInfo, System.Object context, LinqCode.Extensibility.QueryExecutionManager mgr)
+interface LinqCode.Extensibility.ICommandProvider
+  public abstract System.Collections.Generic.IEnumerable<LinqCode.Extensibility.PluginCommand> GetCommands()
+interface LinqCode.Extensibility.ICustomMemberProvider
+  public abstract System.Collections.Generic.IEnumerable<System.Object> GetValues()
+  public abstract System.Collections.Generic.IEnumerable<System.String> GetNames()
+  public abstract System.Collections.Generic.IEnumerable<System.Type> GetTypes()
+interface LinqCode.Extensibility.ILanguageProvider
+  public abstract LinqCode.Extensibility.ILexer CreateLexer()
+  public abstract LinqCode.Extensibility.LanguageCompileOptions GetCompileOptions()
+  public abstract System.Collections.Generic.IReadOnlyList<System.String> FileExtensions { get; }
+  public abstract System.String DisplayNameKey { get; }
+  public abstract System.String Id { get; }
+interface LinqCode.Extensibility.ILexer
+  public abstract System.Collections.Generic.IReadOnlyList<LinqCode.Extensibility.LexToken> Tokenize(System.String text)
+interface LinqCode.Extensibility.IPlugin
+  public abstract LinqCode.Extensibility.PluginMetadata Metadata { get; }
+  public abstract System.Threading.Tasks.ValueTask InitializeAsync(LinqCode.Extensibility.IPluginContext context, System.Threading.CancellationToken cancellationToken)
+  public abstract System.Threading.Tasks.ValueTask ShutdownAsync(System.Threading.CancellationToken cancellationToken)
+interface LinqCode.Extensibility.IPluginClipboard
+  public abstract System.String GetText()
+  public abstract System.Void SetText(System.String text)
+interface LinqCode.Extensibility.IPluginContext
+  public abstract LinqCode.Extensibility.IPluginClipboard Clipboard { get; }
+  public abstract LinqCode.Extensibility.IPluginFileSystem Files { get; }
+  public abstract LinqCode.Extensibility.IPluginHttpClient Http { get; }
+  public abstract LinqCode.Extensibility.IPluginLogger Logger { get; }
+  public abstract LinqCode.Extensibility.IPluginProcessHost Processes { get; }
+  public abstract LinqCode.Extensibility.IPluginSettings Settings { get; }
+  public abstract System.Boolean HasPermission(LinqCode.Abstractions.Plugins.PluginPermissions permission)
+  public abstract System.String DataFolder { get; }
+  public abstract System.String PluginId { get; }
+  public abstract System.String TempFolder { get; }
+  public abstract System.Version HostVersion { get; }
+  public abstract System.Void RegisterCommandProvider(LinqCode.Extensibility.ICommandProvider provider)
+  public abstract System.Void RegisterDataContextDriver(System.String id, System.Func<LinqCode.Extensibility.DataContextDriver> factory)
+  public abstract System.Void RegisterLanguageProvider(LinqCode.Extensibility.ILanguageProvider provider)
+  public abstract System.Void RegisterResultRenderer(LinqCode.Extensibility.IResultRenderer renderer)
+interface LinqCode.Extensibility.IPluginFileSystem
+  public abstract System.Boolean CanAccess(System.String fullPath)
+  public abstract System.Collections.Generic.IReadOnlyList<System.String> EnumerateFiles(System.String directory, System.String pattern, System.Boolean recursive)
+  public abstract System.String ReadAllText(System.String fullPath)
+  public abstract System.Threading.Tasks.Task WriteAllTextAsync(System.String fullPath, System.String contents, System.Threading.CancellationToken cancellationToken)
+  public abstract System.Threading.Tasks.Task<System.String> ReadAllTextAsync(System.String fullPath, System.Threading.CancellationToken cancellationToken)
+  public abstract System.Void WriteAllText(System.String fullPath, System.String contents)
+interface LinqCode.Extensibility.IPluginHttpClient
+  public abstract System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, System.Threading.CancellationToken cancellationToken)
+interface LinqCode.Extensibility.IPluginLogger
+  public abstract System.Void Debug(System.String message)
+  public abstract System.Void Info(System.String message)
+  public abstract System.Void LogError(System.String message, System.Exception exception)
+  public abstract System.Void Warn(System.String message, System.Exception exception)
+interface LinqCode.Extensibility.IPluginProcessHost
+  public abstract System.Threading.Tasks.Task<System.Int32> RunAsync(System.String fileName, System.Collections.Generic.IReadOnlyList<System.String> arguments, System.Threading.CancellationToken cancellationToken)
+interface LinqCode.Extensibility.IPluginSettings
+  public abstract System.String GetValue(System.String key)
+  public abstract System.Void Save()
+  public abstract System.Void SetValue(System.String key, System.String value)
+interface LinqCode.Extensibility.IResultRenderer
+  public abstract System.Boolean CanRender(LinqCode.Core.Results.ObjectNode node)
+  public abstract System.String Id { get; }
+  public abstract System.String Render(LinqCode.Core.Results.ObjectNode node)
+sealed class LinqCode.Extensibility.LanguageCompileOptions : System.IEquatable<LinqCode.Extensibility.LanguageCompileOptions>
+  public .ctor(System.String RoslynLanguage, System.Collections.Generic.IReadOnlyList<System.String> DefaultNamespaces)
+  public System.Collections.Generic.IReadOnlyList<System.String> DefaultNamespaces { get; init; }
+  public System.String RoslynLanguage { get; init; }
+  public System.Void Deconstruct(System.String& RoslynLanguage, System.Collections.Generic.IReadOnlyList<System.String>& DefaultNamespaces)
+  public override System.Boolean Equals(System.Object obj)
+  public override System.Int32 GetHashCode()
+  public override System.String ToString()
+  public static System.Boolean op_Equality(LinqCode.Extensibility.LanguageCompileOptions left, LinqCode.Extensibility.LanguageCompileOptions right)
+  public static System.Boolean op_Inequality(LinqCode.Extensibility.LanguageCompileOptions left, LinqCode.Extensibility.LanguageCompileOptions right)
+  public virtual System.Boolean Equals(LinqCode.Extensibility.LanguageCompileOptions other)
+struct LinqCode.Extensibility.LexToken : System.IEquatable<LinqCode.Extensibility.LexToken>
+  public .ctor(System.Int32 Start, System.Int32 Length, System.String Classification)
+  public System.Int32 Length { get; init; }
+  public System.Int32 Start { get; init; }
+  public System.String Classification { get; init; }
+  public System.Void Deconstruct(System.Int32& Start, System.Int32& Length, System.String& Classification)
+  public override System.Boolean Equals(System.Object obj)
+  public override System.Int32 GetHashCode()
+  public override System.String ToString()
+  public static System.Boolean op_Equality(LinqCode.Extensibility.LexToken left, LinqCode.Extensibility.LexToken right)
+  public static System.Boolean op_Inequality(LinqCode.Extensibility.LexToken left, LinqCode.Extensibility.LexToken right)
+  public virtual System.Boolean Equals(LinqCode.Extensibility.LexToken other)
+sealed class LinqCode.Extensibility.ObjectGraphInfo
+  public .ctor()
+  public System.Int32 Depth { get; init; }
+  public System.Int32 MaxDepth { get; init; }
+sealed class LinqCode.Extensibility.PluginCapabilityException : System.Exception, System.Runtime.Serialization.ISerializable
+  public .ctor(System.String code, System.String message)
+  public System.String Code { get; }
+sealed class LinqCode.Extensibility.PluginCommand : System.IEquatable<LinqCode.Extensibility.PluginCommand>
+  public .ctor(System.String Id, System.String TextKey, System.String DefaultGesture, System.Func<LinqCode.Extensibility.PluginCommandContext, System.Threading.CancellationToken, System.Threading.Tasks.Task> Execute)
+  public System.Func<LinqCode.Extensibility.PluginCommandContext, System.Threading.CancellationToken, System.Threading.Tasks.Task> Execute { get; init; }
+  public System.String DefaultGesture { get; init; }
+  public System.String Id { get; init; }
+  public System.String TextKey { get; init; }
+  public System.Void Deconstruct(System.String& Id, System.String& TextKey, System.String& DefaultGesture, System.Func<LinqCode.Extensibility.PluginCommandContext, System.Threading.CancellationToken, System.Threading.Tasks.Task>& Execute)
+  public override System.Boolean Equals(System.Object obj)
+  public override System.Int32 GetHashCode()
+  public override System.String ToString()
+  public static System.Boolean op_Equality(LinqCode.Extensibility.PluginCommand left, LinqCode.Extensibility.PluginCommand right)
+  public static System.Boolean op_Inequality(LinqCode.Extensibility.PluginCommand left, LinqCode.Extensibility.PluginCommand right)
+  public virtual System.Boolean Equals(LinqCode.Extensibility.PluginCommand other)
+sealed class LinqCode.Extensibility.PluginCommandContext : System.IEquatable<LinqCode.Extensibility.PluginCommandContext>
+  public .ctor(System.String CurrentFilePath, System.String CurrentScriptText, System.Func<System.String, System.Threading.CancellationToken, System.Threading.Tasks.Task> ReplaceScriptTextAsync)
+  public System.Func<System.String, System.Threading.CancellationToken, System.Threading.Tasks.Task> ReplaceScriptTextAsync { get; init; }
+  public System.String CurrentFilePath { get; init; }
+  public System.String CurrentScriptText { get; init; }
+  public System.Void Deconstruct(System.String& CurrentFilePath, System.String& CurrentScriptText, System.Func<System.String, System.Threading.CancellationToken, System.Threading.Tasks.Task>& ReplaceScriptTextAsync)
+  public override System.Boolean Equals(System.Object obj)
+  public override System.Int32 GetHashCode()
+  public override System.String ToString()
+  public static System.Boolean op_Equality(LinqCode.Extensibility.PluginCommandContext left, LinqCode.Extensibility.PluginCommandContext right)
+  public static System.Boolean op_Inequality(LinqCode.Extensibility.PluginCommandContext left, LinqCode.Extensibility.PluginCommandContext right)
+  public virtual System.Boolean Equals(LinqCode.Extensibility.PluginCommandContext other)
+sealed class LinqCode.Extensibility.PluginMetadata : System.IEquatable<LinqCode.Extensibility.PluginMetadata>
+  public .ctor(System.String Id, System.String Name, System.String Version, System.String ApiVersion, LinqCode.Abstractions.Plugins.PluginCapabilities Capabilities)
+  public LinqCode.Abstractions.Plugins.PluginCapabilities Capabilities { get; init; }
+  public System.String ApiVersion { get; init; }
+  public System.String Id { get; init; }
+  public System.String Name { get; init; }
+  public System.String Version { get; init; }
+  public System.Void Deconstruct(System.String& Id, System.String& Name, System.String& Version, System.String& ApiVersion, LinqCode.Abstractions.Plugins.PluginCapabilities& Capabilities)
+  public override System.Boolean Equals(System.Object obj)
+  public override System.Int32 GetHashCode()
+  public override System.String ToString()
+  public static System.Boolean op_Equality(LinqCode.Extensibility.PluginMetadata left, LinqCode.Extensibility.PluginMetadata right)
+  public static System.Boolean op_Inequality(LinqCode.Extensibility.PluginMetadata left, LinqCode.Extensibility.PluginMetadata right)
+  public virtual System.Boolean Equals(LinqCode.Extensibility.PluginMetadata other)
+sealed class LinqCode.Extensibility.PluginPermissionException : System.Exception, System.Runtime.Serialization.ISerializable
+  public .ctor(System.String permission, System.String message)
+  public System.String Permission { get; }
+sealed class LinqCode.Extensibility.QueryExecutionManager
+  public .ctor()
+  public System.Action<System.Object, System.String> Dump { get; init; }
+  public System.String ConnectionName { get; init; }
+  public System.Threading.CancellationToken CancellationToken { get; init; }
+  public System.Void Write(System.Object value, System.String title)

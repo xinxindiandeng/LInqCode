@@ -1,0 +1,215 @@
+using LinqCode.Abstractions.Execution;
+using LinqCode.Abstractions.Results;
+using LinqCode.Core.Charts;
+using LinqCode.Core.Results;
+
+namespace LinqCode.Runtime.Results;
+
+/// <summary>查询内的输出汇聚点：Dump 与控制台都写入同一条有序流。</summary>
+public sealed class ResultsWriter
+{
+    private static readonly AsyncLocal<ResultsWriter?> Ambient = new();
+
+    private readonly Action<ResultChunk> _emit;
+    private readonly HtmlResultsFormatter _html = new();
+    private readonly TextResultsFormatter _text = new();
+    private readonly ObjectNodeBuilder _builder = new();
+    private long _sequence;
+    private int _emitted;
+    private int _limitNotified;
+
+    public ResultsWriter(string queryId, Action<ResultChunk> emit, FormatOptions? formatOptions = null)
+    {
+        QueryId = queryId;
+        _emit = emit;
+        FormatOptions = formatOptions ?? FormatOptions.Default;
+        Limits = new BuildOptions
+        {
+            MaxDepth = FormatOptions.MaxDepth,
+            MaxElements = FormatOptions.MaxElements,
+            MaxStringLength = FormatOptions.MaxStringLength,
+        };
+    }
+
+    public static ResultsWriter? Current
+    {
+        get => Ambient.Value;
+        set => Ambient.Value = value;
+    }
+
+    public string QueryId { get; }
+
+    public FormatOptions FormatOptions { get; }
+
+    public BuildOptions Limits { get; }
+
+    /// <param name="toGrid">单次输出是否强制按数据网格渲染；<c>null</c> 表示跟随全局开关。</param>
+    /// <param name="sourceLine">调用方在脚本里的行号（<c>[CallerLineNumber]</c>）；「从编辑器滚动结果」用它定位。</param>
+    public void WriteObject(object? value, string? title = null, int? maxDepth = null, bool? toGrid = null, int? sourceLine = null)
+    {
+        if (value is null)
+        {
+            WriteScalar("null", title, sourceLine);
+            return;
+        }
+
+        var limits = maxDepth is { } depth
+            ? Limits with { MaxDepth = Math.Max(depth, 0) }
+            : Limits;
+        var node = _builder.Build(value, limits);
+        // 显式参数优先于菜单开关：脚本里写 Dump(toGrid: true) 就该出网格，不受当前勾选状态影响。
+        var grid = toGrid ?? ResultDisplayOptions.ToGrid;
+        var options = FormatOptions.ToGrid == grid ? FormatOptions : FormatOptions with { ToGrid = grid };
+        var html = _html.Format(node, options);
+        if (!string.IsNullOrEmpty(title))
+        {
+            html = "<div class=\"lp-title\">" + System.Net.WebUtility.HtmlEncode(title) + "</div>" + html;
+        }
+
+        Emit(new ResultChunk(
+            QueryId,
+            Interlocked.Increment(ref _sequence),
+            ResultPayloadKind.Html,
+            title,
+            _text.Format(node, options),
+            html,
+            null,
+            DateTimeOffset.Now,
+            SourceLine: sourceLine));
+    }
+
+    /// <summary>
+    /// 把单个值按 Dump 同一套规则（含标题外的一切格式化）转成结果区 HTML。
+    /// </summary>
+    /// <remarks>
+    /// 给 <c>Util.HorizontalRun</c> / <c>VerticalRun</c> 这类「组合输出」用：
+    /// 每个元素单独格式化再拼一层布局，与 <c>.Dump()</c> 出来的单元格长得一样，
+    /// 不为组合输出另写一套格式化。
+    /// </remarks>
+    public string FormatValue(object? value) =>
+        value is null
+            ? "<span class=\"lp-null\">null</span>"
+            : _html.Format(_builder.Build(value, Limits), FormatOptions);
+
+    public void WriteText(string text, string? title = null, int? sourceLine = null)
+    {
+        if (text.Length == 0)
+        {
+            return;
+        }
+
+        Emit(new ResultChunk(
+            QueryId,
+            Interlocked.Increment(ref _sequence),
+            ResultPayloadKind.Text,
+            title,
+            text,
+            null,
+            null,
+            DateTimeOffset.Now,
+            SourceLine: sourceLine));
+    }
+
+    /// <summary>
+    /// 原样输出一段 HTML（参考实现的 <c>Util.RawHtml</c>）。
+    /// </summary>
+    /// <remarks>
+    /// 与 Dump 产物的区别只在「谁负责转义」：这里信任调用方给的标记。
+    /// 与结果区渲染 HTML 块同一套信任边界 —— 脚本作者与查询代码同权限，不是外部内容。
+    /// </remarks>
+    public void WriteHtml(string html, string? title = null, int? sourceLine = null)
+    {
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            return;
+        }
+
+        Emit(new ResultChunk(
+            QueryId,
+            Interlocked.Increment(ref _sequence),
+            ResultPayloadKind.Html,
+            title,
+            null,
+            html,
+            null,
+            DateTimeOffset.Now,
+            SourceLine: sourceLine));
+    }
+
+    /// <summary>
+    /// 输出一张图表。数据已经规范化（空系列、NaN、无穷大都在 <see cref="ChartSpec.Normalize"/> 里处理），
+    /// 这里只负责编号与投递，不再碰绘图相关的东西。
+    /// </summary>
+    public void WriteChart(ChartSpec? spec, string? title = null)
+    {
+        var normalized = ChartSpec.Normalize(spec) with { Title = title ?? spec?.Title };
+        Emit(new ResultChunk(
+            QueryId,
+            Interlocked.Increment(ref _sequence),
+            ResultPayloadKind.Chart,
+            string.IsNullOrWhiteSpace(normalized.Title) ? null : normalized.Title,
+            null,
+            null,
+            null,
+            DateTimeOffset.Now,
+            Chart: normalized));
+    }
+
+    /// <summary>把查询期间真正执行的 SQL 文本送到结果页签的 SQL 面板。</summary>
+    public void WriteSql(string sql)    {
+        if (string.IsNullOrWhiteSpace(sql))
+        {
+            return;
+        }
+
+        Emit(new ResultChunk(
+            QueryId,
+            Interlocked.Increment(ref _sequence),
+            ResultPayloadKind.Sql,
+            null,
+            sql,
+            null,
+            null,
+            DateTimeOffset.Now));
+    }
+
+    public void WriteError(ErrorPayload error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        Emit(new ResultChunk(
+            QueryId,
+            Interlocked.Increment(ref _sequence),
+            ResultPayloadKind.Error,
+            null,
+            error.Message,
+            null,
+            error,
+            DateTimeOffset.Now));
+    }
+
+    private void WriteScalar(string text, string? title, int? sourceLine) =>
+        WriteText(text, title, sourceLine);
+
+    private void Emit(ResultChunk chunk)
+    {
+        if (Interlocked.Increment(ref _emitted) <= FormatOptions.MaxChunks)
+        {
+            _emit(chunk);
+            return;
+        }
+
+        // 只发一条截断提示，避免脚本死循环输出把宿主/UI 内存打爆。
+        if (Interlocked.Exchange(ref _limitNotified, 1) == 0)
+        {
+            _emit(new ResultChunk(
+                QueryId,
+                Interlocked.Increment(ref _sequence),
+                ResultPayloadKind.Text,
+                null,
+                $"[输出过多，仅保留前 {FormatOptions.MaxChunks} 条]",
+                null,
+                null,
+                DateTimeOffset.Now));
+        }
+    }
+}

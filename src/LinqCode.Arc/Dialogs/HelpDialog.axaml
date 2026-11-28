@@ -1,0 +1,56 @@
+<Window x:Class="LinqCode.Arc.Dialogs.HelpDialog"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:LinqCode.Arc.Localization"
+        xmlns:dialogs="using:LinqCode.Arc.Dialogs"
+        Title="{loc:Loc Dialog.Help.Title}"
+        Width="720"
+        Height="500"
+        MinWidth="560"
+        MinHeight="360"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource ForegroundBrush}"
+        FontFamily="{DynamicResource UiFontFamily}"
+        FontSize="12">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBox x:Name="SearchBox"
+                 Height="30"
+                 VerticalContentAlignment="Center"
+                 PlaceholderText="{loc:Loc Dialog.Help.SearchWatermark}"
+                 TextChanged="OnSearchChanged" />
+
+        <Grid Grid.Row="1" Margin="0,12,0,12" ColumnDefinitions="200,12,*">
+            <ListBox x:Name="TopicList" SelectionChanged="OnTopicChanged">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="dialogs:HelpEntry">
+                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <TextBox Grid.Column="2"
+                     x:Name="BodyBox"
+                     IsReadOnly="True"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     VerticalContentAlignment="Top" />
+        </Grid>
+
+        <Button Grid.Row="2"
+                Content="{loc:Loc Dialog.Ok}"
+                Classes="dialogAccent"
+                HorizontalAlignment="Right"
+                IsDefault="True"
+                IsCancel="True"
+                Click="OnCloseClick" />
+    </Grid>
+</Window>

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>LinqCode.InstructionAssistant</AssemblyName>
+    <RootNamespace>LinqCode.InstructionAssistant</RootNamespace>
+    <ApplicationIcon>..\LinqCode.UI\Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 独立工具只依赖指令数据与本地化，不引用主程序任何界面/服务。 -->
+    <ProjectReference Include="..\LinqCode.Core\LinqCode.Core.csproj" />
+    <ProjectReference Include="..\LinqCode.Localization\LinqCode.Localization.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="..\LinqCode.UI\Assets\app.ico" Link="Assets\app.ico" />
+  </ItemGroup>
+</Project>

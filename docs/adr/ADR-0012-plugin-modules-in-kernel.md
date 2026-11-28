@@ -1,24 +1,24 @@
 # ADR-0012 插件作为模块：描述符进内核，生命周期仍归插件宿主
 
 - 状态：已采纳（2026-11-15）
-- 关联：[插件规范](../LINQPad复刻-插件规范.md) §4.6、[内核组合插件优化方案](../LINQPad复刻-内核组合插件优化方案.md) §3.2 / §6.1、P2/P4
+- 关联：[插件规范](../LINQCode-插件规范.md) §4.6、[内核组合插件优化方案](../LINQCode-内核组合插件优化方案.md) §3.2 / §6.1、P2/P4
 - 关联 ADR：[ADR-0010 共享内核原语](ADR-0010-shared-kernel-primitives.md)、[ADR-0011 进程插件](ADR-0011-process-plugins.md)
 
 ## 背景
 
-模块内核（`Lp.Modularity`）与插件宿主（`Lp.PluginHost`）长期是两条平行线：
+模块内核（`LinqCode.Modularity`）与插件宿主（`LinqCode.PluginHost`）长期是两条平行线：
 
 - 内核的模块表只有内置模块（EFCore / 诊断 / AI），插件在里面**根本不存在**；
 - 插件宿主自己有一张句柄表、自己的熔断器、自己的 `plugin-state.json`；
 - 于是"插件禁用"有两个可能的真相，卸载探针（`ProbeUnloadAsync`）只对
   `ModuleKind.Plugin` 生效却永远等不到真正的插件，`DiagnosticsExporter` 导出的模块清单里看不到插件。
 
-方案 §3.2 早就写明「外部插件**不实现** `IModule`，由 `Lp.PluginHost` 内的 `PluginModuleAdapter`
+方案 §3.2 早就写明「外部插件**不实现** `IModule`，由 `LinqCode.PluginHost` 内的 `PluginModuleAdapter`
 做映射」，但直到本轮之前 `PluginModuleLoader`/`PluginModuleAdapter` 都不存在（DoD #1 唯一缺口）。
 
-硬约束：架构测试 `PluginHostDoesNotReferenceUiRuntimeOrHost` 禁止 `Lp.PluginHost` 引用 `Lp.Modularity`，
-`ModularityOnlyDependsOnAbstractions` 禁止 `Lp.Modularity` 引用插件实现。两端只能在
-`Lp.Abstractions.Modules` 的契约上相会。
+硬约束：架构测试 `PluginHostDoesNotReferenceUiRuntimeOrHost` 禁止 `LinqCode.PluginHost` 引用 `LinqCode.Modularity`，
+`ModularityOnlyDependsOnAbstractions` 禁止 `LinqCode.Modularity` 引用插件实现。两端只能在
+`LinqCode.Abstractions.Modules` 的契约上相会。
 
 ## 决策
 
@@ -80,8 +80,8 @@
 
 | 方案 | 否决理由 |
 |---|---|
-| 让插件 SDK（`Lp.Extensibility`）直接实现 `IModule` | 插件作者被迫引用内核；`Lp.Extensibility` 的稳定契约会被内核演进绑死 |
-| `Lp.Modularity` 引用 `Lp.PluginHost` 做加载 | 违反单向依赖；内核会认识插件清单、权限、ALC 这些具体概念 |
+| 让插件 SDK（`LinqCode.Extensibility`）直接实现 `IModule` | 插件作者被迫引用内核；`LinqCode.Extensibility` 的稳定契约会被内核演进绑死 |
+| `LinqCode.Modularity` 引用 `LinqCode.PluginHost` 做加载 | 违反单向依赖；内核会认识插件清单、权限、ALC 这些具体概念 |
 | 给 `ModuleManager` 加运行期 `Register` | 模块表/依赖图都是构造期快照，运行期注册要同时重建图、状态机、空闲计时器，收益不抵风险 |
 | 把 `UnloadAsync` 直接映射成 `IModule.ShutdownAsync` | 终态语义会毒死 `idle` 策略（见决策 3） |
 | 内核熔断继续写 `modules-state.json` | 与 `plugin-state.json` 形成双真相（见决策 4） |
@@ -108,4 +108,4 @@
 | 失败转换 | `PermissionDenialFaultsModuleAndKeepsPluginCode`（`MOD006` + `Data["PluginErrorCode"]=PLG009`）、`FaultedPluginIsReportedToDiagnosticsOnce`（`Source=Plugin` 与 `Source=Module` 各一条） |
 | 组合接线 | `CompositionRegistersLoaderAndPluginModules`（走 `AddPluginModuleLoading` + `AddLpModules`，不手工注册 `IModuleLoader`） |
 | 熔断不落盘 | `ModuleManagerTests.PluginCircuitBreakerIsSessionOnlyAndNotPersisted` |
-| 运行时 | `LP_MODULES_RUNTIME=legacy` 日志从「3 个模块保持 Registered」变为「4 个」 |
+| 运行时 | `LINQCODE_MODULES_RUNTIME=legacy` 日志从「3 个模块保持 Registered」变为「4 个」 |

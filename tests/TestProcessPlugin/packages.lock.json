@@ -62,22 +62,22 @@
         "resolved": "1.4.1",
         "contentHash": "pWxJ5tNPtwZx0GzKRqvGbSZ7EwBgM0DjUyOSg2/iQ9pn5XhvmeWZfIj3SBs36hpS89oGoRqmjjA+3+Qekbisyw=="
       },
-      "lp.abstractions": {
+      "linqcode.abstractions": {
         "type": "Project",
         "dependencies": {
-          "Lp.Core": "[0.1.0, )",
+          "LinqCode.Core": "[0.1.0, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, 10.0.15]",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, 10.0.15]"
         }
       },
-      "lp.core": {
+      "linqcode.core": {
         "type": "Project"
       },
-      "lp.protocol": {
+      "linqcode.protocol": {
         "type": "Project",
         "dependencies": {
-          "Lp.Abstractions": "[0.1.0, )",
-          "Lp.Core": "[0.1.0, )",
+          "LinqCode.Abstractions": "[0.1.0, )",
+          "LinqCode.Core": "[0.1.0, )",
           "StreamJsonRpc": "[2.26.150, 2.26.150]"
         }
       },

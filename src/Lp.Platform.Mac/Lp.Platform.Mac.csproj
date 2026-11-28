@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <!-- M7 交付：当前仅保留项目边界，不写跨平台实现。 -->
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\Lp.Platform.Abstractions\Lp.Platform.Abstractions.csproj" />
-  </ItemGroup>
-</Project>

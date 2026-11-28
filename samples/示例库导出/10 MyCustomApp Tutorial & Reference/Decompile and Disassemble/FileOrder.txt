@@ -1,3 +1,0 @@
-Decompile - types.linq
-Decompile - members.linq
-Disassemble.linq

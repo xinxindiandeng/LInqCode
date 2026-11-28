@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-Publishes the Avalonia front end (Lp.Arc), gates it, and produces the release artifacts.
+Publishes the Avalonia front end (LinqCode.Arc), gates it, and produces the release artifacts.
 
 .DESCRIPTION
 The WPF front end has package-release.ps1; the Avalonia one had nothing, and two real
 defects slipped through as a result:
   * 100 MB of native PDBs (SkiaSharp/HarfBuzzSharp) shipped inside the package;
-  * Lp.Host.exe never reached the publish folder, so the native disassembly column was
+  * LinqCode.Host.exe never reached the publish folder, so the native disassembly column was
     always blank in released builds.
 
 This script is the gate that would have caught both, and it now also produces the same
@@ -16,7 +16,7 @@ release outputs as the WPF pipeline (portable zip, symbols, NOTICE, SBOM, SHA-25
   static gates
   * no *.pdb / *.xml anywhere in the payload
   * payload is not larger than -MaxMegabytes (default 90) nor more files than -MaxFiles (160)
-  * Lp.Arc.exe and Lp.Host.exe are both present (the host is what the inspection page spawns)
+  * LinqCode.Arc.exe and LinqCode.Host.exe are both present (the host is what the inspection page spawns)
 
   functional gate
   * `<exe> --smoke` exits 0, reports a non-zero native instruction count, and never says
@@ -63,6 +63,7 @@ param(
     [int]$MaxFiles = 0,
     [ValidateSet('stable', 'beta')][string]$Channel = 'stable',
     [string]$UpdateBaseUrl = 'https://updates.example.invalid/lp',
+    [string]$GitHubRepo,
     [string]$MinVersion,
     [string]$Notes = '',
     [switch]$SelfContained,
@@ -86,7 +87,7 @@ $Version = Resolve-LpVersion -RepoRoot $repoRoot -Version $Version
 if (-not $PublishDir) {
     # 两种形态各有自己的 pivot：自包含包和框架依赖包不能落在同一目录，否则后一次发布会覆盖前一次。
     $pivot = if ($SelfContained) { "release_${Runtime}_selfcontained" } else { "release_$Runtime" }
-    $PublishDir = Join-Path $artifactsRoot "publish\Lp.Arc\$pivot"
+    $PublishDir = Join-Path $artifactsRoot "publish\LinqCode.Arc\$pivot"
 }
 $PublishDir = [System.IO.Path]::GetFullPath($PublishDir)
 
@@ -96,16 +97,16 @@ $deliverables = [System.Collections.Generic.List[object]]::new()
 if (-not $SkipPublish) {
     if (Test-Path $PublishDir) { Remove-Item $PublishDir -Recurse -Force }
     $selfContainedValue = if ($SelfContained) { 'true' } else { 'false' }
-    Write-Host "Publishing Lp.Arc $Version ($Configuration, $Runtime, self-contained=$selfContainedValue)..." -ForegroundColor Cyan
+    Write-Host "Publishing LinqCode.Arc $Version ($Configuration, $Runtime, self-contained=$selfContainedValue)..." -ForegroundColor Cyan
 
-    if ($SelfContained) {
-        # 自包含发布时 Arc 会让检查宿主跟着走同一 RID，宿主的资产文件必须先带上 RID 目标，
-        # 否则子构建报 NETSDK1004（找不到 project.assets.json 里的 win-x64 目标）。
-        & dotnet restore (Join-Path $repoRoot 'src\Lp.Host\Lp.Host.csproj') -r $Runtime -p:SelfContained=true
-        if ($LASTEXITCODE -ne 0) { throw "dotnet restore (Lp.Host, $Runtime) failed with exit code $LASTEXITCODE." }
-    }
+    # 检查宿主跟随 Arc 的 RID 构建（见 LinqCode.Arc.csproj）。宿主的资产文件必须先带上
+    # 目标 RID，否则子构建报 NETSDK1004/NETSDK1047。跨平台发布与自包含一样都要还原。
+    $restoreArgs = @((Join-Path $repoRoot 'src\LinqCode.Host\LinqCode.Host.csproj'), '-r', $Runtime)
+    if ($SelfContained) { $restoreArgs += '-p:SelfContained=true' }
+    & dotnet restore @restoreArgs
+    if ($LASTEXITCODE -ne 0) { throw "dotnet restore (LinqCode.Host, $Runtime) failed with exit code $LASTEXITCODE." }
 
-    & dotnet publish (Join-Path $repoRoot 'src\Lp.Arc\Lp.Arc.csproj') `
+    & dotnet publish (Join-Path $repoRoot 'src\LinqCode.Arc\LinqCode.Arc.csproj') `
         -c $Configuration -r $Runtime --self-contained $selfContainedValue `
         -p:Version=$Version -p:NuGetAudit=false --nologo -o $PublishDir
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE." }
@@ -121,13 +122,21 @@ $publicKeyPath = Write-UpdatePublicKey -PublicKeyPem $updateKeys.PublicKeyPem -T
 $metrics = Get-PayloadMetrics -Path $PublishDir
 $files = $metrics.Files
 
+# 非 Windows 的 apphost 没有 .exe；把名字写死会让 linux/osx 包永远缺主程序。
+$isWindowsRuntime = $Runtime.StartsWith('win', [System.StringComparison]::OrdinalIgnoreCase)
+$exeName = if ($isWindowsRuntime) { 'LinqCode.Arc.exe' } else { 'LinqCode.Arc' }
+$hostName = if ($isWindowsRuntime) { 'LinqCode.Host.exe' } else { 'LinqCode.Host' }
+
 # 静态检查：符号与文档不该出现在用户包里（SkiaSharp/HarfBuzzSharp 的原生 pdb 是最大单项）。
 Add-SymbolFindings -Files $files -Errors $errors
 
-# 关键运行期文件：主程序 + 检查宿主（缺失时原生反汇编栏必然空白）+ 调试适配器（缺失时调试直接失败）。
-foreach ($required in 'Lp.Arc.exe', 'Lp.Arc.dll', 'Lp.Host.exe', 'Lp.Host.dll', 'netcoredbg\netcoredbg.exe') {
-    if (-not (Test-Path (Join-Path $PublishDir $required))) {
-        $errors.Add("Runtime payload missing: $required")
+# 关键运行期文件：主程序 + 检查宿主（缺失时原生反汇编栏必然空白）。
+# 调试适配器 netcoredbg 只有 Windows 构建产物，跨平台包如实不要求。
+$required = @($exeName, 'LinqCode.Arc.dll', $hostName, 'LinqCode.Host.dll')
+if ($isWindowsRuntime) { $required += 'netcoredbg\netcoredbg.exe' }
+foreach ($requiredFile in $required) {
+    if (-not (Test-Path (Join-Path $PublishDir $requiredFile))) {
+        $errors.Add("Runtime payload missing: $requiredFile")
     }
 }
 
@@ -137,11 +146,14 @@ if ($metrics.FileCount -gt $MaxFiles) { $errors.Add("Payload has $($metrics.File
 # 功能门禁：体积缩小不能靠丢功能换来。跑一次发布态的冒烟。
 # 静态检查已经红的时候不再跑：缺文件的包跑冒烟只会多一条误导性的失败。
 $smokePath = Join-Path $artifactsRoot "smoke\arc-$Runtime-smoke.txt"
-if (-not $SkipSmoke -and $errors.Count -eq 0) {
+if (-not $SkipSmoke -and -not $isWindowsRuntime) {
+    Write-Host "Skipping smoke: $Runtime payload cannot run on this host (static gates only)." -ForegroundColor Yellow
+}
+if (-not $SkipSmoke -and $isWindowsRuntime -and $errors.Count -eq 0) {
     New-Item (Split-Path -Parent $smokePath) -ItemType Directory -Force | Out-Null
     if (Test-Path $smokePath) { Remove-Item $smokePath -Force }
 
-    $process = Start-Process -FilePath (Join-Path $PublishDir 'Lp.Arc.exe') `
+    $process = Start-Process -FilePath (Join-Path $PublishDir $exeName) `
         -ArgumentList '--smoke', '--out', $smokePath `
         -Wait -PassThru -NoNewWindow
     if ($process.ExitCode -ne 0) {
@@ -154,7 +166,7 @@ if (-not $SkipSmoke -and $errors.Count -eq 0) {
         $smoke = Get-Content $smokePath -Raw
         # 宿主缺失/起不来时冒烟会写下这句，实际表现是原生栏 0 条。
         if ($smoke -match '找不到检查宿主') {
-            $errors.Add('Native inspection host is not reachable from the published payload (Lp.Host.exe).')
+            $errors.Add('Native inspection host is not reachable from the published payload (LinqCode.Host.exe).')
         }
         if ($smoke -notmatch '原生\s+[1-9]\d*\s+条') {
             $errors.Add('Smoke reports no native instructions; the inspection page would be blank.')
@@ -174,8 +186,9 @@ $sbomPath = Join-Path $artifactsRoot "compliance\sbom.arc$variant.spdx.json"
 $zip = $null
 $updateManifest = $null
 # 自包含包是离线兜底，不进更新通道：它不该有自己的清单，否则用户按清单可能下到两倍体积的包。
-$shipsManifest = -not $SelfContained
-$zipName = if ($SelfContained) { "Lp.Arc-$Version-$Runtime-selfcontained.zip" } else { "Lp.Arc-$Version-$Runtime.zip" }
+# 更新清单按「前端」一份，指向 Windows 的更新包；跨平台包不参与自动更新，避免清单被别的 RID 覆盖。
+$shipsManifest = -not $SelfContained -and $Runtime -eq 'win-x64'
+$zipName = if ($SelfContained) { "LinqCode.Arc-$Version-$Runtime-selfcontained.zip" } else { "LinqCode.Arc-$Version-$Runtime.zip" }
 
 if ($errors.Count -eq 0) {
     $zip = New-PortableZip -SourceDir $PublishDir `
@@ -186,11 +199,12 @@ if ($errors.Count -eq 0) {
         # 文件名带前端前缀：两个前端同通道各有一份清单，共用一个名字会互相覆盖。
         $manifestPath = Join-Path $artifactsRoot "update\manifest-arc-$Channel.json"
         $updateManifest = New-UpdateManifest -Version $Version -Channel $Channel `
-            -PackagePath $zip.Path -UpdateBaseUrl $UpdateBaseUrl -PrivateKeyPem $updateKeys.PrivateKeyPem `
+            -PackagePath $zip.Path -UpdateBaseUrl $UpdateBaseUrl -GitHubRepo $GitHubRepo `
+            -PrivateKeyPem $updateKeys.PrivateKeyPem `
             -OutFile $manifestPath -Notes $Notes -MinVersion $MinVersion
 
         # 清单门禁：用**发布产物自己的** --update-check 验一遍，并证明篡改后会红。
-        $updateFindings = Test-UpdateManifestGate -ExePath (Join-Path $PublishDir 'Lp.Arc.exe') `
+        $updateFindings = Test-UpdateManifestGate -ExePath (Join-Path $PublishDir $exeName) `
             -ManifestPath $updateManifest.Path -PackagePath $zip.Path -PublicKeyPath $publicKeyPath `
             -CurrentVersion $Version -Channel $Channel -WorkDir (Join-Path $artifactsRoot "smoke\update-$Runtime")
         foreach ($finding in $updateFindings) { $errors.Add($finding) }
@@ -213,11 +227,11 @@ if ($errors.Count -eq 0) {
     if ($updateManifest) { $deliverables.Add($updateManifest) }
 
     $symbols = New-SymbolBundle -PayloadDir $metrics.Path -RepoRoot $repoRoot -Configuration $Configuration `
-        -OutDir (Join-Path $artifactsRoot "symbols\$Version\Lp.Arc$variant")
+        -OutDir (Join-Path $artifactsRoot "symbols\$Version\LinqCode.Arc$variant")
     if ($symbols) { $deliverables.Add($symbols) }
 
     New-Item (Split-Path -Parent $noticePath) -ItemType Directory -Force | Out-Null
-    Write-NoticeFile -Path $noticePath -Product 'Lp Query Workbench (Avalonia front end)' -Version $Version `
+    Write-NoticeFile -Path $noticePath -Product 'LinqCode (Avalonia front end)' -Version $Version `
         -Components @(
         '  - Avalonia / Avalonia.Themes.Fluent / Avalonia.Controls.DataGrid - MIT',
         '  - AvaloniaEdit (Avalonia.AvaloniaEdit) - MIT',
@@ -229,23 +243,23 @@ if ($errors.Count -eq 0) {
     ) -Footer @'
 Upstream sample exports are NOT part of this package.
 The converted sample library (samples/示例库) is distributed separately as
-Lp-<version>-sample-library.zip; extract it next to Lp.Arc.exe to enable it.
+LinqCode-<version>-sample-library.zip; extract it next to LinqCode.Arc.exe to enable it.
 '@
     $deliverables.Add([pscustomobject]@{ Kind = 'notice'; Path = $noticePath })
 
-    $sbomCount = Write-SpdxSbom -Version $Version -Name 'Lp.Arc' -OutFile $sbomPath `
-        -AssetsPath (Resolve-ProjectAssets -RepoRoot $repoRoot -Project 'Lp.Arc')
+    $sbomCount = Write-SpdxSbom -Version $Version -Name 'LinqCode.Arc' -OutFile $sbomPath `
+        -AssetsPath (Resolve-ProjectAssets -RepoRoot $repoRoot -Project 'LinqCode.Arc')
     $deliverables.Add([pscustomobject]@{ Kind = 'sbom'; Path = $sbomPath; Packages = $sbomCount })
 }
 
 $mode = if ($SelfContained) { 'self-contained' } else { 'framework-dependent' }
 $report = @(
-    "Lp.Arc $Version $Runtime ($Configuration, $mode)",
+    "LinqCode.Arc $Version $Runtime ($Configuration, $mode)",
     "Publish: $PublishDir",
     "Size: $($metrics.SizeMb) MB",
     "Files: $($metrics.FileCount)",
     "Channel: $Channel",
-    "Gates: size <= $MaxMegabytes MB, files <= $MaxFiles, no PDB/XML, host present, smoke native > 0$(if ($shipsManifest) { ', update manifest verified' })"
+    "Gates: size <= $MaxMegabytes MB, files <= $MaxFiles, no PDB/XML, host present$(if ($isWindowsRuntime) { ', smoke native > 0' } else { ', static-only (payload cannot run on this host)' })$(if ($shipsManifest) { ', update manifest verified' })"
 )
 foreach ($item in $deliverables) {
     $line = "$($item.Kind): $($item.Path)"
@@ -262,10 +276,10 @@ $report | Set-Content $reportPath -Encoding UTF8
 
 # 机器可读描述：release.ps1 用它聚合总清单，CI 也可直接读。
 # 自包含的描述符单独一份，否则它会顶替 release.ps1 读的框架依赖描述符。
-Write-ReleaseDescriptor -Path (Join-Path $artifactsRoot "release\Lp.Arc-$Runtime$variant.json") -Descriptor ([ordered]@{
-        app            = 'Lp.Arc'
+Write-ReleaseDescriptor -Path (Join-Path $artifactsRoot "release\LinqCode.Arc-$Runtime$variant.json") -Descriptor ([ordered]@{
+        app            = 'LinqCode.Arc'
         frontend       = 'Avalonia'
-        product        = 'Lp Query Workbench'
+        product        = 'LinqCode'
         version        = $Version
         configuration  = $Configuration
         runtime        = $Runtime
@@ -279,7 +293,7 @@ Write-ReleaseDescriptor -Path (Join-Path $artifactsRoot "release\Lp.Arc-$Runtime
         sizeMb         = $metrics.SizeMb
         files          = $metrics.FileCount
         limits         = [ordered]@{ megabytes = $MaxMegabytes; files = $MaxFiles }
-        smokeChecked   = (-not $SkipSmoke)
+        smokeChecked   = ($isWindowsRuntime -and -not $SkipSmoke)
         status         = $(if ($errors.Count -eq 0) { 'passed' } else { 'failed' })
         artifacts      = @($deliverables)
         errors         = @($errors)
@@ -290,7 +304,7 @@ Write-ReleaseDescriptor -Path (Join-Path $artifactsRoot "release\Lp.Arc-$Runtime
 if ($errors.Count -gt 0) {
     $errors | ForEach-Object { Write-Host "ERROR: $_" -ForegroundColor Red }
     $errors | Add-Content $reportPath -Encoding UTF8
-    throw "Lp.Arc publish verification failed: $($errors.Count) gate(s). Report: $reportPath"
+    throw "LinqCode.Arc publish verification failed: $($errors.Count) gate(s). Report: $reportPath"
 }
 
 $report | ForEach-Object { Write-Host $_ }

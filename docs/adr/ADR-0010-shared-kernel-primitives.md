@@ -1,9 +1,9 @@
-# ADR-0010 共享内核原语下沉 Lp.Abstractions
+# ADR-0010 共享内核原语下沉 LinqCode.Abstractions
 
 > 状态：已接受 · 影响阶段：P2 / P3 / P4（内核与插件宿主） · 日期：2026-11-15
-> 相关代码：`src/Lp.Abstractions/Modules/{ModuleGraph,ModuleHealth,ModuleStateStore,ContributionRegistry}.cs`、
-> `src/Lp.PluginHost/PluginHost.cs`、`src/Lp.Modularity/ModuleServiceCollectionExtensions.cs`
-> 相关文档：`LINQPad复刻-内核组合插件优化方案.md` §9.2、`LINQPad复刻-内核组合插件优化-进度审计.md` §5.4
+> 相关代码：`src/LinqCode.Abstractions/Modules/{ModuleGraph,ModuleHealth,ModuleStateStore,ContributionRegistry}.cs`、
+> `src/LinqCode.PluginHost/PluginHost.cs`、`src/LinqCode.Modularity/ModuleServiceCollectionExtensions.cs`
+> 相关文档：`LINQCode-内核组合插件优化方案.md` §9.2、`LINQCode-内核组合插件优化-进度审计.md` §5.4
 
 ## 背景
 
@@ -18,9 +18,9 @@
 但直接让插件宿主改用内核实现是不行的：
 
 ```
-tests/Lp.Architecture.Tests/ArchitectureTests.cs
+tests/LinqCode.Architecture.Tests/ArchitectureTests.cs
   PluginHostDoesNotReferenceUiRuntimeOrHost()
-    Assert.DoesNotContain("Lp.Modularity", references);
+    Assert.DoesNotContain("LinqCode.Modularity", references);
 ```
 
 这条护栏是有意设的（插件宿主不该耦合内核的生命周期编排）。于是要收编，必须先回答：
@@ -28,7 +28,7 @@ tests/Lp.Architecture.Tests/ArchitectureTests.cs
 
 ## 决策
 
-把**与具体宿主无关、只依赖 BCL** 的原语下沉到 `Lp.Abstractions.Modules`，内核与插件宿主各持一份引用：
+把**与具体宿主无关、只依赖 BCL** 的原语下沉到 `LinqCode.Abstractions.Modules`，内核与插件宿主各持一份引用：
 
 | 类型 | 依赖 | 放置理由 |
 |---|---|---|
@@ -41,17 +41,17 @@ tests/Lp.Architecture.Tests/ArchitectureTests.cs
 
 1. **插件版本范围校验留在插件层**。内核不理解插件版本语义，`ModuleGraph` 只做排序与循环检测；
    版本失败的下游传播由插件宿主补（见 `PluginHost.BuildDependencyPlan`），错误码仍映射回 `PLG012`。
-2. **不为这四份代码新建工程**。`Lp.Kernel` 之类的新项目会牵动解决方案、锁文件与全部架构测试，
-   收益不抵成本；`Lp.Abstractions` 已经含有 IO 代码（`RuntimeInventory` 目录探测），不是纯接口程序集。
+2. **不为这四份代码新建工程**。`LinqCode.Kernel` 之类的新项目会牵动解决方案、锁文件与全部架构测试，
+   收益不抵成本；`LinqCode.Abstractions` 已经含有 IO 代码（`RuntimeInventory` 目录探测），不是纯接口程序集。
 
 ## 备选方案
 
 | 方案 | 否决理由 |
 |---|---|
-| 让 `Lp.PluginHost` 引用 `Lp.Modularity` | 违反现有架构护栏；插件宿主会被内核的编排/租约耦合 |
-| 新建 `Lp.Kernel` 工程 | 牵动 sln、锁文件、全部架构测试路径，只为放四个文件 |
+| 让 `LinqCode.PluginHost` 引用 `LinqCode.Modularity` | 违反现有架构护栏；插件宿主会被内核的编排/租约耦合 |
+| 新建 `LinqCode.Kernel` 工程 | 牵动 sln、锁文件、全部架构测试路径，只为放四个文件 |
 | 保留两份实现，靠代码评审防漂移 | 正是本次审计发现的问题（两份拓扑算法已经开始分叉） |
-| 把实现留在 `Lp.Modularity`，插件侧只留接口 | 插件宿主拿不到实现，等于没收敛 |
+| 把实现留在 `LinqCode.Modularity`，插件侧只留接口 | 插件宿主拿不到实现，等于没收敛 |
 
 ## 后果
 
@@ -63,7 +63,7 @@ tests/Lp.Architecture.Tests/ArchitectureTests.cs
 
 **负面**
 
-- `Lp.Abstractions` 不再是"纯契约"程序集：多了一份文件状态存储实现。已在类型注释里写明理由。
+- `LinqCode.Abstractions` 不再是"纯契约"程序集：多了一份文件状态存储实现。已在类型注释里写明理由。
 - 内核的 `ModuleHealth` 构造签名从 `(ModuleOptions)` 改成 `(TimeSpan, int)`，DI 注册改为工厂；
   这是对内核内部 API 的破坏性改动，测试同步更新。
 
@@ -71,5 +71,5 @@ tests/Lp.Architecture.Tests/ArchitectureTests.cs
 
 - `PluginHostTests` 78 条（含 `MissingDependencyIsPlg012`、`DependencyOrderLoadsBaseFirst`、
   `CommandFailuresCarryPluginIdAndCircuitBreak`、`DisablePersistsUntilExplicitlyEnabled`）在删除三份实现后全绿。
-- `Lp.Architecture.Tests` 14 条全绿（含 `PluginHostDoesNotReferenceUiRuntimeOrHost`）。
+- `LinqCode.Architecture.Tests` 14 条全绿（含 `PluginHostDoesNotReferenceUiRuntimeOrHost`）。
 - `ContributionRegistryTests` 6 条覆盖原子替换与冲突拒绝。

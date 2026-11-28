@@ -1,13 +1,13 @@
 using System.Collections.Concurrent;
-using Lp.Protocol.Plugins;
-using Lp.Protocol.Rpc;
-using Lp.TestProcessPlugin;
+using LinqCode.Protocol.Plugins;
+using LinqCode.Protocol.Rpc;
+using LinqCode.TestProcessPlugin;
 
 var pipeName = GetArgument(PluginRpcConstants.PipeArgument);
 var token = GetArgument(PluginRpcConstants.TokenArgument);
 if (string.IsNullOrEmpty(pipeName) || string.IsNullOrEmpty(token))
 {
-    Console.Error.WriteLine("usage: Lp.TestProcessPlugin --pipe <name> --token <token>");
+    Console.Error.WriteLine("usage: LinqCode.TestProcessPlugin --pipe <name> --token <token>");
     return 2;
 }
 
@@ -51,7 +51,7 @@ string? GetArgument(string name)
     return null;
 }
 
-namespace Lp.TestProcessPlugin
+namespace LinqCode.TestProcessPlugin
 {
     public sealed class TestPluginRpc : IPluginRpc
     {

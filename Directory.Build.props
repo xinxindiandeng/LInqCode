@@ -11,8 +11,8 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
     <Version>0.1.0</Version>
-    <Company>Lp</Company>
-    <Product>Lp Query Workbench</Product>
+    <Company>LinqCode</Company>
+    <Product>LinqCode</Product>
     <NeutralLanguage>en</NeutralLanguage>
     <SatelliteResourceLanguages>en;zh-Hans</SatelliteResourceLanguages>
     <!-- 分析器噪声：本仓库以功能与结构验收为主，规则通过评审而非全量 NoWarn 放行。 -->

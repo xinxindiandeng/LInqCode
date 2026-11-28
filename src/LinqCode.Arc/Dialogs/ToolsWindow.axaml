@@ -1,0 +1,105 @@
+<Window x:Class="LinqCode.Arc.Dialogs.ToolsWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:LinqCode.Arc.Localization"
+        Title="{loc:Loc Tools.Title}"
+        Width="860"
+        Height="620"
+        MinWidth="720"
+        MinHeight="480"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource ForegroundBrush}"
+        FontFamily="{DynamicResource UiFontFamily}"
+        FontSize="12">
+    <TabControl x:Name="Tabs" Margin="12">
+        <!-- 正则求值器 -->
+        <TabItem Header="{loc:Loc Tools.Regex.Title}">
+            <Grid Margin="12" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+                <Grid Grid.Row="0" ColumnDefinitions="Auto,*" Margin="0,0,0,8">
+                    <TextBlock Text="{loc:Loc Tools.Regex.Pattern}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBox x:Name="RegexPatternBox" Grid.Column="1" />
+                </Grid>
+                <Grid Grid.Row="1" ColumnDefinitions="Auto,*" Margin="0,0,0,8">
+                    <TextBlock Text="{loc:Loc Tools.Regex.Input}" VerticalAlignment="Top" Margin="0,6,8,0" />
+                    <TextBox x:Name="RegexInputBox" Grid.Column="1" AcceptsReturn="True" Height="90" TextWrapping="Wrap" />
+                </Grid>
+                <Grid Grid.Row="2" ColumnDefinitions="Auto,*" Margin="0,0,0,8">
+                    <TextBlock Text="{loc:Loc Tools.Regex.Replacement}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBox x:Name="RegexReplacementBox" Grid.Column="1" />
+                </Grid>
+                <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="14" Margin="0,0,0,8">
+                    <CheckBox x:Name="RegexIgnoreCaseBox" Content="{loc:Loc Tools.Regex.IgnoreCase}" />
+                    <CheckBox x:Name="RegexMultilineBox" Content="{loc:Loc Tools.Regex.Multiline}" />
+                    <Button Content="{loc:Loc Tools.Regex.Evaluate}" Classes="dialogAccent" Click="OnRegexEvaluateClick" />
+                    <TextBlock x:Name="RegexStatusText" VerticalAlignment="Center" Foreground="{DynamicResource MutedForegroundBrush}" />
+                </StackPanel>
+                <ListBox x:Name="RegexResultList" Grid.Row="4" />
+                <TextBlock x:Name="RegexReplacementPreview"
+                           Grid.Row="5"
+                           Margin="0,8,0,0"
+                           TextWrapping="Wrap"
+                           FontFamily="{DynamicResource MonoFontFamily}"
+                           Foreground="{DynamicResource MutedForegroundBrush}" />
+            </Grid>
+        </TabItem>
+
+        <!-- 密码管理器 -->
+        <TabItem Header="{loc:Loc Tools.Password.Title}">
+            <DockPanel Margin="12">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+                    <Button Content="{loc:Loc Tools.Password.Refresh}" Classes="dialog" Click="OnPasswordsRefreshClick" />
+                    <Button Content="{loc:Loc Tools.Password.Delete}" Classes="dialog" Click="OnPasswordDeleteClick" />
+                    <TextBlock x:Name="PasswordStatusText" VerticalAlignment="Center" Foreground="{DynamicResource MutedForegroundBrush}" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Top"
+                           Text="{loc:Loc Tools.Password.Hint}"
+                           TextWrapping="Wrap"
+                           Margin="0,0,0,8"
+                           Foreground="{DynamicResource MutedForegroundBrush}" />
+                <ListBox x:Name="PasswordList" />
+            </DockPanel>
+        </TabItem>
+
+        <!-- 诊断：进程 + 错误 -->
+        <TabItem Header="{loc:Loc Tools.Diagnostics.Title}">
+            <Grid Margin="12" RowDefinitions="Auto,2*,Auto,*,Auto">
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+                    <Button Content="{loc:Loc Tools.Diagnostics.Refresh}" Classes="dialog" Click="OnProcessRefreshClick" />
+                    <Button Content="{loc:Loc Tools.Diagnostics.Kill}" Classes="dialog" Click="OnProcessKillClick" />
+                    <CheckBox x:Name="ShowAllProcessesBox" Content="{loc:Loc Tools.Diagnostics.ShowAll}" />
+                    <TextBlock x:Name="ProcessStatusText" VerticalAlignment="Center" Foreground="{DynamicResource MutedForegroundBrush}" />
+                </StackPanel>
+                <ListBox x:Name="ProcessList" Grid.Row="1" />
+                <TextBlock Grid.Row="2"
+                           Text="{loc:Loc Tools.Diagnostics.RecentErrors}"
+                           Margin="0,12,0,6"
+                           FontWeight="SemiBold" />
+                <ListBox x:Name="ErrorList" Grid.Row="3" />
+                <TextBlock x:Name="ErrorDetailText"
+                           Grid.Row="4"
+                           Margin="0,8,0,0"
+                           MaxHeight="90"
+                           TextWrapping="Wrap"
+                           FontFamily="{DynamicResource MonoFontFamily}"
+                           Foreground="{DynamicResource MutedForegroundBrush}" />
+            </Grid>
+        </TabItem>
+
+        <!-- 检查更新 -->
+        <TabItem Header="{loc:Loc Tools.Update.Title}">
+            <DockPanel Margin="12">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+                    <Button x:Name="CheckUpdateButton" Content="{loc:Loc Tools.Update.Check}" Classes="dialog" Click="OnCheckUpdatesClick" />
+                    <Button x:Name="DownloadUpdateButton" Content="{loc:Loc Tools.Update.Download}" Classes="dialogAccent" Click="OnDownloadUpdateClick" />
+                </StackPanel>
+                <TextBox x:Name="UpdateStepsText"
+                         IsReadOnly="True"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         FontFamily="{DynamicResource MonoFontFamily}" />
+            </DockPanel>
+        </TabItem>
+    </TabControl>
+</Window>

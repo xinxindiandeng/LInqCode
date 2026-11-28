@@ -1,0 +1,131 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>LinqCode</AssemblyName>
+    <RootNamespace>LinqCode.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\LinqCode.UI\Assets\app.ico</ApplicationIcon>
+    <!-- 用户包只保留程序与稳定资源；符号单独进符号包。 -->
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    <AllowedReferenceRelatedFileExtensions>.pri</AllowedReferenceRelatedFileExtensions>
+    <!-- 默认精简包不携带转换示例库（347 个文件）；完整包用 -p:IncludeSampleLibrary=true。
+         开发期输出目录始终保留，便于直接调试示例库。 -->
+    <IncludeSampleLibrary Condition="'$(IncludeSampleLibrary)' == ''">false</IncludeSampleLibrary>
+    <SampleLibraryPublish Condition="'$(IncludeSampleLibrary)' == 'true'">PreserveNewest</SampleLibraryPublish>
+    <SampleLibraryPublish Condition="'$(SampleLibraryPublish)' == ''">Never</SampleLibraryPublish>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LinqCode.App.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LinqCode.Core\LinqCode.Core.csproj" />
+    <ProjectReference Include="..\LinqCode.Abstractions\LinqCode.Abstractions.csproj" />
+    <ProjectReference Include="..\LinqCode.Protocol\LinqCode.Protocol.csproj" />
+    <ProjectReference Include="..\LinqCode.Runtime\LinqCode.Runtime.csproj" />
+    <ProjectReference Include="..\LinqCode.UI\LinqCode.UI.csproj" />
+    <ProjectReference Include="..\LinqCode.Diagnostics\LinqCode.Diagnostics.csproj" />
+    <ProjectReference Include="..\LinqCode.Localization\LinqCode.Localization.csproj" />
+    <ProjectReference Include="..\LinqCode.Platform.Windows\LinqCode.Platform.Windows.csproj" />
+    <ProjectReference Include="..\LinqCode.PluginHost\LinqCode.PluginHost.csproj" />
+    <ProjectReference Include="..\LinqCode.Modularity\LinqCode.Modularity.csproj" />
+    <ProjectReference Include="..\LinqCode.Host\LinqCode.Host.csproj" />
+    <ProjectReference Include="..\LinqCode.Drivers.EFCore\LinqCode.Drivers.EFCore.csproj" />
+    <ProjectReference Include="..\LinqCode.Debugger\LinqCode.Debugger.csproj" />
+    <ProjectReference Include="..\LinqCode.AI\LinqCode.AI.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 只发布自研示例脚本；上游示例库导出包与整理文档仅作本地验证输入。 -->
+    <None Include="..\..\samples\*.linq" LinkBase="samples" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\samples\*.cs" LinkBase="samples" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- 已转换为本程序支持格式的示例库；发布与否由 IncludeSampleLibrary 控制。 -->
+    <None Include="..\..\samples\示例库\**\*.linq"
+          LinkBase="samples"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="$(SampleLibraryPublish)" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 示例插件只参与构建，不进入引用集；构建后复制到 plugins 根目录。 -->
+    <ProjectReference Include="..\..\samples\plugins\Sample.InsertTemplate\Sample.InsertTemplate.csproj"
+                      ReferenceOutputAssembly="false" />
+    <!-- 指令助手是独立 exe：只参与构建，不进入引用集，避免把工具程序集加载进主进程。 -->
+    <ProjectReference Include="..\LinqCode.InstructionAssistant\LinqCode.InstructionAssistant.csproj"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <Target Name="CopySamplePluginsToOutput" AfterTargets="Build">
+    <MSBuild Projects="..\..\samples\plugins\Sample.InsertTemplate\Sample.InsertTemplate.csproj"
+             Targets="Build"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir;PublishReadyToRun;PublishSingleFile"
+             Properties="Configuration=$(Configuration)" />
+    <MSBuild Projects="..\..\samples\plugins\Sample.InsertTemplate\Sample.InsertTemplate.csproj"
+             Targets="GetTargetPath"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir;PublishReadyToRun;PublishSingleFile"
+             Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_SamplePluginAssembly" />
+    </MSBuild>
+    <Copy SourceFiles="@(_SamplePluginAssembly)"
+          DestinationFolder="$(OutDir)plugins\Sample.InsertTemplate"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\..\samples\plugins\Sample.InsertTemplate\plugin.json"
+          DestinationFolder="$(OutDir)plugins\Sample.InsertTemplate"
+          SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopySamplePluginsToPublish" AfterTargets="Publish">
+    <MSBuild Projects="..\..\samples\plugins\Sample.InsertTemplate\Sample.InsertTemplate.csproj"
+             Targets="Build"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir;PublishReadyToRun;PublishSingleFile"
+             Properties="Configuration=$(Configuration)" />
+    <MSBuild Projects="..\..\samples\plugins\Sample.InsertTemplate\Sample.InsertTemplate.csproj"
+             Targets="GetTargetPath"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir;PublishReadyToRun;PublishSingleFile"
+             Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_SamplePluginAssembly" />
+    </MSBuild>
+    <Copy SourceFiles="@(_SamplePluginAssembly)"
+          DestinationFolder="$(PublishDir)plugins\Sample.InsertTemplate"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\..\samples\plugins\Sample.InsertTemplate\plugin.json"
+          DestinationFolder="$(PublishDir)plugins\Sample.InsertTemplate"
+          SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="TrimPublishPayload" AfterTargets="Publish">
+    <ItemGroup>
+      <_UnusedWebView2 Include="$(PublishDir)Microsoft.Web.WebView2.WinForms.*" />
+      <_KeepSatellite Include="$(PublishDir)zh-Hans\LinqCode.Localization.resources.dll" />
+      <_DropSatellite Include="$(PublishDir)zh-Hans\*" Exclude="@(_KeepSatellite)" />
+      <_StrayManifest Include="$(PublishDir)plugin.json" />
+    </ItemGroup>
+    <Delete Files="@(_UnusedWebView2);@(_DropSatellite);@(_StrayManifest)" />
+  </Target>
+  <Target Name="CopyInstructionAssistantToOutput" AfterTargets="Build">
+    <MSBuild Projects="..\LinqCode.InstructionAssistant\LinqCode.InstructionAssistant.csproj"
+             Targets="Build"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir;PublishReadyToRun;PublishSingleFile"
+             Properties="Configuration=$(Configuration)" />
+    <ItemGroup>
+      <_InstructionAssistantFiles Include="$(ArtifactsPath)\bin\LinqCode.InstructionAssistant\$(Configuration.ToLowerInvariant())\**\*.*"
+                                  Exclude="$(ArtifactsPath)\bin\LinqCode.InstructionAssistant\$(Configuration.ToLowerInvariant())\**\*.pdb;$(ArtifactsPath)\bin\LinqCode.InstructionAssistant\$(Configuration.ToLowerInvariant())\**\*.xml" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_InstructionAssistantFiles)"
+          DestinationFolder="$(OutDir)tools\LinqCode.InstructionAssistant\%(RecursiveDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyInstructionAssistantToPublish" AfterTargets="Publish">
+    <MSBuild Projects="..\LinqCode.InstructionAssistant\LinqCode.InstructionAssistant.csproj"
+             Targets="Build"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir;PublishReadyToRun;PublishSingleFile"
+             Properties="Configuration=$(Configuration)" />
+    <ItemGroup>
+      <_InstructionAssistantFiles Include="$(ArtifactsPath)\bin\LinqCode.InstructionAssistant\$(Configuration.ToLowerInvariant())\**\*.*"
+                                  Exclude="$(ArtifactsPath)\bin\LinqCode.InstructionAssistant\$(Configuration.ToLowerInvariant())\**\*.pdb;$(ArtifactsPath)\bin\LinqCode.InstructionAssistant\$(Configuration.ToLowerInvariant())\**\*.xml" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_InstructionAssistantFiles)"
+          DestinationFolder="$(PublishDir)tools\LinqCode.InstructionAssistant\%(RecursiveDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+</Project>

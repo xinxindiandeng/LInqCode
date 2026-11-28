@@ -1,0 +1,160 @@
+<Window x:Class="LinqCode.UI.Dialogs.CreateTableDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:LinqCode.UI.Localization"
+        Title="{loc:Loc Key=Dialog.CreateTable.Title}"
+        Icon="pack://application:,,,/LinqCode.UI;component/Assets/app.ico"
+        Width="720"
+        Height="480"
+        MinWidth="560"
+        MinHeight="360"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource WindowBackgroundBrush}"
+        Foreground="{StaticResource ForegroundBrush}"
+        FontFamily="Segoe UI, Microsoft YaHei UI"
+        FontSize="12">
+    <DockPanel>
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource PanelAltBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="20,12">
+            <StackPanel Orientation="Horizontal">
+                <Path Data="{DynamicResource Icon.Add}"
+                      Style="{DynamicResource SmallIconPathStyle}"
+                      Fill="{DynamicResource TableBrush}"
+                      Width="16"
+                      Height="16"
+                      VerticalAlignment="Center" />
+                <TextBlock Text="{loc:Loc Key=Dialog.CreateTable.Title}"
+                           Style="{DynamicResource DialogTitleTextStyle}"
+                           Margin="10,0,0,0"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+
+        <Grid Margin="20,14,20,14">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Grid.Row="0"
+                       Text="{loc:Loc Key=Dialog.CreateTable.Name}"
+                       VerticalAlignment="Center"
+                       Margin="0,0,12,10" />
+            <TextBox Grid.Row="0"
+                     Grid.Column="1"
+                     x:Name="NameBox"
+                     Height="26"
+                     Margin="0,0,0,10"
+                     Padding="6,3"
+                     VerticalContentAlignment="Center"
+                     Background="{StaticResource PanelAltBrush}"
+                     Foreground="{StaticResource ForegroundBrush}"
+                     BorderBrush="{StaticResource BorderBrush}" />
+
+            <TextBlock Grid.Row="1"
+                       Text="{loc:Loc Key=Dialog.CreateTable.Columns}"
+                       FontWeight="SemiBold"
+                       Margin="0,4,0,6" />
+            <StackPanel Grid.Row="1"
+                        Grid.Column="1"
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Margin="0,0,0,6">
+                <Button Content="{loc:Loc Key=Dialog.CreateTable.AddColumn}"
+                        Margin="0,0,6,0"
+                        Padding="8,2"
+                        Style="{StaticResource ToolButtonStyle}"
+                        Click="OnAddColumnClick" />
+                <Button Content="{loc:Loc Key=Dialog.CreateTable.RemoveColumn}"
+                        Padding="8,2"
+                        Style="{StaticResource ToolButtonStyle}"
+                        Click="OnRemoveColumnClick" />
+            </StackPanel>
+
+            <DataGrid Grid.Row="2"
+                      Grid.ColumnSpan="2"
+                      x:Name="ColumnsGrid"
+                      ItemsSource="{Binding Columns}"
+                      AutoGenerateColumns="False"
+                      CanUserAddRows="False"
+                      CanUserDeleteRows="False"
+                      CanUserResizeRows="False"
+                      HeadersVisibility="Column"
+                      RowHeaderWidth="0"
+                      RowHeight="26"
+                      GridLinesVisibility="Horizontal"
+                      SelectionMode="Single"
+                      SelectionUnit="FullRow"
+                      Background="{StaticResource WindowBackgroundBrush}"
+                      Foreground="{StaticResource ForegroundBrush}"
+                      BorderBrush="{StaticResource BorderBrush}"
+                      BorderThickness="1">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="{loc:Loc Key=Dialog.CreateTable.ColumnName}"
+                                        Width="*"
+                                        Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                    <DataGridComboBoxColumn x:Name="TypeColumn"
+                                            Header="{loc:Loc Key=Dialog.CreateTable.ColumnType}"
+                                            Width="130"
+                                            SelectedItemBinding="{Binding DataType, UpdateSourceTrigger=PropertyChanged}" />
+                    <DataGridCheckBoxColumn Header="{loc:Loc Key=Dialog.CreateTable.Nullable}"
+                                            Width="82"
+                                            Binding="{Binding IsNullable, UpdateSourceTrigger=PropertyChanged}" />
+                    <DataGridCheckBoxColumn Header="{loc:Loc Key=Dialog.CreateTable.PrimaryKey}"
+                                            Width="82"
+                                            Binding="{Binding IsPrimaryKey, UpdateSourceTrigger=PropertyChanged}" />
+                    <DataGridCheckBoxColumn Header="{loc:Loc Key=Dialog.CreateTable.AutoIncrement}"
+                                            Width="90"
+                                            Binding="{Binding IsAutoIncrement, UpdateSourceTrigger=PropertyChanged}" />
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <TextBlock Grid.Row="3"
+                       Grid.ColumnSpan="2"
+                       Text="{loc:Loc Key=Dialog.CreateTable.Hint}"
+                       Foreground="{DynamicResource MutedForegroundBrush}"
+                       FontSize="11"
+                       TextWrapping="Wrap"
+                       Margin="0,8,0,0" />
+
+            <TextBlock Grid.Row="4"
+                       Grid.ColumnSpan="2"
+                       x:Name="ErrorText"
+                       Foreground="{DynamicResource ErrorBrush}"
+                       TextWrapping="Wrap"
+                       Margin="0,8,0,0"
+                       Visibility="Collapsed" />
+        </Grid>
+
+        <Border DockPanel.Dock="Bottom"
+                Background="{DynamicResource PanelBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="14,8">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="CreateButton"
+                        Content="{loc:Loc Key=Dialog.CreateTable.Create}"
+                        MinWidth="90"
+                        Margin="0,0,8,0"
+                        IsDefault="True"
+                        Style="{StaticResource AccentButtonStyle}"
+                        Click="OnCreateClick" />
+                <Button Content="{loc:Loc Key=Dialog.Cancel}"
+                        MinWidth="90"
+                        IsCancel="True"
+                        Style="{StaticResource ToolButtonStyle}" />
+            </StackPanel>
+        </Border>
+    </DockPanel>
+</Window>

@@ -1,7 +1,7 @@
 # ADR-0011 进程插件：独立进程 + 命名管道，只贡献命令
 
 - 状态：已采纳（2026-11-15）
-- 关联：[插件规范](../LINQPad复刻-插件规范.md) §4.5、[内核组合插件优化方案](../LINQPad复刻-内核组合插件优化方案.md) §6、P4
+- 关联：[插件规范](../LINQCode-插件规范.md) §4.5、[内核组合插件优化方案](../LINQCode-内核组合插件优化方案.md) §6、P4
 - 关联 ADR：[ADR-0010 共享内核原语](ADR-0010-shared-kernel-primitives.md)
 
 ## 背景
@@ -9,7 +9,7 @@
 在 P4 之前，`PluginManifest.Validate` 对 `kind != "assembly"` 直接抛 `PLG002`，
 `ProcessPluginSession` / `IPluginRpc` / `tests/TestProcessPlugin` 这条链路虽然存在，
 但**没有任何宿主入口**：既没有清单放行，也没有把进程会话接进 `PluginHost` 的命令注册表。
-后果是 P4 计划里的"进程插件"这一半完全没兑现，`Lp.PluginHost` 只有进程内 ALC 一条路径。
+后果是 P4 计划里的"进程插件"这一半完全没兑现，`LinqCode.PluginHost` 只有进程内 ALC 一条路径。
 
 进程插件要解决的问题很具体：需要强隔离或依赖冲突无法调和时（自带另一套 Newtonsoft、
 自带原生库、作者希望崩溃不波及宿主），进程内 ALC 帮不上忙，只有独立进程能兜。
@@ -30,7 +30,7 @@
    多一条会点到不存在的命令，少一条会让已声明的菜单项永远失败。
 7. **崩溃隔离语义**：进程崩溃时命令抛 `PLG023` 并附 `exitCode` + stderr 摘要；会话标记为不可用，
    插件状态由命令失败计数驱动（与进程内插件共用同一熔断器）。超时抛 `PLG022` 且**不杀进程**，
-   下一次命令仍复用同一会话（`tests/Lp.PluginHost.Tests/ProcessPluginTests.CommandTimeoutIsPlg022AndProcessStaysUsable`）。
+   下一次命令仍复用同一会话（`tests/LinqCode.PluginHost.Tests/ProcessPluginTests.CommandTimeoutIsPlg022AndProcessStaysUsable`）。
 8. **懒激活复用同一套状态机**：`process` 插件同样以 `Registered` 出现在菜单里，
    首次点命令才启动子进程（`LazyProcessPluginStaysRegisteredUntilFirstClick`）。
 
@@ -54,7 +54,7 @@
 
 ## 证据
 
-- 实现：`src/Lp.PluginHost/Loading/ProcessPluginLoader.cs`（清单 → 会话 → 注册表 → 命令委托）、
+- 实现：`src/LinqCode.PluginHost/Loading/ProcessPluginLoader.cs`（清单 → 会话 → 注册表 → 命令委托）、
   `PluginManifest.ValidateProcessEntry`、`PluginDiscovery.Inspect` 的入口解析分支、
   `PluginHost.LoadHandleAsync` 按 `Kind` 分派。
 - 测试：`ProcessPluginTests` 8 条（握手/懒激活/`PLG019`/权限拒绝/命令失败/超时/崩溃双来源报告/卸载停进程）、

@@ -1,0 +1,119 @@
+<UserControl x:Class="LinqCode.UI.Editor.CodeEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit"
+             xmlns:local="clr-namespace:LinqCode.UI.Editor"
+             Background="{DynamicResource EditorBackgroundBrush}">
+    <UserControl.Resources>
+        <!-- 补全列表行：分类字母 + 命中前缀加粗 + 右侧返回类型。 -->
+        <DataTemplate x:Key="CompletionRowTemplate">
+            <Grid Height="20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Glyph}"
+                           Foreground="{Binding GlyphBrush}"
+                           FontFamily="Cascadia Mono, Consolas"
+                           FontSize="11"
+                           FontWeight="Bold"
+                           VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            Margin="6,0,0,0"
+                            VerticalAlignment="Center"
+                            ClipToBounds="True">
+                    <TextBlock Text="{Binding LeadingText}"
+                               FontFamily="Cascadia Mono, Consolas"
+                               FontSize="12"
+                               Foreground="{DynamicResource ForegroundBrush}" />
+                    <TextBlock Text="{Binding HighlightText}"
+                               FontFamily="Cascadia Mono, Consolas"
+                               FontSize="12"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource CompletionMatchBrush}" />
+                    <TextBlock Text="{Binding RestText}"
+                               FontFamily="Cascadia Mono, Consolas"
+                               FontSize="12"
+                               Foreground="{DynamicResource ForegroundBrush}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
+                            Margin="10,0,2,0"
+                            VerticalAlignment="Center">
+                    <TextBlock Text="{Binding OverloadText}"
+                               FontSize="10"
+                               Margin="0,0,6,0"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource CompletionTypeHintBrush}" />
+                    <TextBlock Text="{Binding TypeHint}"
+                               FontSize="10"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource CompletionTypeHintBrush}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- 行容器：自绘 hover/选中底色，避免系统默认蓝色高亮（深色主题下会刺眼）。 -->
+        <Style x:Key="CompletionRowContainerStyle" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="RowBackground"
+                                Background="Transparent"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="RowBackground"
+                                        Property="Background"
+                                        Value="{DynamicResource CompletionRowHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="RowBackground"
+                                        Property="Background"
+                                        Value="{DynamicResource CompletionRowSelectedBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Background="{DynamicResource EditorBackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 查找/替换条占第一行：压在编辑器上方而不是浮在上面，打开时不遮代码。 -->
+        <local:FindReplaceBar x:Name="FindBar" Grid.Row="0" />
+
+        <avalon:TextEditor x:Name="EditorBox"
+                           Grid.Row="1"
+                           Background="{DynamicResource EditorBackgroundBrush}"
+                           Foreground="{DynamicResource EditorForegroundBrush}"
+                           BorderThickness="0"
+                           FontFamily="Cascadia Mono, Consolas"
+                           FontSize="13"
+                           Padding="10,8,8,8"
+                           ShowLineNumbers="True"
+                           VerticalScrollBarVisibility="Auto"
+                           HorizontalScrollBarVisibility="Auto" />
+
+        <TextBlock x:Name="PlaceholderText"
+                   Grid.Row="1"
+                   Text="{Binding Placeholder, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                   Margin="68,9,12,0"
+                   Foreground="{DynamicResource MutedForegroundBrush}"
+                   FontFamily="Segoe UI, Microsoft YaHei UI"
+                   FontSize="12"
+                   IsHitTestVisible="False"
+                   TextWrapping="Wrap" />
+    </Grid>
+</UserControl>

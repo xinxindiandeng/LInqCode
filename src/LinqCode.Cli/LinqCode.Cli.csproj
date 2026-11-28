@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>lprun</AssemblyName>
+    <RootNamespace>LinqCode.Cli</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LinqCode.Runtime\LinqCode.Runtime.csproj" />
+    <ProjectReference Include="..\LinqCode.Protocol\LinqCode.Protocol.csproj" />
+    <ProjectReference Include="..\LinqCode.Diagnostics\LinqCode.Diagnostics.csproj" />
+    <ProjectReference Include="..\LinqCode.Drivers.EFCore\LinqCode.Drivers.EFCore.csproj" />
+    <ProjectReference Include="..\LinqCode.Localization\LinqCode.Localization.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+</Project>

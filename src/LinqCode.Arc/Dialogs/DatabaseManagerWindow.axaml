@@ -1,0 +1,149 @@
+﻿<Window x:Class="LinqCode.Arc.Dialogs.DatabaseManagerWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:dialogs="using:LinqCode.Arc.Dialogs"
+        xmlns:loc="using:LinqCode.Arc.Localization"
+        Title="{loc:Loc Schema.ManagerTitle}"
+        Width="920"
+        Height="600"
+        MinWidth="720"
+        MinHeight="420"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource ForegroundBrush}"
+        FontFamily="{DynamicResource UiFontFamily}"
+        FontSize="12">
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!-- 库选择：切换连接就重新读表清单，比关掉窗口重开快。 -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource PanelAltBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="16,10">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock Text="{loc:Loc Toolbar.Connection}"
+                           VerticalAlignment="Center"
+                           Margin="0,0,10,0" />
+                <ComboBox x:Name="ConnectionBox"
+                          Grid.Column="1"
+                          MinWidth="280"
+                          HorizontalAlignment="Left"
+                          SelectionChanged="OnConnectionChanged" />
+                <Button Grid.Column="2"
+                        Content="{loc:Loc Schema.Refresh}"
+                        Classes="dialog"
+                        Click="OnRefreshClick" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" ColumnDefinitions="280,6,*">
+            <Border Grid.Column="0"
+                    Margin="16,12,0,8"
+                    Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6">
+                <Grid RowDefinitions="Auto,*">
+                    <TextBlock Text="{loc:Loc Schema.Tables}"
+                               Margin="10,8,10,4"
+                               FontWeight="SemiBold"
+                               FontSize="11"
+                               Foreground="{DynamicResource MutedForegroundBrush}" />
+                    <Panel Grid.Row="1">
+                        <ListBox x:Name="TableList"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 Padding="4"
+                                 SelectionChanged="OnTableChanged">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="dialogs:DatabaseTableItem">
+                                    <StackPanel Spacing="2" Margin="4,3">
+                                        <TextBlock Text="{Binding Name}"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource MutedForegroundBrush}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="TablesEmptyText"
+                                   Margin="12"
+                                   TextWrapping="Wrap"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource MutedForegroundBrush}"
+                                   IsVisible="False" />
+                    </Panel>
+                </Grid>
+            </Border>
+
+            <Rectangle Grid.Column="1"
+                       Margin="0,12,0,8"
+                       Fill="{DynamicResource BorderBrush}" />
+
+            <Panel Grid.Column="2" Margin="0,12,16,8">
+                <DataGrid x:Name="PreviewGrid"
+                          Classes="results"
+                          AutoGenerateColumns="False"
+                          CanUserReorderColumns="False"
+                          CanUserResizeColumns="True"
+                          CanUserSortColumns="False"
+                          HeadersVisibility="Column"
+                          SelectionMode="Single"
+                          IsReadOnly="True"
+                          RowHeight="26"
+                          HorizontalGridLinesBrush="{DynamicResource BorderBrush}"
+                          Background="{DynamicResource WindowBackgroundBrush}" />
+                <TextBlock x:Name="PreviewEmptyText"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           TextWrapping="Wrap"
+                           MaxWidth="360"
+                           TextAlignment="Center"
+                           Foreground="{DynamicResource MutedForegroundBrush}"
+                           IsVisible="False" />
+            </Panel>
+        </Grid>
+
+        <Border Grid.Row="2"
+                Background="{DynamicResource PanelAltBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="16,8">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="NewTableButton"
+                            Content="{loc:Loc Schema.NewTable}"
+                            Classes="dialog"
+                            Click="OnNewTableClick" />
+                    <Button x:Name="RenameTableButton"
+                            Content="{loc:Loc Schema.RenameTable}"
+                            Classes="dialog"
+                            Click="OnRenameTableClick" />
+                    <Button x:Name="DropTableButton"
+                            Content="{loc:Loc Schema.DropTable}"
+                            Classes="dialog"
+                            Click="OnDropTableClick" />
+                    <Button x:Name="EditDataButton"
+                            Content="{loc:Loc Schema.EditData}"
+                            Classes="dialogAccent"
+                            Click="OnEditDataClick" />
+                </StackPanel>
+                <TextBlock x:Name="StatusText"
+                           Grid.Column="1"
+                           Margin="12,0"
+                           VerticalAlignment="Center"
+                           FontSize="11"
+                           Foreground="{DynamicResource MutedForegroundBrush}" />
+                <Button Grid.Column="2"
+                        Content="{loc:Loc Dialog.Close}"
+                        Classes="dialog"
+                        IsCancel="True"
+                        Click="OnCloseClick" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

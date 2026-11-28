@@ -1,0 +1,243 @@
+<UserControl x:Class="LinqCode.UI.Schema.SchemaTreeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:LinqCode.UI.Localization"
+             xmlns:converters="clr-namespace:LinqCode.UI.Converters"
+             Background="{DynamicResource PanelBrush}">
+    <UserControl.Resources>
+        <converters:EmptyStringToVisibilityConverter x:Key="EmptyToVisible" />
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Background="{DynamicResource PanelAltBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,0,1">
+            <Grid Margin="8,0,6,0" Height="34">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Path Data="{StaticResource Icon.Database}"
+                          Style="{StaticResource SmallIconPathStyle}"
+                          Fill="{DynamicResource ConnectionBrush}"
+                          Margin="0,0,6,0"
+                          VerticalAlignment="Center" />
+                    <TextBlock Text="{loc:Loc Key=Schema.Header}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Command="{Binding AddConnectionCommand}"
+                            Style="{StaticResource IconButtonStyle}"
+                            Width="26"
+                            Height="26"
+                            ToolTip="{loc:Loc Key=Schema.AddConnection}">
+                        <Path Data="{StaticResource Icon.Add}" Style="{StaticResource SmallIconPathStyle}" />
+                    </Button>
+                    <Button x:Name="ManageButton"
+                            Click="OnManageClick"
+                            Style="{StaticResource IconButtonStyle}"
+                            Width="26"
+                            Height="26"
+                            ToolTip="{loc:Loc Key=Schema.Manage}">
+                        <Path Data="{StaticResource Icon.More}" Style="{StaticResource SmallIconPathStyle}" />
+                        <Button.ContextMenu>
+                            <!-- 菜单从图标按钮继承 Segoe MDL2 Assets，必须显式指回正文字体，否则中文只剩方块。 -->
+                            <ContextMenu FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="12">
+                                <MenuItem Header="{loc:Loc Key=Schema.NewDatabase}" Command="{Binding CreateDatabaseCommand}" />
+                                <MenuItem Header="{loc:Loc Key=Schema.OpenDatabase}" Command="{Binding OpenDatabaseCommand}" />
+                                <MenuItem Header="{loc:Loc Key=Schema.ManagerTitle}" Command="{Binding OpenDatabaseManagerCommand}" />
+                                <MenuItem x:Name="ManageTableManagerMenuItem"
+                                          Header="{loc:Loc Key=Schema.TableManager}"
+                                          Click="OnTableManagerClick" />
+                                <Separator />
+                                <MenuItem x:Name="ManageNewTableMenuItem"
+                                          Header="{loc:Loc Key=Schema.NewTable}"
+                                          Click="OnNewTableClick" />
+                                <Separator />
+                                <MenuItem Header="{loc:Loc Key=Schema.EditConnection}" Command="{Binding EditConnectionCommand}" />
+                                <MenuItem Header="{loc:Loc Key=Schema.DeleteConnection}" Command="{Binding DeleteConnectionCommand}" />
+                                <MenuItem Header="{loc:Loc Key=Schema.PruneMissing}" Command="{Binding PruneConnectionsCommand}" />
+                                <Separator />
+                                <MenuItem Header="{loc:Loc Key=Schema.Refresh}" Click="OnRefreshClick" />
+                                <MenuItem Header="{loc:Loc Key=Schema.InitializeSample}" Command="{Binding InitializeSampleDatabaseCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <ToggleButton Grid.Column="2"
+                                  x:Name="SearchToggle"
+                                  Style="{StaticResource IconToggleStyle}"
+                                  Width="26"
+                                  Height="26"
+                                  ToolTip="{loc:Loc Key=Schema.SearchToggle}"
+                                  Checked="OnSearchToggleChanged"
+                                  Unchecked="OnSearchToggleChanged">
+                        <Path Data="{StaticResource Icon.Search}" Style="{StaticResource SmallIconPathStyle}" />
+                    </ToggleButton>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1"
+                x:Name="SearchPanel"
+                Margin="8,6,8,4"
+                Visibility="Collapsed"
+                Background="{DynamicResource InputBackgroundBrush}"
+                BorderBrush="{DynamicResource InputBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="4">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Path Grid.Column="0"
+                      Data="{StaticResource Icon.Search}"
+                      Style="{StaticResource SmallIconPathStyle}"
+                      Fill="{DynamicResource MutedForegroundBrush}"
+                      Margin="7,0,0,0"
+                      VerticalAlignment="Center" />
+                <TextBox Grid.Column="1"
+                         x:Name="SearchBox"
+                         TextChanged="OnSearchChanged"
+                         Style="{StaticResource SearchTextBoxStyle}"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         Padding="5,3" />
+                <TextBlock Grid.Column="1"
+                           Text="{loc:Loc Key=Schema.Search}"
+                           Foreground="{DynamicResource MutedForegroundBrush}"
+                           Margin="6,0,0,0"
+                           VerticalAlignment="Center"
+                           IsHitTestVisible="False"
+                           Visibility="{Binding Text, ElementName=SearchBox, Converter={StaticResource EmptyToVisible}}" />
+                <Button Grid.Column="2"
+                        Click="OnClearSearchClick"
+                        Style="{StaticResource CloseTabButtonStyle}"
+                        Margin="0,0,5,0"
+                        VerticalAlignment="Center"
+                        ToolTip="{loc:Loc Key=Search.Clear}">
+                    <Path Data="{StaticResource Icon.Close}"
+                          Style="{StaticResource SmallIconPathStyle}"
+                          Width="8"
+                          Height="8" />
+                </Button>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="2">
+            <TreeView x:Name="SchemaTree"
+                      Background="Transparent"
+                      BorderThickness="0"
+                      Padding="2,2,2,6"
+                      VirtualizingStackPanel.IsVirtualizing="True"
+                      VirtualizingStackPanel.VirtualizationMode="Recycling"
+                      ScrollViewer.CanContentScroll="True"
+                      MouseDoubleClick="OnTreeDoubleClick"
+                      KeyDown="OnTreeKeyDown"
+                      ContextMenuOpening="OnTreeContextMenuOpening"
+                      SelectedItemChanged="OnTreeSelectionChanged">
+                <TreeView.ContextMenu>
+                    <ContextMenu FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="12">
+                        <MenuItem x:Name="EditDataMenuItem"
+                                  Header="{loc:Loc Key=Schema.EditData}"
+                                  Click="OnEditDataClick" />
+                        <MenuItem x:Name="RenameTableMenuItem"
+                                  Header="{loc:Loc Key=Schema.RenameTable}"
+                                  Click="OnRenameTableClick" />
+                        <MenuItem x:Name="DropTableMenuItem"
+                                  Header="{loc:Loc Key=Schema.DropTable}"
+                                  Click="OnDropTableClick" />
+                        <MenuItem x:Name="NewTableMenuItem"
+                                  Header="{loc:Loc Key=Schema.NewTable}"
+                                  Click="OnNewTableClick" />
+                        <Separator x:Name="ManagerSeparator" />
+                        <MenuItem Header="{loc:Loc Key=Schema.ManagerTitle}"
+                                  Click="OnDatabaseManagerClick" />
+                        <MenuItem x:Name="TableManagerMenuItem"
+                                  Header="{loc:Loc Key=Schema.TableManager}"
+                                  Click="OnTableManagerClick" />
+                        <Separator x:Name="TableSeparator" />
+                        <!-- 连接根节点才有的一组：重命名 / 复位名称 / 复制数据库名。 -->
+                        <Separator x:Name="ConnectionSeparator" />
+                        <MenuItem x:Name="RenameConnectionMenuItem"
+                                  Header="{loc:Loc Key=Schema.RenameConnection}"
+                                  Command="{Binding RenameConnectionCommand}" />
+                        <MenuItem x:Name="ResetConnectionNameMenuItem"
+                                  Header="{loc:Loc Key=Schema.ResetConnectionName}"
+                                  Command="{Binding ResetConnectionNameCommand}" />
+                        <MenuItem x:Name="CopyDatabaseNameMenuItem"
+                                  Header="{loc:Loc Key=Schema.CopyDatabaseName}"
+                                  Command="{Binding CopyDatabaseNameCommand}" />
+                        <MenuItem Header="{loc:Loc Key=Schema.Refresh}" Click="OnRefreshClick" />
+                    </ContextMenu>
+                </TreeView.ContextMenu>
+                <TreeView.ItemContainerStyle>
+                    <Style TargetType="TreeViewItem">
+                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                        <Setter Property="Padding" Value="1,2" />
+                    </Style>
+                </TreeView.ItemContainerStyle>
+                <TreeView.ItemTemplate>
+                    <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                        <StackPanel Orientation="Horizontal" ToolTip="{Binding ToolTip}">
+                            <Path Data="{Binding IconKey, Converter={StaticResource IconGeometry}}"
+                                  Fill="{Binding IconBrushKey, Converter={StaticResource IconBrush}}"
+                                  Width="14"
+                                  Height="14"
+                                  Stretch="Uniform"
+                                  Margin="0,0,6,0"
+                                  VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Detail}"
+                                       Margin="8,0,4,0"
+                                       Foreground="{DynamicResource MutedForegroundBrush}"
+                                       FontSize="11"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </HierarchicalDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+
+            <StackPanel x:Name="EmptyState"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Margin="16"
+                        MaxWidth="220">
+                <Path Data="{StaticResource Icon.Database}"
+                      Fill="{DynamicResource IconMutedBrush}"
+                      Width="32"
+                      Height="32"
+                      Stretch="Uniform"
+                      HorizontalAlignment="Center"
+                      Opacity="0.55" />
+                <TextBlock x:Name="EmptyText"
+                           Margin="0,10,0,0"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Foreground="{DynamicResource MutedForegroundBrush}"
+                           Text="{loc:Loc Key=Schema.NoConnection}" />
+                <TextBlock x:Name="EmptyHint"
+                           Margin="0,4,0,0"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           FontSize="11"
+                           Foreground="{DynamicResource MutedForegroundBrush}"
+                           Opacity="0.75"
+                           Text="{loc:Loc Key=Schema.NoConnectionHint}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

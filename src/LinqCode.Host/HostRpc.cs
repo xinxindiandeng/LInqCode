@@ -1,0 +1,214 @@
+using System.IO;
+using System.Threading.Channels;
+using LinqCode.Abstractions.Connections;
+using LinqCode.Abstractions.Execution;
+using LinqCode.Abstractions.Results;
+using LinqCode.Protocol;
+using LinqCode.Protocol.Messages;
+using LinqCode.Protocol.Rpc;
+using LinqCode.Runtime.Execution;
+using Microsoft.Extensions.Logging;
+using StreamJsonRpc;
+
+namespace LinqCode.Host;
+
+internal sealed class HostRpc : IHostRpc
+{
+    private static readonly string DefaultCompileCacheRoot = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LinqCode", "Cache", "compile");
+
+    private readonly ILogger<HostRpc> _logger;
+    private readonly IQueryConnectionFactory? _connectionFactory;
+    private readonly string _compileCacheRoot;
+    private readonly TaskCompletionSource _shutdown = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private IResultSink? _callback;
+    private CancellationTokenSource? _currentQuery;
+    private int _busy;
+
+    public HostRpc(
+        ILogger<HostRpc> logger,
+        IQueryConnectionFactory? connectionFactory = null,
+        string? compileCacheRoot = null)
+    {
+        _logger = logger;
+        _connectionFactory = connectionFactory;
+        var root = string.IsNullOrWhiteSpace(compileCacheRoot) ? DefaultCompileCacheRoot : compileCacheRoot;
+        _compileCacheRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+    }
+
+    public Task ShutdownRequested => _shutdown.Task;
+
+    // IResultSink 属于传输无关的抽象层，不能为 RPC 分析器引入 StreamJsonRpc 依赖。
+#pragma warning disable StreamJsonRpc0003
+    public void Attach(JsonRpc rpc) => _callback = rpc.Attach<IResultSink>();
+#pragma warning restore StreamJsonRpc0003
+
+    public Task<HelloResponse> HelloAsync(HelloRequest request, CancellationToken cancellationToken)
+    {
+        var accepted = request.ProtocolVersion == ProtocolConstants.CurrentVersion;
+        _logger.LogInformation("握手请求 版本={Version} 接受={Accepted}", request.ProtocolVersion, accepted);
+        return Task.FromResult(new HelloResponse(
+            ProtocolConstants.CurrentVersion,
+            accepted,
+            accepted ? null : $"协议版本不匹配：客户端 {request.ProtocolVersion}，宿主 {ProtocolConstants.CurrentVersion}",
+            "0.1.0"));
+    }
+
+    public async Task<ExecuteQueryResponse> ExecuteAsync(
+        ExecuteQueryRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (_callback is null)
+        {
+            throw new InvalidOperationException("结果回调尚未附加。");
+        }
+
+        var assemblyPath = ValidateAssemblyPath(request.AssemblyPath);
+        if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0)
+        {
+            throw new InvalidOperationException("宿主已有查询在执行。");
+        }
+
+        var channel = Channel.CreateUnbounded<ResultChunk>(new UnboundedChannelOptions { SingleReader = true });
+        var pump = Task.Run(() => PumpAsync(channel.Reader, _callback), CancellationToken.None);
+
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _currentQuery = linked;
+
+        try
+        {
+            var query = new CompiledQuery(
+                request.QueryId,
+                assemblyPath,
+                request.PdbPath,
+                request.EntryTypeName,
+                request.EntryMethodName,
+                request.IsProgram,
+                request.AutoDumpResult,
+                Array.Empty<DiagnosticInfo>())
+            {
+                RuntimeReferencePaths = request.ReferencePaths ?? Array.Empty<string>(),
+            };
+
+            var connection = BuildConnection(request);
+            // 展示开关在宿主进程里生效：Dump 扩展与格式化器读这份静态，逐次运行按请求刷新。
+            LinqCode.Core.Results.ResultDisplayOptions.ToGrid = request.ToGrid;
+            LinqCode.Core.Results.ResultDisplayOptions.GenerateHeadings = request.GenerateHeadings;
+            var formatOptions = FormatOptions.Default with
+            {
+                IsDarkTheme = request.IsDarkTheme,
+                MaxDepth = request.MaxDepth,
+                MaxElements = request.MaxElements,
+                MaxStringLength = request.MaxStringLength,
+                MaxRows = request.MaxRows,
+                MaxChunks = request.MaxChunks,
+            };
+            var result = await QueryExecutor.RunAsync(
+                    query,
+                    request.QueryId,
+                    chunk => channel.Writer.TryWrite(chunk),
+                    formatOptions,
+                    linked.Token,
+                    connection is null || _connectionFactory is null
+                        ? null
+                        : () => _connectionFactory.Create(connection))
+                .ConfigureAwait(false);
+
+            channel.Writer.TryComplete();
+            await pump.ConfigureAwait(false);
+
+            return new ExecuteQueryResponse(
+                result.Summary.Status == QueryStatus.Completed,
+                result.Summary.Status,
+                (long)result.Summary.Elapsed.TotalMilliseconds,
+                result.Error);
+        }
+        finally
+        {
+            _currentQuery = null;
+            channel.Writer.TryComplete();
+            Volatile.Write(ref _busy, 0);
+        }
+    }
+
+    /// <summary>只允许执行本机编译缓存里的程序集，避免命名管道被同用户进程借道加载任意 DLL。</summary>
+    private string ValidateAssemblyPath(string assemblyPath)
+    {
+        if (string.IsNullOrWhiteSpace(assemblyPath))
+        {
+            throw new ArgumentException("程序集路径为空。", nameof(assemblyPath));
+        }
+
+        var fullPath = Path.GetFullPath(assemblyPath);
+        if (!fullPath.StartsWith(_compileCacheRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new UnauthorizedAccessException("程序集不在编译缓存目录内。");
+        }
+
+        if (!string.Equals(Path.GetExtension(fullPath), ".dll", StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(fullPath))
+        {
+            throw new FileNotFoundException("找不到编译产物。", fullPath);
+        }
+
+        return fullPath;
+    }
+
+    public Task CancelAsync(CancelQueryRequest request, CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("收到取消请求 Query={QueryId}", request.QueryId);
+        try
+        {
+            _currentQuery?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // 查询刚好结束
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<PingResponse> PingAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(new PingResponse(Environment.ProcessId, DateTimeOffset.UtcNow));
+
+    public Task ShutdownAsync(string reason, CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("宿主收到关闭请求：{Reason}", reason);
+        _shutdown.TrySetResult();
+        return Task.CompletedTask;
+    }
+
+    private static QueryConnection? BuildConnection(ExecuteQueryRequest request)
+    {
+        if (string.IsNullOrEmpty(request.DriverId) || request.ConnectionString is null)
+        {
+            return null;
+        }
+
+        return new QueryConnection
+        {
+            Name = request.ConnectionName ?? string.Empty,
+            DriverId = request.DriverId,
+            ConnectionString = request.ConnectionString,
+            AttachFile = request.AttachFile,
+        };
+    }
+
+    private async Task PumpAsync(ChannelReader<ResultChunk> reader, IResultSink callback)
+    {
+        try
+        {
+            await foreach (var chunk in reader.ReadAllAsync().ConfigureAwait(false))
+            {
+                await callback.WriteAsync(chunk, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is ConnectionLostException or IOException or ObjectDisposedException)
+        {
+            _logger.LogWarning("结果回传中断：{Message}", ex.Message);
+        }
+    }
+}

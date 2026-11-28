@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 Measures application cold start (process start → main window handle) from the
 outside and writes a JSON baseline so MOD-10 ("cold start must not exceed the
@@ -10,10 +10,10 @@ into the product, so what is measured is exactly what a user waits for.
 
   * every run starts a fresh process, waits for MainWindowHandle != 0, then
     optionally waits for input idle ("可输入"), records working set, closes it
-  * the single-instance guard means only one Lp may run at a time, so the script
-    refuses to start when an Lp process is already running instead of silently
+  * the single-instance guard means only one LinqCode may run at a time, so the script
+    refuses to start when a LinqCode process is already running instead of silently
     measuring the wrong process
-  * -ModulesRuntime legacy replays the same runs with LP_MODULES_RUNTIME=legacy,
+  * -ModulesRuntime legacy replays the same runs with LINQCODE_MODULES_RUNTIME=legacy,
     which isolates the new kernel's startup cost from everything else
   * -Baseline compares the median against a previous baseline; the gate fails
     (exit 1) when median > baseline * 1.05
@@ -57,20 +57,20 @@ function Resolve-Exe {
     }
 
     $candidates = @(
-        (Join-Path $artifacts 'publish\Lp.App\release_win-x64\Lp.exe'),
-        (Join-Path $artifacts 'bin\Lp.App\release\Lp.exe'),
-        (Join-Path $artifacts 'bin\Lp.App\debug\Lp.exe')
+        (Join-Path $artifacts 'publish\LinqCode.App\release_win-x64\LinqCode.exe'),
+        (Join-Path $artifacts 'bin\LinqCode.App\release\LinqCode.exe'),
+        (Join-Path $artifacts 'bin\LinqCode.App\debug\LinqCode.exe')
     )
     foreach ($candidate in $candidates) {
         if (Test-Path $candidate) { return (Resolve-Path $candidate).Path }
     }
 
-    throw "No Lp.exe found. Run scripts/package-release.ps1 or dotnet build first, or pass -ExePath."
+    throw "No LinqCode.exe found. Run scripts/package-release.ps1 or dotnet build first, or pass -ExePath."
 }
 
 function Get-RunningLp {
-    # Lp.exe 单实例：已有的实例会让新进程立刻退出，测到的就不是冷启动。
-    return @(Get-Process -Name 'Lp' -ErrorAction SilentlyContinue)
+    # LinqCode.exe 单实例：已有的实例会让新进程立刻退出，测到的就不是冷启动。
+    return @(Get-Process -Name 'LinqCode' -ErrorAction SilentlyContinue)
 }
 
 function Measure-One {
@@ -84,7 +84,7 @@ function Measure-One {
     $startInfo.UseShellExecute = $false
     $startInfo.WorkingDirectory = Split-Path -Parent $Exe
     if ($RuntimeMode -ne 'inherit') {
-        $startInfo.Environment['LP_MODULES_RUNTIME'] = $RuntimeMode
+        $startInfo.Environment['LINQCODE_MODULES_RUNTIME'] = $RuntimeMode
     }
 
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -245,7 +245,7 @@ function ConvertTo-BatchResult {
 $exe = Resolve-Exe -Explicit $ExePath
 $running = Get-RunningLp
 if ($running.Count -gt 0) {
-    throw ("Lp is already running (pid {0}). Close it first — the app is single-instance, " +
+    throw ("LinqCode is already running (pid {0}). Close it first — the app is single-instance, " +
         "so a second launch exits immediately and the measurement would be meaningless.") -f
         (($running | ForEach-Object { $_.Id }) -join ', ')
 }
@@ -261,7 +261,7 @@ $primaryResult = ConvertTo-BatchResult -Batch $primary
 
 $comparison = $null
 if ($ModulesRuntime -ne 'legacy') {
-    Write-Host "Same runs with LP_MODULES_RUNTIME=legacy (isolates kernel startup cost)..." -ForegroundColor Cyan
+    Write-Host "Same runs with LINQCODE_MODULES_RUNTIME=legacy (isolates kernel startup cost)..." -ForegroundColor Cyan
     $legacy = Measure-Batch -Exe $exe -Total $Runs -WarmupCount $Warmup -TimeoutSeconds $TimeoutSeconds -RuntimeMode 'legacy'
     $comparison = [ordered]@{
         mode   = 'legacy'

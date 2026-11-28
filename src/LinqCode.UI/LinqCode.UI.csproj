@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LinqCode.Core\LinqCode.Core.csproj" />
+    <ProjectReference Include="..\LinqCode.Abstractions\LinqCode.Abstractions.csproj" />
+    <ProjectReference Include="..\LinqCode.Protocol\LinqCode.Protocol.csproj" />
+    <ProjectReference Include="..\LinqCode.Localization\LinqCode.Localization.csproj" />
+    <ProjectReference Include="..\LinqCode.Platform.Abstractions\LinqCode.Platform.Abstractions.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" />
+    <PackageReference Include="AvalonEdit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- C# 语法着色定义：颜色只声明名字，色值由 SyntaxHighlightingTheme 按主题注入。 -->
+    <EmbeddedResource Include="Editor\CSharp.xshd" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 应用图标：窗口/关于页共用；.ico 同时供 LinqCode.App 的任务栏图标使用。 -->
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\app-icon.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 离屏渲染验收：悬停浮层的排版只有渲出来才看得到（与参数提示浮层的验收方式一致）。 -->
+    <InternalsVisibleTo Include="LinqCode.UI.Tests" />
+  </ItemGroup>
+</Project>

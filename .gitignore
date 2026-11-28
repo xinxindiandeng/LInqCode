@@ -15,6 +15,20 @@ out/
 
 # 探测用的参考安装目录（真实 LINQPad 9 的副本，不随仓库分发）。
 demo/
-.workbuddy/*
-!.workbuddy/memory/
-!.workbuddy/memory/**
+
+# 本地 AI 会话记忆与工作区状态，属于开发机私有内容，不进公开仓库。
+.workbuddy/
+
+# 私有签名密钥（公钥随包分发，私钥只在发布机）。
+*.snk
+*.pfx
+*.p12
+update-private*.pem
+
+# 常见 IDE / 系统垃圾
+.idea/
+.DS_Store
+Thumbs.db
+*.userprefs
+*.log
+*.binlog

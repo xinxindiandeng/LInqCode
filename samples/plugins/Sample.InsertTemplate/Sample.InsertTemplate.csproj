@@ -6,7 +6,7 @@
 
   <ItemGroup>
     <!-- 契约程序集由宿主提供，插件目录不复制。 -->
-    <ProjectReference Include="..\..\..\src\Lp.Extensibility\Lp.Extensibility.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\LinqCode.Extensibility\LinqCode.Extensibility.csproj" Private="false" />
   </ItemGroup>
 
   <Target Name="CopyManifestToOutput" AfterTargets="Build">

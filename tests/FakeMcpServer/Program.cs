@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Lp.FakeMcpServer;
+namespace LinqCode.FakeMcpServer;
 
 /// <summary>
 /// 手写的 MCP stdio 服务器，只服务端到端测试。

@@ -1,5 +1,5 @@
 param(
-    [string]$OutputDirectory = "src/Lp.UI/Assets"
+    [string]$OutputDirectory = "src/LinqCode.UI/Assets"
 )
 
 Add-Type -AssemblyName System.Drawing

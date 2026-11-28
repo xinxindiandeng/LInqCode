@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>LinqCode.Host</AssemblyName>
+    <RootNamespace>LinqCode.Host</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LinqCode.Runtime\LinqCode.Runtime.csproj" />
+    <ProjectReference Include="..\LinqCode.Drivers.EFCore\LinqCode.Drivers.EFCore.csproj" />
+    <ProjectReference Include="..\LinqCode.Protocol\LinqCode.Protocol.csproj" />
+    <ProjectReference Include="..\LinqCode.Diagnostics\LinqCode.Diagnostics.csproj" />
+    <ProjectReference Include="..\LinqCode.Localization\LinqCode.Localization.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="Iced" />
+  </ItemGroup>
+</Project>

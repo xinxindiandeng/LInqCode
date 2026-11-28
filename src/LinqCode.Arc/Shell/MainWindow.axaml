@@ -1,0 +1,717 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+        xmlns:local="using:LinqCode.Arc.Shell"
+        xmlns:docs="using:LinqCode.Arc.Services.Documents"
+        xmlns:icons="using:LinqCode.Arc.Assets"
+        xmlns:conv="using:LinqCode.Arc.Converters"
+        xmlns:loc="using:LinqCode.Arc.Localization"
+        x:Class="LinqCode.Arc.Shell.MainWindow"
+        x:DataType="local:ShellViewModel"
+        Title="{loc:Loc Key=App.Title}"
+        Width="1360"
+        Height="860"
+        MinWidth="900"
+        MinHeight="540"
+        WindowDecorations="BorderOnly"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="38"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource ForegroundBrush}"
+        FontFamily="{DynamicResource UiFontFamily}"
+        FontSize="12">
+
+  <!--
+    布局按 WPF 版 Shell/MainWindow.xaml 复刻：
+    38px 标题栏（图标 / 菜单 / 居中标题 / 全局搜索 / 窗口按钮）、
+    220 起可拖拽的资源管理器 + 文档区（36px 标签条 + 工具栏 + 编辑器 + 结果 + 编辑器状态栏）、
+    28px 全局状态栏。尺寸取自 Themes/BaseTheme.xaml，不另起一套比例。
+  -->
+
+  <Window.Resources>
+    <!-- 折叠层级是「六选一」：勾选态 = 文档记的层级 == 这一项代表的层级。 -->
+    <conv:NestingLevelMatchConverter x:Key="NestingLevelMatch" />
+  </Window.Resources>
+
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding Documents.NewDocumentCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+N" Command="{Binding Documents.NewDocumentSamePropertiesCommand}" />
+    <KeyBinding Gesture="Ctrl+W" Command="{Binding Documents.CloseDocumentCommand}" />
+    <KeyBinding Gesture="Ctrl+R" Command="{Binding ToggleResultsCommand}" />
+    <!-- 脚本取消沿用 WPF 端与命令表的 Shift+F6。之前菜单上标的是 Shift+F5，
+         那是调试菜单「停止」的键——显示与实际绑定不符，按下去只会停调试、不会取消脚本。 -->
+    <KeyBinding Gesture="Shift+F6" Command="{Binding Documents.SelectedDocument.CancelCommand}" />
+  </Window.KeyBindings>
+
+  <Grid RowDefinitions="38,*,Auto">
+
+    <!-- ================= 标题栏 ================= -->
+    <Border Grid.Row="0"
+            Background="{DynamicResource PanelAltBrush}"
+            BorderThickness="0,0,0,1"
+            BorderBrush="{DynamicResource BorderBrush}"
+            PointerPressed="OnTitleBarPointerPressed"
+            DoubleTapped="OnTitleBarDoubleTapped">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ClipToBounds="True">
+
+        <!-- 应用标识：WPF 用 app-icon.png，这里用同尺寸的矢量块，少一个位图资源。 -->
+        <Border Grid.Column="0"
+                Width="18"
+                Height="18"
+                Margin="12,0,8,0"
+                VerticalAlignment="Center"
+                CornerRadius="4"
+                Background="{DynamicResource ForegroundBrush}">
+          <TextBlock Text="lp"
+                     FontFamily="{DynamicResource MonoFontFamily}"
+                     FontSize="9"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center"
+                     Foreground="{DynamicResource WindowBackgroundBrush}" />
+        </Border>
+
+        <Menu Grid.Column="1"
+              Classes="topMenu">
+          <MenuItem Header="{loc:Loc Menu.File}">
+            <MenuItem Header="{loc:Loc Menu.File.New}"
+                      Command="{Binding Documents.NewDocumentCommand}"
+                      InputGesture="Ctrl+N" />
+            <MenuItem Header="{loc:Loc Menu.File.NewSameProperties}"
+                      Command="{Binding Documents.NewDocumentSamePropertiesCommand}"
+                      InputGesture="Ctrl+Shift+N"
+                      ToolTip.Tip="{loc:Loc Key=Menu.File.NewSameProperties.Tip}" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.File.Open}"
+                      Click="OnOpenClick"
+                      InputGesture="Ctrl+O" />
+            <MenuItem x:Name="OpenRecentMenu" Header="{loc:Loc Menu.File.OpenRecent}">
+              <MenuItem Header="{loc:Loc Key=Menu.File.NoRecent}" IsEnabled="False" />
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.File.Close}"
+                      Command="{Binding Documents.CloseDocumentCommand}"
+                      InputGesture="Ctrl+W" />
+            <MenuItem Header="{loc:Loc Menu.File.CloseAll}" Click="OnCloseAllClick" />
+            <MenuItem Header="{loc:Loc Menu.File.CloseUnmodified}" Click="OnCloseUnmodifiedClick" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.File.Save}" Click="OnSaveClick" InputGesture="Ctrl+S" />
+            <MenuItem Header="{loc:Loc Menu.File.SaveAs}" Click="OnSaveAsClick" InputGesture="Ctrl+Shift+S" />
+            <MenuItem Header="{loc:Loc Menu.File.SaveAll}" Click="OnSaveAllClick" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.File.Revert}" Click="OnRevertClick" />
+            <MenuItem Header="{loc:Loc Menu.File.Rename}"
+                      Click="OnRenameClick"
+                      IsEnabled="{Binding Documents.SelectedDocument.HasFilePath}" />
+            <MenuItem Header="{loc:Loc Menu.File.OpenContainingFolder}" Click="OnOpenContainingFolderClick" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.File.Exit}" Click="OnExitClick" />
+          </MenuItem>
+
+          <MenuItem Header="{loc:Loc Menu.Edit}">
+            <MenuItem Header="{loc:Loc Menu.Edit.Undo}" Click="OnUndoClick" InputGesture="Ctrl+Z" />
+            <MenuItem Header="{loc:Loc Menu.Edit.Redo}" Click="OnRedoClick" InputGesture="Ctrl+Y" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.Edit.Cut}" Click="OnCutClick" InputGesture="Ctrl+X" />
+            <MenuItem Header="{loc:Loc Menu.Edit.Copy}" Click="OnCopyClick" InputGesture="Ctrl+C" />
+            <MenuItem Header="{loc:Loc Menu.Edit.CopyMarkdown}" Click="OnCopyMarkdownClick" />
+            <MenuItem Header="{loc:Loc Menu.Edit.CopyFilePath}" Click="OnCopyFilePathClick" />
+            <MenuItem Header="{loc:Loc Menu.Edit.Paste}" Click="OnPasteClick" InputGesture="Ctrl+V" />
+            <MenuItem Header="{loc:Loc Menu.Edit.PasteEscaped}" Click="OnPasteEscapedClick" />
+            <MenuItem Header="{loc:Loc Menu.Edit.SelectAll}" Click="OnSelectAllClick" InputGesture="Ctrl+A" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.Edit.FindMenu}">
+              <MenuItem Header="{loc:Loc Menu.Edit.Find}" Click="OnFindClick" InputGesture="Ctrl+F" />
+              <MenuItem Header="{loc:Loc Menu.Edit.FindNext}" Click="OnFindNextClick" InputGesture="F3" />
+              <MenuItem Header="{loc:Loc Menu.Edit.FindPrevious}" Click="OnFindPreviousClick" InputGesture="Shift+F3" />
+              <Separator />
+              <MenuItem Header="{loc:Loc Menu.Edit.Replace}" Click="OnReplaceClick" InputGesture="Ctrl+H" />
+            </MenuItem>
+            <MenuItem Header="{loc:Loc Menu.Edit.Advanced}">
+              <MenuItem Header="{loc:Loc Menu.Edit.DuplicateLine}" Click="OnDuplicateLineClick" InputGesture="Ctrl+D" />
+              <MenuItem Header="{loc:Loc Menu.Edit.MoveLineUp}" Click="OnMoveLineUpClick" InputGesture="Alt+Up" />
+              <MenuItem Header="{loc:Loc Menu.Edit.MoveLineDown}" Click="OnMoveLineDownClick" InputGesture="Alt+Down" />
+              <Separator />
+              <MenuItem Header="{loc:Loc Menu.Edit.FormatDocument}"
+                        Click="OnFormatDocumentClick"
+                        InputGesture="Ctrl+Shift+F"
+                        ToolTip.Tip="{loc:Loc Key=Menu.Edit.FormatDocument.Tip}"
+                        ToolTip.ShowOnDisabled="True" />
+              <MenuItem Header="{loc:Loc Menu.Edit.CodeFix}" Click="OnShowCodeFixClick" InputGesture="Ctrl+OemPeriod" />
+              <MenuItem Header="{loc:Loc Menu.Edit.Snippets}">
+                <MenuItem Header="{loc:Loc Menu.Edit.InsertSnippet}" Click="OnInsertSnippetClick" InputGesture="Ctrl+K" />
+                <MenuItem Header="{loc:Loc Menu.Edit.SurroundWith}" Click="OnSurroundWithClick" InputGesture="Ctrl+Shift+K" />
+                <Separator />
+                <MenuItem Header="{loc:Loc Menu.Edit.ManageSnippets}" Click="OnManageSnippetsClick" />
+              </MenuItem>
+              <MenuItem Header="{loc:Loc Menu.Edit.ToggleComment}" Click="OnToggleCommentClick" InputGesture="Ctrl+Oem2" />
+              <MenuItem Header="{loc:Loc Menu.Edit.Comment}" Click="OnCommentClick" />
+              <MenuItem Header="{loc:Loc Menu.Edit.Uncomment}" Click="OnUncommentClick" />
+            </MenuItem>
+            <MenuItem Header="{loc:Loc Menu.Edit.MultiCursor}">
+              <MenuItem Header="{loc:Loc Menu.Edit.AddNextOccurrence}" Click="OnAddNextOccurrenceClick" InputGesture="Alt+D" />
+              <MenuItem Header="{loc:Loc Menu.Edit.AddAllOccurrences}" Click="OnAddAllOccurrencesClick" InputGesture="Ctrl+Shift+L" />
+              <Separator />
+              <MenuItem Header="{loc:Loc Menu.Edit.MoveLastCursor}" Click="OnMoveLastCursorClick" InputGesture="Alt+Shift+D" />
+              <MenuItem Header="{loc:Loc Menu.Edit.RemoveLastCursor}" Click="OnRemoveLastCursorClick" InputGesture="Ctrl+U" />
+            </MenuItem>
+            <MenuItem Header="{loc:Loc Menu.Edit.Outlining}">
+              <MenuItem Header="{loc:Loc Menu.Edit.ToggleFold}" Click="OnToggleFoldClick" />
+              <MenuItem Header="{loc:Loc Menu.Edit.FoldTopLevel}" Click="OnFoldTopLevelClick" />
+              <MenuItem Header="{loc:Loc Menu.Edit.ToggleAllFolds}" Click="OnToggleAllFoldsClick" />
+              <MenuItem Header="{loc:Loc Menu.Edit.FoldToDefinitions}" Click="OnFoldToDefinitionsClick" />
+            </MenuItem>
+          </MenuItem>
+
+          <MenuItem Header="{loc:Loc Menu.Navigate}">
+            <MenuItem Header="{loc:Loc Menu.Navigate.Back}" Click="OnNavigateBackClick" InputGesture="Alt+Left" />
+            <MenuItem Header="{loc:Loc Menu.Navigate.Forward}" Click="OnNavigateForwardClick" InputGesture="Alt+Right" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.Navigate.GoToLine}" Click="OnGoToLineClick" InputGesture="Ctrl+G" />
+            <MenuItem Header="{loc:Loc Menu.Navigate.GoToDefinition}" Click="OnGoToDefinitionClick" InputGesture="F12" />
+            <MenuItem Header="{loc:Loc Menu.Navigate.FindReferences}" Click="OnFindReferencesClick" InputGesture="Shift+F12" />
+            <MenuItem Header="{loc:Loc Menu.Navigate.GoToMember}" Click="OnGoToMemberClick" InputGesture="Ctrl+Shift+M" />
+            <MenuItem Header="{loc:Loc Menu.Navigate.GoToNextMember}" Click="OnGoToNextMemberClick" InputGesture="Ctrl+Shift+Down" />
+            <MenuItem Header="{loc:Loc Menu.Navigate.GoToPreviousMember}" Click="OnGoToPreviousMemberClick" InputGesture="Ctrl+Shift+Up" />
+            <MenuItem Header="{loc:Loc Menu.Navigate.GoToMatchingBracket}" Click="OnGoToMatchingBracketClick" InputGesture="Ctrl+OemCloseBrackets" />
+            <MenuItem Header="{loc:Loc Menu.Navigate.GoToNextError}" Click="OnGoToNextErrorClick" InputGesture="F8" />
+            <MenuItem Header="{loc:Loc Menu.Navigate.GoToPreviousError}" Click="OnGoToPreviousErrorClick" InputGesture="Shift+F8" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.Bookmarks}">
+              <MenuItem Header="{loc:Loc Menu.Bookmarks.Toggle}" Click="OnToggleBookmarkClick" InputGesture="Ctrl+F2" />
+              <MenuItem Header="{loc:Loc Menu.Bookmarks.Next}" Click="OnNextBookmarkClick" InputGesture="Ctrl+Shift+F2" />
+              <MenuItem Header="{loc:Loc Menu.Bookmarks.Previous}" Click="OnPreviousBookmarkClick" InputGesture="Ctrl+Alt+F2" />
+              <MenuItem Header="{loc:Loc Menu.Bookmarks.ClearAll}" Click="OnClearBookmarksClick" />
+              <Separator />
+              <MenuItem Header="{loc:Loc Menu.Bookmarks.Set}">
+                <MenuItem Header="1" Tag="1" Click="OnSetBookmarkClick" />
+                <MenuItem Header="2" Tag="2" Click="OnSetBookmarkClick" />
+                <MenuItem Header="3" Tag="3" Click="OnSetBookmarkClick" />
+                <MenuItem Header="4" Tag="4" Click="OnSetBookmarkClick" />
+                <MenuItem Header="5" Tag="5" Click="OnSetBookmarkClick" />
+                <MenuItem Header="6" Tag="6" Click="OnSetBookmarkClick" />
+                <MenuItem Header="7" Tag="7" Click="OnSetBookmarkClick" />
+                <MenuItem Header="8" Tag="8" Click="OnSetBookmarkClick" />
+                <MenuItem Header="9" Tag="9" Click="OnSetBookmarkClick" />
+              </MenuItem>
+              <MenuItem Header="{loc:Loc Menu.Bookmarks.GoTo}">
+                <MenuItem Header="1" Tag="1" Click="OnGoToBookmarkClick" />
+                <MenuItem Header="2" Tag="2" Click="OnGoToBookmarkClick" />
+                <MenuItem Header="3" Tag="3" Click="OnGoToBookmarkClick" />
+                <MenuItem Header="4" Tag="4" Click="OnGoToBookmarkClick" />
+                <MenuItem Header="5" Tag="5" Click="OnGoToBookmarkClick" />
+                <MenuItem Header="6" Tag="6" Click="OnGoToBookmarkClick" />
+                <MenuItem Header="7" Tag="7" Click="OnGoToBookmarkClick" />
+                <MenuItem Header="8" Tag="8" Click="OnGoToBookmarkClick" />
+                <MenuItem Header="9" Tag="9" Click="OnGoToBookmarkClick" />
+              </MenuItem>
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.Navigate.MyScripts}"
+                      Command="{Binding ShowMyScriptsCommand}" />
+            <MenuItem Header="{loc:Loc Menu.Navigate.Samples}"
+                      Command="{Binding ShowSamplesCommand}" />
+          </MenuItem>
+
+          <MenuItem Header="{loc:Loc Menu.View}">
+            <MenuItem Header="{loc:Loc Menu.View.Results}"
+                      ToggleType="CheckBox"
+                      IsChecked="{Binding Settings.IsResultsVisible, Mode=TwoWay}"
+                      InputGesture="Ctrl+R" />
+            <!-- 三条都作用于当前文档：布局状态是每个标签自己的，切标签就换一套。
+                 勾选态用 OneWay 跟着文档走，点击只负责发命令，避免控件自己的本地值盖掉真实状态。 -->
+            <MenuItem Header="{loc:Loc Menu.View.SplitResultsVertically}"
+                      ToggleType="CheckBox"
+                      IsChecked="{Binding Documents.SelectedDocument.IsResultsSplitVertically, Mode=OneWay}"
+                      Command="{Binding Documents.SelectedDocument.SplitResultsVerticallyCommand}" />
+            <MenuItem Header="{loc:Loc Menu.View.SplitResultsHorizontally}"
+                      ToggleType="CheckBox"
+                      IsChecked="{Binding Documents.SelectedDocument.IsResultsSplitHorizontally, Mode=OneWay}"
+                      Command="{Binding Documents.SelectedDocument.SplitResultsHorizontallyCommand}" />
+            <MenuItem Header="{loc:Loc Menu.View.ResultsFullScreen}"
+                      ToggleType="CheckBox"
+                      IsChecked="{Binding Documents.SelectedDocument.IsResultsFullScreen, Mode=OneWay}"
+                      Command="{Binding Documents.SelectedDocument.ToggleResultsFullScreenCommand}" />
+            <!-- 滚动结果命令族：Tag 就是内核 ResultScrollAction 的名字，十项由同一个 Click 分派。
+                 与 WPF 端同一份语义（半页 = 视口一半，一页留一行重叠）。 -->
+            <MenuItem Header="{loc:Loc Menu.View.ScrollResults}">
+              <MenuItem Header="{loc:Loc Menu.View.Scroll.LineUp}" Tag="LineUp" Click="OnResultsScrollClick" />
+              <MenuItem Header="{loc:Loc Menu.View.Scroll.LineDown}" Tag="LineDown" Click="OnResultsScrollClick" />
+              <Separator />
+              <MenuItem Header="{loc:Loc Menu.View.Scroll.HalfPageUp}" Tag="HalfPageUp" Click="OnResultsScrollClick" />
+              <MenuItem Header="{loc:Loc Menu.View.Scroll.HalfPageDown}" Tag="HalfPageDown" Click="OnResultsScrollClick" />
+              <MenuItem Header="{loc:Loc Menu.View.Scroll.PageUp}" Tag="PageUp" Click="OnResultsScrollClick" />
+              <MenuItem Header="{loc:Loc Menu.View.Scroll.PageDown}" Tag="PageDown" Click="OnResultsScrollClick" />
+              <Separator />
+              <MenuItem Header="{loc:Loc Menu.View.Scroll.Left}" Tag="Left" Click="OnResultsScrollClick" />
+              <MenuItem Header="{loc:Loc Menu.View.Scroll.Right}" Tag="Right" Click="OnResultsScrollClick" />
+              <Separator />
+              <MenuItem Header="{loc:Loc Menu.View.Scroll.ToStart}" Tag="ToStart" Click="OnResultsScrollClick" />
+              <MenuItem Header="{loc:Loc Menu.View.Scroll.ToEnd}" Tag="ToEnd" Click="OnResultsScrollClick" />
+              <Separator />
+              <MenuItem Header="{loc:Loc Menu.View.Scroll.FromEditor}"
+                        Tag="FromEditor"
+                        Click="OnResultsScrollClick"
+                        ToolTip.Tip="{loc:Loc Menu.View.Scroll.FromEditor.Tip}" />
+            </MenuItem>
+            <MenuItem Header="{loc:Loc Menu.View.AutoScrollResults}"
+                      ToggleType="CheckBox"
+                      Click="OnAutoScrollResultsClick" />
+            <!-- 嵌套折叠 6 条（参考实现 Collapse Results To 0..4 Nesting Levels / Show All）：
+                 Tag 就是层级（-1 = 全部展开），判定全在内核 ResultNesting，与 WPF 端同一套输出。
+                 勾选态用 Radio + OneWay 跟着当前文档走 —— 点谁谁亮，不会因为本地值盖掉真实状态。 -->
+            <MenuItem Header="{loc:Loc Menu.View.NestingResults}">
+              <MenuItem Header="{loc:Loc Menu.View.Nesting.Level0}" Tag="0" ToggleType="Radio"
+                        IsChecked="{Binding Documents.SelectedDocument.ResultsNestingLevel, Converter={StaticResource NestingLevelMatch}, ConverterParameter=0, Mode=OneWay}"
+                        Click="OnResultsNestingClick" />
+              <MenuItem Header="{loc:Loc Menu.View.Nesting.Level1}" Tag="1" ToggleType="Radio"
+                        IsChecked="{Binding Documents.SelectedDocument.ResultsNestingLevel, Converter={StaticResource NestingLevelMatch}, ConverterParameter=1, Mode=OneWay}"
+                        Click="OnResultsNestingClick" />
+              <MenuItem Header="{loc:Loc Menu.View.Nesting.Level2}" Tag="2" ToggleType="Radio"
+                        IsChecked="{Binding Documents.SelectedDocument.ResultsNestingLevel, Converter={StaticResource NestingLevelMatch}, ConverterParameter=2, Mode=OneWay}"
+                        Click="OnResultsNestingClick" />
+              <MenuItem Header="{loc:Loc Menu.View.Nesting.Level3}" Tag="3" ToggleType="Radio"
+                        IsChecked="{Binding Documents.SelectedDocument.ResultsNestingLevel, Converter={StaticResource NestingLevelMatch}, ConverterParameter=3, Mode=OneWay}"
+                        Click="OnResultsNestingClick" />
+              <MenuItem Header="{loc:Loc Menu.View.Nesting.Level4}" Tag="4" ToggleType="Radio"
+                        IsChecked="{Binding Documents.SelectedDocument.ResultsNestingLevel, Converter={StaticResource NestingLevelMatch}, ConverterParameter=4, Mode=OneWay}"
+                        Click="OnResultsNestingClick" />
+              <Separator />
+              <MenuItem Header="{loc:Loc Menu.View.Nesting.ShowAll}" Tag="-1" ToggleType="Radio"
+                        IsChecked="{Binding Documents.SelectedDocument.ResultsNestingLevel, Converter={StaticResource NestingLevelMatch}, ConverterParameter=-1, Mode=OneWay}"
+                        Click="OnResultsNestingClick" />
+            </MenuItem>
+            <MenuItem Header="{loc:Loc Results.ExportChartSvg}"
+                      Click="OnExportChartsClick"
+                      ToolTip.Tip="{loc:Loc Results.ExportChartSvg.Tip}" />
+            <MenuItem Header="{loc:Loc Results.ExportChartPng}"
+                      Click="OnExportChartsPngClick"
+                      ToolTip.Tip="{loc:Loc Results.ExportChartPng.Tip}" />
+            <!-- 结果导出：HTML 与富文本复制，内容都由服务层 ResultsHtml 从块模型生成。 -->
+            <MenuItem Header="{loc:Loc Results.ExportHtml}"
+                      Click="OnExportResultsHtmlClick"
+                      ToolTip.Tip="{loc:Loc Results.ExportHtml.Tip}" />
+            <MenuItem Header="{loc:Loc Results.CopyRichText}"
+                      Click="OnCopyResultsRichTextClick"
+                      ToolTip.Tip="{loc:Loc Results.CopyRichText.Tip}" />
+            <MenuItem Header="{loc:Loc Menu.View.Explorer}"
+                      ToggleType="CheckBox"
+                      IsChecked="{Binding Settings.IsExplorerVisible, Mode=TwoWay}" />
+            <MenuItem Header="{loc:Loc Status.WordWrap}"
+                      ToggleType="CheckBox"
+                      IsChecked="{Binding Settings.WordWrap, Mode=TwoWay}" />
+            <MenuItem Header="{loc:Loc Status.HotReload}"
+                      ToggleType="CheckBox"
+                      IsChecked="{Binding Settings.HotReload, Mode=TwoWay}" />
+            <!-- 结果展示开关：Dump 的渲染方式，落盘在 arc 偏好文件里。 -->
+            <MenuItem Header="{loc:Loc Menu.View.ResultsToGrid}"
+                      ToggleType="CheckBox"
+                      IsChecked="{Binding Settings.ResultsToGrid, Mode=TwoWay}" />
+            <MenuItem Header="{loc:Loc Menu.View.AutoGenerateHeadings}"
+                      ToggleType="CheckBox"
+                      IsChecked="{Binding Settings.AutoGenerateHeadings, Mode=TwoWay}" />
+            <MenuItem Header="{loc:Loc Menu.View.UndockResults}"
+                      Click="OnUndockResultsClick" />
+            <MenuItem Header="{loc:Loc Status.DarkMode}"
+                      ToggleType="CheckBox"
+                      IsChecked="{Binding Settings.IsDarkTheme, Mode=TwoWay}" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.View.FontSize}">
+              <MenuItem Header="{loc:Loc Menu.View.IncreaseFont}" Command="{Binding IncreaseFontSizeCommand}" InputGesture="Ctrl+OemPlus" />
+              <MenuItem Header="{loc:Loc Menu.View.DecreaseFont}" Command="{Binding DecreaseFontSizeCommand}" InputGesture="Ctrl+OemMinus" />
+              <MenuItem Header="{loc:Loc Menu.View.ResetFont}" Command="{Binding ResetFontSizeCommand}" />
+            </MenuItem>
+            <MenuItem Header="{loc:Loc Menu.View.ExplorerMenu}">
+              <MenuItem Header="{loc:Loc Explorer.MyScripts}" Command="{Binding ShowMyScriptsCommand}" />
+              <MenuItem Header="{loc:Loc Explorer.Samples}" Command="{Binding ShowSamplesCommand}" />
+              <Separator />
+              <MenuItem Header="{loc:Loc Explorer.OpenFolder}" Click="OnOpenScriptsFolderClick" />
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.Tools.Options}" Click="OnOptionsClick" />
+          </MenuItem>
+
+          <MenuItem Header="{loc:Loc Menu.Script}">
+            <MenuItem Header="{loc:Loc Menu.Run.Execute}"
+                      Command="{Binding Documents.SelectedDocument.RunCommand}"
+                      InputGesture="F5" />
+            <MenuItem Header="{loc:Loc Menu.Script.ExecuteSelection}"
+                      Click="OnExecuteSelectionClick"
+                      InputGesture="Ctrl+Shift+Enter"
+                      ToolTip.Tip="{loc:Loc Menu.Script.ExecuteSelection.Tip}" />
+            <MenuItem Header="{loc:Loc Menu.Script.BenchmarkSelected}"
+                      Click="OnBenchmarkSelectionClick" />
+            <MenuItem Header="{loc:Loc Menu.Run.Cancel}"
+                      Command="{Binding Documents.SelectedDocument.CancelCommand}"
+                      InputGesture="Shift+F6" />
+            <MenuItem Header="{loc:Loc Menu.Script.CancelAndRun}" Click="OnCancelAndRunClick" />
+            <MenuItem Header="{loc:Loc Menu.Run.CancelAll}" Click="OnCancelAllScriptsClick" />
+            <MenuItem Header="{loc:Loc Menu.Script.ExecuteMain}">
+              <MenuItem Header="Main1()" Tag="Main1" Click="OnRunMainClick" />
+              <MenuItem Header="Main2()" Tag="Main2" Click="OnRunMainClick" />
+              <MenuItem Header="Main3()" Tag="Main3" Click="OnRunMainClick" />
+              <MenuItem Header="Main4()" Tag="Main4" Click="OnRunMainClick" />
+              <MenuItem Header="Main5()" Tag="Main5" Click="OnRunMainClick" />
+              <MenuItem Header="Main6()" Tag="Main6" Click="OnRunMainClick" />
+              <MenuItem Header="Main7()" Tag="Main7" Click="OnRunMainClick" />
+              <MenuItem Header="Main8()" Tag="Main8" Click="OnRunMainClick" />
+              <MenuItem Header="Main9()" Tag="Main9" Click="OnRunMainClick" />
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.Script.Language}">
+              <MenuItem Header="{loc:Loc Menu.Script.Language.Program}"
+                        Click="OnLanguageClick" Tag="C# Program" />
+              <MenuItem Header="{loc:Loc Menu.Script.Language.Statements}"
+                        Click="OnLanguageClick" Tag="C# Statement(s)" />
+              <MenuItem Header="{loc:Loc Menu.Script.Language.Expression}"
+                        Click="OnLanguageClick" Tag="C# Expression" />
+              <MenuItem Header="{loc:Loc Menu.Script.Language.Sql}"
+                        Click="OnLanguageClick" Tag="SQL" />
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.Script.References}"
+                      Click="OnReferencesClick"
+                      InputGesture="F4"
+                      ToolTip.Tip="{loc:Loc Menu.Script.References.Tip}" />
+            <MenuItem Header="{loc:Loc Menu.Script.NuGet}" Click="OnNuGetManagerClick" />
+            <MenuItem Header="{loc:Loc Menu.Script.ClearResults}"
+                      Click="OnClearResultsClick"
+                      IsEnabled="{Binding Documents.SelectedDocument.HasResults}" />
+            <MenuItem Header="{loc:Loc Menu.Script.TriggerGc}"
+                      Command="{Binding TriggerGcCommand}" />
+            <MenuItem Header="{loc:Loc Menu.Script.RestoreNuGet}" Click="OnRestoreNuGetClick" />
+            <MenuItem Header="{loc:Loc Menu.Script.JumpToExecutionPoint}"
+                      Click="OnJumpToExecutionPointClick"
+                      IsEnabled="{Binding Documents.SelectedDocument.HasExecutionPoint}" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.Script.MyExtensions}"
+                      Click="OnEditMyExtensionsClick"
+                      ToolTip.Tip="{loc:Loc Menu.Script.MyExtensions.Tip}" />
+            <MenuItem Header="{loc:Loc Menu.Script.MyExtensionsForScript}"
+                      ToggleType="CheckBox"
+                      IsChecked="{Binding Documents.SelectedDocument.MyExtensionsEnabled, Mode=TwoWay}"
+                      ToolTip.Tip="{loc:Loc Menu.Script.MyExtensions.Tip}" />
+            <MenuItem Header="{loc:Loc Menu.Script.AddXunit}"
+                      Click="OnAddXunitSupportClick"
+                      ToolTip.Tip="{loc:Loc Menu.Script.AddXunit.Tip}" />
+            <MenuItem Header="{loc:Loc Menu.Script.RunXunit}" Click="OnRunXunitTestsClick" />
+            <MenuItem Header="{loc:Loc Menu.Script.ILSpy}"
+                      IsEnabled="{Binding IsILSpyAvailable}"
+                      Click="OnReflectInILSpyClick"
+                      InputGesture="Shift+Alt+R"
+                      ToolTip.Tip="{loc:Loc Menu.Script.ILSpy.Tip}" />
+          </MenuItem>
+
+          <MenuItem Header="{loc:Loc Menu.Debug}">
+            <MenuItem Header="{loc:Loc Menu.Debug.Start}" Click="OnDebugStartClick" InputGesture="Alt+F5" />
+            <MenuItem Header="{loc:Loc Menu.Debug.Continue}"
+                      Command="{Binding Documents.SelectedDocument.Debug.ContinueCommand}"
+                      InputGesture="F5" />
+            <MenuItem Header="{loc:Loc Menu.Debug.Pause}"
+                      Command="{Binding Documents.SelectedDocument.Debug.PauseCommand}" />
+            <MenuItem Header="{loc:Loc Menu.Debug.StepOver}"
+                      Command="{Binding Documents.SelectedDocument.Debug.StepOverCommand}"
+                      InputGesture="F10" />
+            <MenuItem Header="{loc:Loc Menu.Debug.StepInto}"
+                      Command="{Binding Documents.SelectedDocument.Debug.StepIntoCommand}"
+                      InputGesture="F11" />
+            <MenuItem Header="{loc:Loc Menu.Debug.StepOut}"
+                      Command="{Binding Documents.SelectedDocument.Debug.StepOutCommand}"
+                      InputGesture="Shift+F11" />
+            <MenuItem Header="{loc:Loc Menu.Debug.Stop}"
+                      Command="{Binding Documents.SelectedDocument.Debug.StopCommand}"
+                      InputGesture="Shift+F5" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.Debug.BreakOnThrow}"
+                      ToggleType="CheckBox"
+                      IsChecked="{Binding Documents.SelectedDocument.Debug.BreakOnThrow, Mode=TwoWay}" />
+            <MenuItem Header="{loc:Loc Menu.Debug.BreakOnUnhandled}"
+                      ToggleType="CheckBox"
+                      IsChecked="{Binding Documents.SelectedDocument.Debug.BreakOnUnhandled, Mode=TwoWay}" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.Debug.ToggleBreakpoint}" Click="OnToggleBreakpointClick" InputGesture="F9" />
+            <MenuItem Header="{loc:Loc Menu.Debug.RunWithoutDebugging}"
+                      Command="{Binding Documents.SelectedDocument.RunCommand}"
+                      InputGesture="Ctrl+F5" />
+            <MenuItem Header="{loc:Loc Menu.Debug.RunToCursor}"
+                      Click="OnRunToCursorClick"
+                      InputGesture="Ctrl+F10"
+                      ToolTip.Tip="{loc:Loc Menu.Debug.RunToCursor.Tip}" />
+            <MenuItem Header="{loc:Loc Menu.Debug.SetNextStatement}"
+                      Click="OnSetNextStatementClick"
+                      IsEnabled="{Binding Documents.SelectedDocument.Debug.CanSetNextStatement}"
+                      InputGesture="Ctrl+Shift+F10"
+                      ToolTip.Tip="{loc:Loc Menu.Debug.SetNextStatement.Tip}" />
+          </MenuItem>
+
+          <MenuItem Header="{loc:Loc Menu.Tools}">
+            <MenuItem Header="{loc:Loc Menu.Tools.CommandPalette}" Click="OnCommandPaletteClick" InputGesture="Ctrl+Shift+P" />
+            <MenuItem Header="{loc:Loc Menu.Tools.InstructionAssistant}" Click="OnInstructionAssistantClick" InputGesture="Ctrl+Alt+I" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.Tools.Connections}">
+              <MenuItem Header="{loc:Loc Schema.NewDatabase}" Click="OnNewDatabaseClick" />
+              <MenuItem Header="{loc:Loc Schema.OpenDatabase}" Click="OnOpenDatabaseClick" />
+              <Separator />
+              <MenuItem Header="{loc:Loc Schema.AddConnection}" Click="OnAddConnectionClick" />
+              <MenuItem Header="{loc:Loc Schema.EditConnection}" Click="OnEditConnectionClick" />
+              <MenuItem Header="{loc:Loc Schema.DeleteConnection}" Click="OnDeleteConnectionClick" />
+              <MenuItem Header="{loc:Loc Schema.Manage}" Click="OnManageConnectionsClick" />
+              <Separator />
+              <MenuItem Header="{loc:Loc Schema.ManagerTitle}" Click="OnOpenDatabaseManagerClick" />
+              <MenuItem Header="{loc:Loc Schema.NewTable}" Click="OnNewTableClick" />
+              <MenuItem Header="{loc:Loc Schema.Refresh}" Click="OnRefreshSchemaClick" />
+            </MenuItem>
+            <Separator />
+            <MenuItem x:Name="PluginMenu" Header="{loc:Loc Menu.Tools.Plugins}">
+              <MenuItem Header="{loc:Loc Key=Menu.Tools.NoPlugins}" IsEnabled="False" />
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.Tools.Regex}" Click="OnRegexTesterClick" />
+            <MenuItem Header="{loc:Loc Menu.Tools.Password}" Click="OnPasswordManagerClick" />
+            <MenuItem Header="{loc:Loc Menu.Tools.ProcessMonitor}" Click="OnProcessMonitorClick" />
+            <MenuItem Header="{loc:Loc Menu.Tools.Diagnostics}" Click="OnDiagnosticsClick" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.Tools.Options}" Click="OnOptionsClick" InputGesture="Ctrl+OemComma" />
+          </MenuItem>
+
+          <MenuItem Header="{loc:Loc Menu.AI}">
+            <MenuItem Header="{loc:Loc Menu.AI.Assistant}" Click="OnAiAssistantClick" InputGesture="Ctrl+Alt+A" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.AI.FixError}" Click="OnAiFixErrorClick" />
+            <MenuItem Header="{loc:Loc Menu.AI.SqlToLinq}" Click="OnAiSqlToLinqClick" />
+            <MenuItem Header="{loc:Loc Menu.AI.LinqToSql}" Click="OnAiLinqToSqlClick" />
+          </MenuItem>
+
+          <MenuItem Header="{loc:Loc Menu.Help}">
+            <MenuItem Header="{loc:Loc Menu.Help.SearchAll}" Click="OnCommandPaletteClick" />
+            <MenuItem Header="{loc:Loc Menu.Help.Center}" Click="OnHelpCenterClick" />
+            <MenuItem Header="{loc:Loc Menu.Help.CommandLine}" Click="OnHelpCommandLineClick" />
+            <MenuItem Header="{loc:Loc Menu.Help.Privacy}" Click="OnHelpPrivacyClick" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.Help.CheckUpdates}" Click="OnCheckUpdatesClick" />
+            <MenuItem Header="{loc:Loc Menu.Help.Shortcuts}" Click="OnShortcutsClick" />
+            <Separator />
+            <MenuItem Header="{loc:Loc Menu.Help.Feedback}" Click="OnHelpFeedbackClick" />
+            <MenuItem Header="{loc:Loc Menu.Help.About}" Click="OnAboutClick" />
+          </MenuItem>
+        </Menu>
+
+        <!--
+          标题只占中间剩下的那一列，并且拉满 + 文本居中裁剪：
+          居中布局时 TextBlock 会按自身宽度排版，窗口一窄就向左压到菜单上；
+          改成 Stretch 后，空间不够时是省略号而不是覆盖。
+        -->
+        <TextBlock Grid.Column="2"
+                   Text="{loc:Loc Key=App.Title}"
+                   HorizontalAlignment="Stretch"
+                   TextAlignment="Center"
+                   TextTrimming="CharacterEllipsis"
+                   Margin="12,0"
+                   VerticalAlignment="Center"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource MutedForegroundBrush}"
+                   IsHitTestVisible="False" />
+
+        <!-- 全局搜索：WPF 是 252×26 的输入框 + 左侧放大镜 + 右侧快捷键提示。 -->
+        <Border Grid.Column="3"
+                Width="252"
+                Height="26"
+                Margin="0,0,12,0"
+                VerticalAlignment="Center"
+                Background="{DynamicResource InputBackgroundBrush}"
+                BorderBrush="{DynamicResource InputBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="4">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <Path Grid.Column="0"
+                  Data="{x:Static icons:Icons.Search}"
+                  Width="12"
+                  Height="12"
+                  Stretch="Uniform"
+                  Margin="8,0,2,0"
+                  VerticalAlignment="Center"
+                  Fill="{DynamicResource MutedForegroundBrush}" />
+            <TextBox Grid.Column="1"
+                     x:Name="GlobalSearch"
+                     PlaceholderText="{loc:Loc Key=Search.Placeholder}"
+                     FontSize="11"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     VerticalContentAlignment="Center" />
+            <TextBlock Grid.Column="2"
+                       Text="Ctrl+Q"
+                       Margin="2,0,8,0"
+                       FontSize="10"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource MutedForegroundBrush}" />
+          </Grid>
+        </Border>
+
+        <StackPanel Grid.Column="4" Orientation="Horizontal">
+          <Button Classes="titleBar" Click="OnMinimizeClick" ToolTip.Tip="{loc:Loc Key=Window.Minimize}">
+            <Path Data="{x:Static icons:Icons.Minimize}" Width="12" Height="12" Stretch="Uniform"
+                  Fill="{DynamicResource ForegroundBrush}" />
+          </Button>
+          <Button Classes="titleBar" Click="OnMaximizeClick" ToolTip.Tip="{loc:Loc Key=Window.Maximize}">
+            <Path x:Name="MaximizeGlyph" Data="{x:Static icons:Icons.Maximize}" Width="11" Height="11" Stretch="Uniform"
+                  Fill="{DynamicResource ForegroundBrush}" />
+          </Button>
+          <Button Classes="titleBar titleBarClose" Click="OnCloseClick" ToolTip.Tip="{loc:Loc Key=Window.Close}">
+            <Path Data="{x:Static icons:Icons.Close}" Width="10" Height="10" Stretch="Uniform"
+                  Fill="{DynamicResource ForegroundBrush}" />
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- ================= 主区域：资源管理器 + 文档 ================= -->
+    <Grid Grid.Row="1" ColumnDefinitions="220,5,*">
+
+      <local:ExplorerPane Grid.Column="0"
+                          IsVisible="{Binding Settings.IsExplorerVisible}" />
+
+      <GridSplitter Grid.Column="1"
+                    Classes="vertical"
+                    ResizeDirection="Columns"
+                    IsVisible="{Binding Settings.IsExplorerVisible}" />
+
+      <Grid Grid.Column="2" RowDefinitions="36,*">
+
+        <!-- 文档标签条：36 高，标签贴着底边，激活项是「白块」（与 WPF TabControl 同构）。 -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource PanelAltBrush}"
+                BorderThickness="0,0,0,1"
+                BorderBrush="{DynamicResource BorderBrush}">
+          <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                        VerticalScrollBarVisibility="Disabled"
+                        HorizontalAlignment="Left">
+            <!--
+              标签与「＋」放进同一个水平 StackPanel：WPF 的新建按钮紧跟在最后一个标签右边，
+              而不是被推到窗口最右侧。
+            -->
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Margin="8,0,0,0">
+              <ItemsControl x:Name="TabStrip"
+                            ItemsSource="{Binding Documents.Documents}"
+                            VerticalAlignment="Bottom"
+                            PointerPressed="OnTabStripPointerPressed">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="2" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="docs:ArcDocument">
+                    <Border Classes="docTab" Classes.selected="{Binding IsSelected}" ToolTip.Tip="{Binding Title}">
+                      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Path Data="{x:Static icons:Icons.File}"
+                              Width="12"
+                              Height="12"
+                              Stretch="Uniform"
+                              VerticalAlignment="Center"
+                              Fill="{DynamicResource MutedForegroundBrush}" />
+                        <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                                 Fill="{DynamicResource ErrorBrush}"
+                                 IsVisible="{Binding HasError}" />
+                        <TextBlock Text="{Binding DisplayTitle}"
+                                   FontSize="12"
+                                   VerticalAlignment="Center" />
+                        <Button Classes="tabClose"
+                                Command="{Binding CloseCommand}"
+                                ToolTip.Tip="{loc:Loc Key=Window.Close}">
+                          <Path Data="{x:Static icons:Icons.Close}"
+                                Width="8"
+                                Height="8"
+                                Stretch="Uniform"
+                                Fill="{DynamicResource MutedForegroundBrush}" />
+                        </Button>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <Button Classes="toolIcon"
+                      Width="26"
+                      Height="24"
+                      Margin="4,0,0,3"
+                      VerticalAlignment="Bottom"
+                      Command="{Binding Documents.NewDocumentCommand}"
+                      ToolTip.Tip="{loc:Loc Key=Toolbar.New.Tip}">
+                <Path Data="{x:Static icons:Icons.Add}" Width="11" Height="11" Stretch="Uniform"
+                      Fill="{DynamicResource StatusBarForegroundBrush}" />
+              </Button>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+
+        <!--
+          面板栈：每个文档一块面板，全部实例常驻，只用 IsVisible 切换。
+          用「换内容」而不是重建视图，是为了保住每个标签自己的撤销栈与光标（见 DocumentPane 注释）。
+        -->
+        <ItemsControl Grid.Row="1" ItemsSource="{Binding Documents.Documents}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <Panel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="docs:ArcDocument">
+              <local:DocumentPane IsVisible="{Binding IsSelected}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Grid>
+    </Grid>
+
+    <!-- ================= 全局状态栏（显示时 28px，可隐藏） ================= -->
+    <Border Grid.Row="2"
+            MinHeight="28"
+            IsVisible="{Binding Settings.ShowStatusBar}"
+            Background="{DynamicResource PanelAltBrush}"
+            BorderThickness="0,1,0,0"
+            BorderBrush="{DynamicResource BorderBrush}">
+      <Grid Margin="10,0" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="14">
+          <TextBlock Classes="statusText"
+                     Text="{Binding Documents.SelectedDocument.StatusText}" />
+          <TextBlock Classes="statusText"
+                     Opacity="0.75"
+                     Text="{Binding Documents.SelectedDocument.ElapsedText}" />
+          <TextBlock Classes="statusText"
+                     Opacity="0.75"
+                     Text="{Binding Documents.DocumentCountText}" />
+          <TextBlock Classes="statusText"
+                     IsVisible="{Binding HasUpdateNotice}"
+                     Text="{Binding UpdateNotice}" />
+        </StackPanel>
+
+        <TextBlock Grid.Column="1" Classes="statusText" Text="{loc:Loc Key=Status.HotReload}" Margin="0,0,6,0" />
+        <ToggleButton Grid.Column="2" Classes="switch" Margin="0,0,16,0"
+                      IsChecked="{Binding Settings.HotReload, Mode=TwoWay}"
+                      ToolTip.Tip="{loc:Loc Key=Status.HotReload.Tip}" />
+
+        <TextBlock Grid.Column="3" Classes="statusText" Text="{loc:Loc Key=Status.WordWrap}" Margin="0,0,6,0" />
+        <ToggleButton Grid.Column="4" Classes="switch" Margin="0,0,16,0"
+                      IsChecked="{Binding Settings.WordWrap, Mode=TwoWay}"
+                      ToolTip.Tip="{loc:Loc Key=Status.WordWrap.Tip}" />
+
+        <TextBlock Grid.Column="5" Classes="statusText" Text="{loc:Loc Key=Status.DarkMode}" Margin="0,0,6,0" />
+        <ToggleButton Grid.Column="6" Classes="switch" Margin="0,0,14,0"
+                      IsChecked="{Binding Settings.IsDarkTheme, Mode=TwoWay}"
+                      ToolTip.Tip="{loc:Loc Key=Status.DarkMode.Tip}" />
+
+        <Button Grid.Column="7"
+                Classes="chromeButton"
+                Click="OnOptionsClick"
+                ToolTip.Tip="{loc:Loc Key=Status.AllSettings}">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <Path Data="{x:Static icons:Icons.Settings}" Width="11" Height="11" Stretch="Uniform"
+                  Fill="{DynamicResource MutedForegroundBrush}" />
+            <TextBlock Text="{loc:Loc Key=Status.AllSettings}" FontSize="11"
+                       Foreground="{DynamicResource MutedForegroundBrush}" />
+          </StackPanel>
+        </Button>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

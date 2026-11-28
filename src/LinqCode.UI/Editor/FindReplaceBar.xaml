@@ -1,0 +1,132 @@
+<UserControl x:Class="LinqCode.UI.Editor.FindReplaceBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:LinqCode.UI.Localization"
+             Visibility="Collapsed">
+    <UserControl.Resources>
+        <!-- 查找条上的输入框与按钮都比正文小一号：它是压在编辑器上方的工具条，不是内容区。 -->
+        <Style x:Key="FindInputStyle" TargetType="TextBox">
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
+        </Style>
+        <Style x:Key="FindToggleStyle" TargetType="ToggleButton">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Margin" Value="4,0,0,0" />
+            <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
+        </Style>
+        <Style x:Key="FindButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="24" />
+            <Setter Property="MinWidth" Value="26" />
+            <Setter Property="Margin" Value="4,0,0,0" />
+            <Setter Property="Padding" Value="7,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <!-- 圆角卡片浮在编辑器上方：与退役的 AvalonEdit 查找面板同一套视觉语言，只是改成停靠式。 -->
+    <Border Background="{DynamicResource MenuPopupBackgroundBrush}"
+            BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="6"
+            Margin="10,8,10,0"
+            Padding="8,6"
+            HorizontalAlignment="Left">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBox x:Name="QueryBox"
+                     Grid.Column="0"
+                     Width="200"
+                     Style="{StaticResource FindInputStyle}"
+                     TextChanged="OnQueryTextChanged"
+                     PreviewKeyDown="OnQueryKeyDown" />
+
+            <StackPanel x:Name="ReplacePanel"
+                         Grid.Column="1"
+                         Orientation="Horizontal"
+                         Visibility="Collapsed">
+                <TextBlock Text="{loc:Loc Key=Find.ReplaceWith}"
+                           Margin="8,0,4,0"
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           Foreground="{DynamicResource MutedForegroundBrush}" />
+                <TextBox x:Name="ReplaceBox"
+                         Width="200"
+                         Style="{StaticResource FindInputStyle}"
+                         TextChanged="OnReplaceTextChanged"
+                         PreviewKeyDown="OnReplaceKeyDown" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
+                <ToggleButton x:Name="MatchCaseToggle"
+                               Style="{StaticResource FindToggleStyle}"
+                               Content="Aa"
+                               ToolTip="{loc:Loc Key=Find.MatchCase}"
+                               Checked="OnOptionChanged"
+                               Unchecked="OnOptionChanged" />
+                <ToggleButton x:Name="WholeWordToggle"
+                               Style="{StaticResource FindToggleStyle}"
+                               Content="ab|"
+                               ToolTip="{loc:Loc Key=Find.WholeWord}"
+                               Checked="OnOptionChanged"
+                               Unchecked="OnOptionChanged" />
+                <ToggleButton x:Name="RegexToggle"
+                               Style="{StaticResource FindToggleStyle}"
+                               Content=".*"
+                               ToolTip="{loc:Loc Key=Find.Regex}"
+                               Checked="OnOptionChanged"
+                               Unchecked="OnOptionChanged" />
+                <Button x:Name="PreviousButton"
+                        Style="{StaticResource FindButtonStyle}"
+                        Content="↑"
+                        ToolTip="{loc:Loc Key=Find.Previous}"
+                        Click="OnPreviousClick" />
+                <Button x:Name="NextButton"
+                        Style="{StaticResource FindButtonStyle}"
+                        Content="↓"
+                        ToolTip="{loc:Loc Key=Find.Next}"
+                        Click="OnNextClick" />
+                <Button x:Name="ReplaceButton"
+                        Style="{StaticResource FindButtonStyle}"
+                        Content="{loc:Loc Key=Find.Replace}"
+                        Click="OnReplaceClick" />
+                <Button x:Name="ReplaceAllButton"
+                        Style="{StaticResource FindButtonStyle}"
+                        Content="{loc:Loc Key=Find.ReplaceAll}"
+                        Click="OnReplaceAllClick" />
+            </StackPanel>
+
+            <TextBlock x:Name="StatusText"
+                       Grid.Column="3"
+                       Margin="10,0"
+                       VerticalAlignment="Center"
+                       FontSize="11"
+                       TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource MutedForegroundBrush}" />
+
+            <Button Grid.Column="4"
+                    Style="{StaticResource FindButtonStyle}"
+                    Content="✕"
+                    ToolTip="{loc:Loc Key=Find.Close}"
+                    Click="OnCloseClick" />
+        </Grid>
+    </Border>
+</UserControl>

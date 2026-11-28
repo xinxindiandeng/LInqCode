@@ -41,12 +41,12 @@
   -->
   <PropertyGroup>
     <_NetCoreDbgSource>$(MSBuildThisFileDirectory)third-party\netcoredbg</_NetCoreDbgSource>
-    <_NeedsNetCoreDbg Condition="'$(MSBuildProjectName)' == 'Lp.Arc' or '$(MSBuildProjectName)' == 'Lp.App'">true</_NeedsNetCoreDbg>
+    <_NeedsNetCoreDbg Condition="'$(MSBuildProjectName)' == 'LinqCode.Arc' or '$(MSBuildProjectName)' == 'LinqCode.App'">true</_NeedsNetCoreDbg>
   </PropertyGroup>
 
   <Target Name="CopyNetCoreDbg"
           AfterTargets="Build;Publish"
-          Condition="'$(_NeedsNetCoreDbg)' == 'true' and Exists('$(_NetCoreDbgSource)\netcoredbg.exe')">
+          Condition="'$(_NeedsNetCoreDbg)' == 'true' and Exists('$(_NetCoreDbgSource)\netcoredbg.exe') and ('$(RuntimeIdentifier)' == '' or $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('win')))">
     <ItemGroup>
       <!-- 只复制运行时必需项：README/.gitignore 不随包，避免发布体积与合规文件里混入仓库说明。 -->
       <_NetCoreDbgFile Include="$(_NetCoreDbgSource)\**\*.exe;$(_NetCoreDbgSource)\**\*.dll;$(_NetCoreDbgSource)\**\LICENSE" />
@@ -62,8 +62,39 @@
 
   <Target Name="WarnMissingNetCoreDbg"
           AfterTargets="Build"
-          Condition="'$(_NeedsNetCoreDbg)' == 'true' and !Exists('$(_NetCoreDbgSource)\netcoredbg.exe')">
+          Condition="'$(_NeedsNetCoreDbg)' == 'true' and !Exists('$(_NetCoreDbgSource)\netcoredbg.exe') and ('$(RuntimeIdentifier)' == '' or $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('win')))">
     <Warning Text="缺少 third-party\netcoredbg\netcoredbg.exe：Arc/WPF 的调试功能不可用。运行 scripts\fetch-netcoredbg.ps1 获取。" />
+  </Target>
+
+  <!--
+    runtimes 下只留必要的 RID 目录。NuGet 包会把整套 RID 都塞进来
+    （linux-*/osx*/android/ios/browser-wasm/win-arm64/win-x86…），
+    除了 Windows 与「本次发布的目标 RID」，其余目录纯属死重——实测 Arc 输出里这些占了约 470 MB。
+    `$(RuntimeIdentifier)` 必须保留：Arc 跨平台发布（linux-x64 / osx-arm64…）时，
+    RID 限定的托管资产只能从 runtimes/<rid>/lib 解析。
+
+    构建输出连 win-x64 一起删：FlattenNativeAssets 已把 win-x64 的原生库平铺到程序根目录，
+    而框架依赖的构建输出不生成 deps.json（见 RemoveDependencyManifests），宿主只探测根目录，
+    所以 runtimes\win-x64\native 只是同一批 121 MB 文件的第二份拷贝。
+    发布不删 win-x64：RID 无关的发布仍会生成 deps.json 按该路径解析原生库。
+    win 是 RID 限定的托管资产（Microsoft.Data.SqlClient 等），体积小，保留规避解析风险。
+    ponytail: 将来要发 arm64 安装包，把 win-arm64 加进下面的 Remove 排除名单即可。
+    顺序不能反：先平铺再删源，否则根目录会缺原生库，界面直接起不来。
+  -->
+  <Target Name="PruneForeignRuntimes"
+          AfterTargets="Build;Publish"
+          DependsOnTargets="FlattenNativeAssets;FlattenPublishedNativeAssets"
+          Condition="('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and '$(OS)' == 'Windows_NT'">
+    <ItemGroup>
+      <!-- MSBuild 的 * 通配只列文件不列目录，这里直接问文件系统要子目录名。 -->
+      <_ForeignRuntime Include="$([System.IO.Directory]::GetDirectories('$(OutDir)runtimes'))"
+                       Condition="Exists('$(OutDir)runtimes')" />
+      <_ForeignRuntime Include="$([System.IO.Directory]::GetDirectories('$(PublishDir)runtimes'))"
+                       Condition="'$(PublishDir)' != '' and Exists('$(PublishDir)runtimes')" />
+      <_ForeignRuntime Remove="$(OutDir)runtimes\win;$(OutDir)runtimes\$(RuntimeIdentifier)" />
+      <_ForeignRuntime Remove="$(PublishDir)runtimes\win;$(PublishDir)runtimes\win-x64;$(PublishDir)runtimes\$(RuntimeIdentifier)" />
+    </ItemGroup>
+    <RemoveDir Directories="@(_ForeignRuntime)" />
   </Target>
 
   <!-- 清理旧构建遗留的清单，避免关闭生成后仍被复制进发布包。自包含的清单是运行时必需品，不能删。 -->

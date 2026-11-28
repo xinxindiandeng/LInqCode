@@ -1,0 +1,63 @@
+<Window x:Class="LinqCode.UI.Dialogs.PluginPermissionDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:LinqCode.UI.Localization"
+        Title="{loc:Loc Key=Dialog.Plugins.PermissionTitle}"
+        Icon="pack://application:,,,/LinqCode.UI;component/Assets/app.ico"
+        Width="460"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource WindowBackgroundBrush}"
+        Foreground="{StaticResource ForegroundBrush}"
+        FontFamily="Segoe UI, Microsoft YaHei UI"
+        FontSize="12">
+    <Grid Margin="24,20,24,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0"
+                   FontSize="15"
+                   FontWeight="SemiBold"
+                   TextWrapping="Wrap"
+                   Text="{loc:Loc Key=Dialog.Plugins.PermissionTitle}" />
+
+        <TextBlock Grid.Row="1"
+                   x:Name="IntroText"
+                   Margin="0,10,0,10"
+                   TextWrapping="Wrap"
+                   LineHeight="19" />
+
+        <ItemsControl Grid.Row="2" x:Name="PermissionList">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding}" Margin="8,1,0,1" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button Content="{loc:Loc Key=Dialog.Plugins.AllowForSession}"
+                    MinWidth="110"
+                    Margin="0,0,8,0"
+                    Style="{StaticResource ToolButtonStyle}"
+                    Click="OnAllowForSessionClick" />
+            <Button Content="{loc:Loc Key=Dialog.Plugins.Allow}"
+                    MinWidth="90"
+                    Margin="0,0,8,0"
+                    IsDefault="True"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Click="OnAllowClick" />
+            <Button Content="{loc:Loc Key=Dialog.Plugins.Deny}"
+                    MinWidth="90"
+                    IsCancel="True"
+                    Style="{StaticResource ToolButtonStyle}"
+                    Click="OnDenyClick" />
+        </StackPanel>
+    </Grid>
+</Window>

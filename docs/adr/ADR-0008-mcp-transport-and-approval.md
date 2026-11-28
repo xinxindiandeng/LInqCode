@@ -1,8 +1,8 @@
 # ADR-0008 MCP 传输与审批：按需启动 + 每次调用单独审批
 
 > 状态：已接受 · 影响阶段：M8 / M4（AI 助手） · 日期：2026-11-14
-> 相关代码：`src/Lp.AI/Mcp/`、`src/Lp.Abstractions/Ai/AiContracts.cs`
-> 相关文档：`LINQPad复刻-安全与隐私规范.md` §5.1、`LINQPad复刻-阶段功能与验收标准.md` §12.2
+> 相关代码：`src/LinqCode.AI/Mcp/`、`src/LinqCode.Abstractions/Ai/AiContracts.cs`
+> 相关文档：`LINQCode-安全与隐私规范.md` §5.1、`LINQCode-阶段功能与验收标准.md` §12.2
 
 ## 背景
 

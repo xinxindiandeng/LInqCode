@@ -56,6 +56,7 @@ param(
     [string]$Version,
     [ValidateSet('stable', 'beta')][string]$Channel = 'stable',
     [string]$UpdateBaseUrl = 'https://updates.example.invalid/lp',
+    [string]$GitHubRepo,
     [string]$MinVersion,
     [string]$Notes = '',
     [switch]$IncludeSampleLibrary
@@ -112,24 +113,25 @@ $baseParameters = @{
     UpdateBaseUrl = $UpdateBaseUrl
     Notes         = $Notes
 }
+if ($GitHubRepo) { $baseParameters['GitHubRepo'] = $GitHubRepo }
 if ($MinVersion) { $baseParameters['MinVersion'] = $MinVersion }
 
 if ($App -in 'all', 'wpf') {
     $wpfParameters = $baseParameters.Clone()
     if ($IncludeSampleLibrary) { $wpfParameters['IncludeSampleLibrary'] = $true }
-    Invoke-Frontend -Label 'WPF front end (Lp.App)' -Script 'package-release.ps1' `
-        -DescriptorPath (Join-Path $artifactsRoot "release\Lp.App-$Runtime.json") `
+    Invoke-Frontend -Label 'WPF front end (LinqCode.App)' -Script 'package-release.ps1' `
+        -DescriptorPath (Join-Path $artifactsRoot "release\LinqCode.App-$Runtime.json") `
         -Parameters $wpfParameters
 }
 
 if ($App -in 'all', 'arc') {
-    Invoke-Frontend -Label 'Avalonia front end (Lp.Arc)' -Script 'package-arc.ps1' `
-        -DescriptorPath (Join-Path $artifactsRoot "release\Lp.Arc-$Runtime.json") `
+    Invoke-Frontend -Label 'Avalonia front end (LinqCode.Arc)' -Script 'package-arc.ps1' `
+        -DescriptorPath (Join-Path $artifactsRoot "release\LinqCode.Arc-$Runtime.json") `
         -Parameters $baseParameters.Clone()
 }
 
 # 示例库是共享产物（两个前端读同一个 samples/），谁先跑谁产出；缺了就补一份。
-$sampleZipPath = Join-Path $artifactsRoot "portable\Lp-$Version-sample-library.zip"
+$sampleZipPath = Join-Path $artifactsRoot "portable\LinqCode-$Version-sample-library.zip"
 $sampleLibrary = $null
 if (Test-Path $sampleZipPath) {
     $sampleLibrary = [pscustomobject]@{
@@ -176,7 +178,7 @@ $updateManifests = @($descriptors | Where-Object { $_.PSObject.Properties['updat
     })
 
 $manifest = [ordered]@{
-    product         = 'Lp Query Workbench'
+    product         = 'LinqCode'
     version         = $Version
     runtime         = $Runtime
     configuration   = $Configuration
@@ -192,7 +194,7 @@ Write-ReleaseDescriptor -Path $manifestPath -Descriptor $manifest
 
 # 人读的摘要：一张表看完两个前端的体积/文件数/门禁，产物按类型列路径与哈希。
 $lines = [System.Collections.Generic.List[string]]::new()
-$lines.Add("# Lp Query Workbench $Version ($Runtime)")
+$lines.Add("# LinqCode $Version ($Runtime)")
 $lines.Add('')
 $lines.Add("生成时间：$generatedAt")
 $lines.Add('')

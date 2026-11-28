@@ -1,0 +1,255 @@
+<UserControl x:Class="LinqCode.UI.Results.AiChatPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:LinqCode.UI.Localization"
+             Background="{DynamicResource WindowBackgroundBrush}"
+             Foreground="{DynamicResource ForegroundBrush}"
+             FontFamily="Segoe UI, Microsoft YaHei UI"
+             FontSize="12">
+    <Grid Margin="10,8,10,10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 标题 / 当前模型与密钥状态 / 面板动作 -->
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{StaticResource Icon.Ai}"
+                      Width="13"
+                      Height="13"
+                      Stretch="Uniform"
+                      Margin="0,0,6,0"
+                      VerticalAlignment="Center"
+                      Fill="{DynamicResource AccentBrush}" />
+                <TextBlock Text="{loc:Loc Key=Results.Ai.Title}"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+                <TextBlock x:Name="KeyStatusText"
+                           Margin="10,0,0,0"
+                           FontSize="11"
+                           MaxWidth="320"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource MutedForegroundBrush}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="NewChatButton"
+                        Content="{loc:Loc Key=Dialog.AI.NewChat}"
+                        Style="{StaticResource ToolButtonStyle}"
+                        FontSize="11"
+                        MinWidth="64"
+                        Margin="0,0,6,0"
+                        Click="OnNewChatClick" />
+                <Button x:Name="OpenAssistantButton"
+                        Content="{loc:Loc Key=Results.Ai.Open}"
+                        Style="{StaticResource ToolButtonStyle}"
+                        FontSize="11"
+                        MinWidth="96"
+                        Margin="0,0,4,0"
+                        Click="OnOpenAssistantClick" />
+                <Button x:Name="SettingsButton"
+                        Content="&#xE713;"
+                        Style="{StaticResource IconButtonStyle}"
+                        ToolTip="{loc:Loc Key=Dialog.AI.Settings}"
+                        Click="OnSettingsClick" />
+            </StackPanel>
+        </Grid>
+
+        <!-- 快捷问题与上下文开关 -->
+        <WrapPanel Grid.Row="1" Margin="0,2,0,4">
+            <Button Content="{loc:Loc Key=Results.Ai.Explain}"
+                    Tag="explain"
+                    Style="{StaticResource ToolButtonStyle}"
+                    FontSize="11"
+                    Margin="0,0,6,0"
+                    Click="OnQuickPromptClick" />
+            <Button Content="{loc:Loc Key=Results.Ai.Fix}"
+                    Tag="fix"
+                    Style="{StaticResource ToolButtonStyle}"
+                    FontSize="11"
+                    Margin="0,0,6,0"
+                    Click="OnQuickPromptClick" />
+            <Button Content="{loc:Loc Key=Results.Ai.Next}"
+                    Tag="next"
+                    Style="{StaticResource ToolButtonStyle}"
+                    FontSize="11"
+                    Margin="0,0,14,0"
+                    Click="OnQuickPromptClick" />
+            <CheckBox x:Name="IncludeSelectionBox"
+                      Content="{loc:Loc Key=Dialog.AI.IncludeSelection}"
+                      IsChecked="True"
+                      FontSize="11"
+                      VerticalAlignment="Center"
+                      Foreground="{DynamicResource MutedForegroundBrush}" />
+            <CheckBox x:Name="IncludeLastRunBox"
+                      Content="{loc:Loc Key=Dialog.AI.IncludeLastRun}"
+                      IsChecked="True"
+                      FontSize="11"
+                      Margin="12,0,0,0"
+                      VerticalAlignment="Center"
+                      Foreground="{DynamicResource MutedForegroundBrush}" />
+        </WrapPanel>
+
+        <!-- 对话正文：流式回答按段落追加，完成后交给 Markdown 渲染器重排 -->
+        <Border Grid.Row="2"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1"
+                Background="{StaticResource PanelAltBrush}">
+            <Grid>
+                <RichTextBox x:Name="TranscriptView"
+                             IsReadOnly="True"
+                             IsDocumentEnabled="True"
+                             BorderThickness="0"
+                             Background="Transparent"
+                             Padding="10"
+                             VerticalScrollBarVisibility="Auto"
+                             HorizontalScrollBarVisibility="Disabled"
+                             FontFamily="Segoe UI, Microsoft YaHei UI"
+                             FontSize="12.5">
+                    <FlowDocument x:Name="TranscriptDocument" PagePadding="0" LineHeight="19" />
+                </RichTextBox>
+                <TextBlock x:Name="EmptyHint"
+                           Margin="8"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           IsHitTestVisible="False"
+                           FontSize="11.5"
+                           FontStyle="Italic"
+                           Foreground="{DynamicResource MutedForegroundBrush}"
+                           Text="{loc:Loc Key=Dialog.AI.Welcome}" />
+            </Grid>
+        </Border>
+
+        <!-- 编辑提案：与完整助手共用 IAiEditApplier 的版本/哈希校验 -->
+        <Border x:Name="ProposalPanel"
+                Grid.Row="3"
+                Margin="0,8,0,0"
+                Padding="8"
+                BorderBrush="{DynamicResource WarningBrush}"
+                BorderThickness="1"
+                Background="{StaticResource PanelAltBrush}"
+                Visibility="Collapsed">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock x:Name="ProposalTitle" FontWeight="SemiBold" />
+                <ScrollViewer Grid.Row="1" MaxHeight="90" Margin="0,5">
+                    <TextBlock x:Name="ProposalDiff"
+                               FontFamily="Cascadia Mono, Consolas"
+                               FontSize="11"
+                               TextWrapping="Wrap" />
+                </ScrollViewer>
+                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="RejectButton"
+                            Content="{loc:Loc Key=Dialog.AI.Reject}"
+                            Style="{StaticResource ToolButtonStyle}"
+                            FontSize="11"
+                            MinWidth="64"
+                            Margin="0,0,6,0"
+                            Click="OnRejectClick" />
+                    <Button x:Name="AcceptButton"
+                            Content="{loc:Loc Key=Dialog.AI.Accept}"
+                            Style="{StaticResource ToolButtonStyle}"
+                            FontSize="11"
+                            MinWidth="64"
+                            Click="OnAcceptClick" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid x:Name="StatusRow"
+              Grid.Row="4"
+              Margin="0,5,0,0"
+              Visibility="Collapsed">
+            <!-- 没有状态文字时整行收起，把高度留给正文；提问/错误时才占位 -->
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="StatusText"
+                       Grid.Column="0"
+                       VerticalAlignment="Center"
+                       TextWrapping="Wrap"
+                       FontSize="11"
+                       Foreground="{DynamicResource MutedForegroundBrush}" />
+            <Button x:Name="RetryButton"
+                    Grid.Column="1"
+                    Content="{loc:Loc Key=Dialog.AI.Retry}"
+                    Style="{StaticResource ToolButtonStyle}"
+                    FontSize="11"
+                    MinWidth="64"
+                    Visibility="Collapsed"
+                    Click="OnRetryClick" />
+        </Grid>
+
+        <!-- 输入区：Enter 发送，Shift/Ctrl+Enter 换行。输入框与按钮同排，节省结果面板的垂直空间。 -->
+        <Border Grid.Row="5"
+                Margin="0,4,0,0"
+                Padding="8,4,8,4"
+                CornerRadius="5"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1"
+                Background="{StaticResource PanelAltBrush}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="InputBox"
+                         Grid.Column="0"
+                         MinHeight="32"
+                         MaxHeight="84"
+                         Padding="0"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto"
+                         VerticalContentAlignment="Top"
+                         ToolTip="{loc:Loc Key=Dialog.AI.InputHint}"
+                         TextChanged="OnInputTextChanged"
+                         KeyDown="OnInputKeyDown" />
+                <TextBlock Grid.Column="1"
+                           Text="{loc:Loc Key=Dialog.AI.InputFooter}"
+                           FontSize="10.5"
+                           Margin="8,0,8,0"
+                           VerticalAlignment="Bottom"
+                           Foreground="{DynamicResource MutedForegroundBrush}" />
+                <Button x:Name="SendButton"
+                        Grid.Column="2"
+                        Content="{loc:Loc Key=Dialog.AI.Send}"
+                        Style="{StaticResource ToolButtonStyle}"
+                        FontSize="11"
+                        MinWidth="64"
+                        VerticalAlignment="Bottom"
+                        Click="OnSendClick" />
+                <Button x:Name="CancelButton"
+                        Grid.Column="3"
+                        Content="{loc:Loc Key=Dialog.AI.Cancel}"
+                        Style="{StaticResource ToolButtonStyle}"
+                        FontSize="11"
+                        MinWidth="64"
+                        Margin="6,0,0,0"
+                        VerticalAlignment="Bottom"
+                        IsEnabled="False"
+                        Click="OnCancelClick" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

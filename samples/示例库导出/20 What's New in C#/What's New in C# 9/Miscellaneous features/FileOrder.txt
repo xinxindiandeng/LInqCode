@@ -1,6 +1,0 @@
-Target-typed new expressions.linq
-Covariant return types.linq
-Extended partial methods.linq
-Extension GetEnumerator in foreach loops.linq
-Native-sized integers.linq
-Module initializers.linq

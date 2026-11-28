@@ -1,0 +1,118 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FF1E1E1E" />
+    <SolidColorBrush x:Key="PanelBrush" Color="#FF252526" />
+    <SolidColorBrush x:Key="PanelAltBrush" Color="#FF2D2D30" />
+    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FF252526" />
+    <SolidColorBrush x:Key="CardBorderBrush" Color="#FF3F3F46" />
+    <SolidColorBrush x:Key="AccentSubtleBrush" Color="#FF1C3550" />
+    <SolidColorBrush x:Key="IconMutedBrush" Color="#FF9AA0A8" />
+    <SolidColorBrush x:Key="FolderBrush" Color="#FFD9AC5A" />
+    <SolidColorBrush x:Key="FileLinqBrush" Color="#FF5CC98A" />
+    <SolidColorBrush x:Key="FileCodeBrush" Color="#FF6CB6F0" />
+    <SolidColorBrush x:Key="FileSqlBrush" Color="#FFE0A15C" />
+    <SolidColorBrush x:Key="TableBrush" Color="#FF6CB6F0" />
+    <SolidColorBrush x:Key="ViewBrush" Color="#FF4FD0D2" />
+    <SolidColorBrush x:Key="FunctionBrush" Color="#FFC4A6F5" />
+    <SolidColorBrush x:Key="ConnectionBrush" Color="#FF5CC98A" />
+    <SolidColorBrush x:Key="DirtyBrush" Color="#FFE0B252" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#FF3F3F46" />
+    <SolidColorBrush x:Key="ForegroundBrush" Color="#FFE6E6E6" />
+    <SolidColorBrush x:Key="MutedForegroundBrush" Color="#FFA0A0A0" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#FF3B9FE8" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF4FAFEF" />
+    <SolidColorBrush x:Key="StatusBarBrush" Color="#FF1F1F1F" />
+    <SolidColorBrush x:Key="EditorBackgroundBrush" Color="#FF1E1E1E" />
+    <SolidColorBrush x:Key="LineNumberBrush" Color="#FF858585" />
+    <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="#FF262626" />
+    <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="#FF1F1F1F" />
+    <SolidColorBrush x:Key="StatusStripBackgroundBrush" Color="#FF1F1F1F" />
+    <SolidColorBrush x:Key="StatusBarForegroundBrush" Color="#FFD4D4D4" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="EditorForegroundBrush" Color="#FFE6E6E6" />
+    <SolidColorBrush x:Key="TabActiveBackgroundBrush" Color="#FF2D2D30" />
+    <SolidColorBrush x:Key="TabInactiveBackgroundBrush" Color="#FF252526" />
+    <SolidColorBrush x:Key="TabHoverBackgroundBrush" Color="#FF333337" />
+    <SolidColorBrush x:Key="HoverBackgroundBrush" Color="#FF37373D" />
+    <SolidColorBrush x:Key="SelectionBrush" Color="#FF264F78" />
+    <SolidColorBrush x:Key="SelectedItemBackgroundBrush" Color="#FF094771" />
+    <SolidColorBrush x:Key="InputBackgroundBrush" Color="#FF2D2D30" />
+    <SolidColorBrush x:Key="InputBorderBrush" Color="#FF4A4A50" />
+    <SolidColorBrush x:Key="MenuPopupBackgroundBrush" Color="#FF252526" />
+    <SolidColorBrush x:Key="LinkBrush" Color="#FF4FA3E3" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="#FFF14C4C" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#FFD7BA7D" />
+    <SolidColorBrush x:Key="InfoBrush" Color="#FF3B9FE8" />
+    <SolidColorBrush x:Key="BreakpointBrush" Color="#FFE51400" />
+    <SolidColorBrush x:Key="ExecutionLineBrush" Color="#40FFD866" />
+    <SolidColorBrush x:Key="ExecutionLineMarkerBrush" Color="#FFFFD866" />
+    <SolidColorBrush x:Key="SearchMatchBrush" Color="#404E9CFF" />
+    <SolidColorBrush x:Key="SearchMatchCurrentBrush" Color="#804E9CFF" />
+    <SolidColorBrush x:Key="RunBrush" Color="#FF4CD07D" />
+    <SolidColorBrush x:Key="StopBrush" Color="#FFB0B0B0" />
+    <SolidColorBrush x:Key="CloseHoverBrush" Color="#FFE81123" />
+    <SolidColorBrush x:Key="ToggleOnBrush" Color="#FF3B9FE8" />
+    <SolidColorBrush x:Key="ToggleOffBrush" Color="#FF4A4A4F" />
+    <SolidColorBrush x:Key="ToggleThumbBrush" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="DisassemblyHeaderBrush" Color="#FF4EC9B0" />
+    <SolidColorBrush x:Key="SyntaxTokenBrush" Color="#FFCE9178" />
+    <SolidColorBrush x:Key="SyntaxStringBrush" Color="#FF9CDCFE" />
+
+    <!-- Syntax 关系图：深色下节点用深海军蓝、标记用暗红，避免和编辑器底色糊在一起。 -->
+    <SolidColorBrush x:Key="SyntaxGraphBackgroundBrush" Color="#FF1E1E1E" />
+    <SolidColorBrush x:Key="SyntaxGraphEdgeBrush" Color="#FF4A5A6A" />
+    <SolidColorBrush x:Key="SyntaxNodeFillBrush" Color="#FF1B3A5C" />
+    <SolidColorBrush x:Key="SyntaxNodeBorderBrush" Color="#FF3E6E9E" />
+    <SolidColorBrush x:Key="SyntaxNodeTextBrush" Color="#FFBFDDF7" />
+    <SolidColorBrush x:Key="SyntaxTokenFillBrush" Color="#FF4A2226" />
+    <SolidColorBrush x:Key="SyntaxTokenBorderBrush" Color="#FF8A4A4A" />
+    <SolidColorBrush x:Key="SyntaxTokenTextBrush" Color="#FFE8A0A0" />
+    <SolidColorBrush x:Key="SyntaxTriviaFillBrush" Color="#FF2A2A2E" />
+    <SolidColorBrush x:Key="SyntaxTriviaBorderBrush" Color="#FF44444A" />
+    <SolidColorBrush x:Key="SyntaxTriviaTextBrush" Color="#FF9A9A9A" />
+
+    <!-- Syntax 选中区间在编辑器里的背景高亮（画在文字之下，所以要够淡）。 -->
+    <SolidColorBrush x:Key="SyntaxSpanHighlightBrush" Color="#3D2F81C9" />
+
+    <!--
+      方法调用参数提示：当前正在填的那个实参。暖驼色，与 Syntax 选中的冷蓝区分开——
+      两块高亮可能同时出现在同一行，同色系就分不清来源。
+    -->
+    <SolidColorBrush x:Key="ParameterSpanHighlightBrush" Color="#FF55462A" />
+    <SolidColorBrush x:Key="ParameterHintBackgroundBrush" Color="#FF252526" />
+    <SolidColorBrush x:Key="ParameterHintBorderBrush" Color="#FF3F3F46" />
+    <SolidColorBrush x:Key="ParameterHintActiveBrush" Color="#FF4FC1FF" />
+
+    <!-- 可跳转片段的悬停提示：下划线 + 极淡底色（深色下用亮蓝，暗底才看得见）。 -->
+    <SolidColorBrush x:Key="EditorLinkBrush" Color="#FF6CB6F0" />
+    <SolidColorBrush x:Key="EditorLinkTintBrush" Color="#332F81C9" />
+
+    <!--
+      编辑器 C# 着色（取自 VS Code 深色主题）。这些色值由 SyntaxHighlightingTheme 注入到 CSharp.xshd 的命名颜色里，
+      因此改这里就能改编辑器配色，不用碰 xshd。
+    -->
+    <SolidColorBrush x:Key="EditorCommentBrush" Color="#FF6A9955" />
+    <SolidColorBrush x:Key="EditorStringBrush" Color="#FFCE9178" />
+    <SolidColorBrush x:Key="EditorNumberBrush" Color="#FFB5CEA8" />
+    <SolidColorBrush x:Key="EditorKeywordBrush" Color="#FF569CD6" />
+    <SolidColorBrush x:Key="EditorControlKeywordBrush" Color="#FFC586C0" />
+    <SolidColorBrush x:Key="EditorTypeKeywordBrush" Color="#FF569CD6" />
+    <SolidColorBrush x:Key="EditorLiteralBrush" Color="#FF569CD6" />
+    <SolidColorBrush x:Key="EditorPreprocessorBrush" Color="#FF9B9B9B" />
+    <SolidColorBrush x:Key="EditorTypeNameBrush" Color="#FF4EC9B0" />
+    <SolidColorBrush x:Key="EditorMethodBrush" Color="#FFDCDCAA" />
+
+    <!-- 补全弹窗：与结果区卡片同一套底色，避免弹窗像个外部控件。 -->
+    <SolidColorBrush x:Key="CompletionPopupBackgroundBrush" Color="#FF252526" />
+    <SolidColorBrush x:Key="CompletionPopupBorderBrush" Color="#FF3F3F46" />
+    <SolidColorBrush x:Key="CompletionRowHoverBrush" Color="#FF2A2D2E" />
+    <SolidColorBrush x:Key="CompletionRowSelectedBrush" Color="#FF094771" />
+    <SolidColorBrush x:Key="CompletionMatchBrush" Color="#FF4FC1FF" />
+    <SolidColorBrush x:Key="CompletionTypeHintBrush" Color="#FF9A9A9A" />
+    <SolidColorBrush x:Key="CompletionGlyphTypeBrush" Color="#FF4EC9B0" />
+    <SolidColorBrush x:Key="CompletionGlyphMethodBrush" Color="#FFDCDCAA" />
+    <SolidColorBrush x:Key="CompletionGlyphMemberBrush" Color="#FF9CDCFE" />
+    <SolidColorBrush x:Key="CompletionGlyphKeywordBrush" Color="#FF569CD6" />
+    <SolidColorBrush x:Key="CompletionGlyphNamespaceBrush" Color="#FF9A9A9A" />
+    <SolidColorBrush x:Key="CompletionGlyphSnippetBrush" Color="#FF4CD07D" />
+</ResourceDictionary>

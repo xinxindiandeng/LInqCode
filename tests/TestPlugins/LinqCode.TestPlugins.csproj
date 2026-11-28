@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 插件契约由宿主提供，测试插件不复制契约程序集。 -->
+    <ProjectReference Include="..\..\src\LinqCode.Extensibility\LinqCode.Extensibility.csproj" Private="false" />
+  </ItemGroup>
+</Project>

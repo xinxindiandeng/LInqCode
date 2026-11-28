@@ -1,0 +1,52 @@
+<Window x:Class="LinqCode.Arc.Dialogs.ConnectionDialog"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:LinqCode.Arc.Localization"
+        Title="{loc:Loc Dialog.Connection.Title}"
+        Width="540"
+        MinWidth="460"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource ForegroundBrush}"
+        FontFamily="{DynamicResource UiFontFamily}"
+        FontSize="12">
+    <Grid Margin="22,18,22,16" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*">
+        <TextBlock Grid.Row="0" Text="{loc:Loc Dialog.Connection.Name}" VerticalAlignment="Center" Margin="0,0,16,10" />
+        <TextBox Grid.Row="0" Grid.Column="1" x:Name="NameBox" Margin="0,0,0,10" />
+
+        <TextBlock Grid.Row="1" Text="{loc:Loc Dialog.Connection.Driver}" VerticalAlignment="Center" Margin="0,0,16,10" />
+        <ComboBox Grid.Row="1" Grid.Column="1" x:Name="DriverBox"
+                  HorizontalAlignment="Stretch" Margin="0,0,0,10" />
+
+        <TextBlock Grid.Row="2" Text="{loc:Loc Dialog.Connection.ConnectionString}" VerticalAlignment="Top" Margin="0,4,16,10" />
+        <TextBox Grid.Row="2" Grid.Column="1" x:Name="ConnectionBox"
+                 AcceptsReturn="True" MinHeight="64" MaxHeight="120"
+                 TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 Margin="0,0,0,10"
+                 PlaceholderText="{loc:Loc Dialog.Connection.StringPlaceholder}" />
+
+        <TextBlock Grid.Row="3" Text="{loc:Loc Dialog.Connection.Password}" VerticalAlignment="Center" Margin="0,0,16,10" />
+        <TextBox Grid.Row="3" Grid.Column="1" x:Name="PasswordBox"
+                 PasswordChar="●" Margin="0,0,0,10"
+                 PlaceholderText="{loc:Loc Dialog.Connection.PasswordPlaceholder}" />
+
+        <StackPanel Grid.Row="4" Grid.ColumnSpan="2" Spacing="6">
+            <TextBlock x:Name="StatusText"
+                       Classes="hint"
+                       IsVisible="False" />
+            <TextBlock Text="{loc:Loc Dialog.Connection.PasswordHint}"
+                       Classes="hint" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="5" Grid.ColumnSpan="2"
+                    Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8"
+                    Margin="0,16,0,0">
+            <Button Content="{loc:Loc Dialog.Connection.Test}" Classes="dialog" Click="OnTestClick" />
+            <Button Content="{loc:Loc Dialog.Save}" Classes="dialogAccent" IsDefault="True" Click="OnSaveClick" />
+            <Button Content="{loc:Loc Dialog.Cancel}" Classes="dialog" IsCancel="True" />
+        </StackPanel>
+    </Grid>
+</Window>

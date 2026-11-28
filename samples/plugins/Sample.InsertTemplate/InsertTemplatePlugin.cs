@@ -1,5 +1,5 @@
-using Lp.Abstractions.Plugins;
-using Lp.Extensibility;
+using LinqCode.Abstractions.Plugins;
+using LinqCode.Extensibility;
 
 namespace Sample.InsertTemplate;
 

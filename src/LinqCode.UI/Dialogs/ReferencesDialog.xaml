@@ -1,0 +1,205 @@
+<Window x:Class="LinqCode.UI.Dialogs.ReferencesDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:LinqCode.UI.Localization"
+        Title="{loc:Loc Key=Dialog.References.Title}"
+        Icon="pack://application:,,,/LinqCode.UI;component/Assets/app.ico"
+        Width="900"
+        Height="560"
+        MinWidth="720"
+        MinHeight="440"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource WindowBackgroundBrush}"
+        Foreground="{StaticResource ForegroundBrush}"
+        FontFamily="Segoe UI, Microsoft YaHei UI"
+        FontSize="12">
+    <DockPanel>
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource PanelAltBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="20,12">
+            <StackPanel>
+                <TextBlock Text="{loc:Loc Key=Dialog.References.Title}"
+                           Style="{DynamicResource DialogTitleTextStyle}" />
+                <TextBlock Text="{loc:Loc Key=Dialog.References.AssembliesHint}"
+                           Foreground="{DynamicResource MutedForegroundBrush}"
+                           Margin="0,4,0,0" />
+            </StackPanel>
+        </Border>
+
+        <Grid Margin="20,14,20,14">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- 左：程序集引用 -->
+                <Grid Grid.Column="0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Text="{loc:Loc Key=Dialog.References.Assemblies}"
+                               FontWeight="SemiBold" />
+
+                    <Border Grid.Row="1"
+                            Margin="0,6,0,0"
+                            Background="{DynamicResource InputBackgroundBrush}"
+                            BorderBrush="{DynamicResource InputBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4">
+                        <ListBox x:Name="ReferenceList"
+                                 Background="Transparent"
+                                 BorderThickness="0">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Path}"
+                                                   FontFamily="Consolas, Cascadia Mono"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{loc:Loc Key=Dialog.References.NotFound}"
+                                                   Foreground="{DynamicResource ErrorBrush}"
+                                                   FontSize="11"
+                                                   Margin="8,0,0,0"
+                                                   VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Missing}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="{loc:Loc Key=Dialog.References.Add}"
+                                MinWidth="120"
+                                Click="OnAddReferenceClick" />
+                        <Button Content="{loc:Loc Key=Dialog.References.Remove}"
+                                MinWidth="96"
+                                Margin="8,0,0,0"
+                                Click="OnRemoveReferenceClick" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- 右：命名空间导入 / 排除 -->
+                <Grid Grid.Column="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Text="{loc:Loc Key=Dialog.References.Namespaces}"
+                               FontWeight="SemiBold" />
+
+                    <Grid Grid.Row="1" Margin="0,6,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="NamespaceBox"
+                                 Height="28"
+                                 Padding="6,4"
+                                 VerticalContentAlignment="Center"
+                                 ToolTip="{loc:Loc Key=Dialog.References.NamespacesHint}"
+                                 KeyDown="OnNamespaceKeyDown" />
+                        <Button Grid.Column="1"
+                                Content="{loc:Loc Key=Dialog.References.AddNamespace}"
+                                MinWidth="64"
+                                Margin="8,0,0,0"
+                                Click="OnAddNamespaceClick" />
+                    </Grid>
+
+                    <Border Grid.Row="2"
+                            Margin="0,6,0,0"
+                            Background="{DynamicResource InputBackgroundBrush}"
+                            BorderBrush="{DynamicResource InputBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4">
+                        <ListBox x:Name="NamespaceList"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 MouseDoubleClick="OnNamespaceDoubleClick" />
+                    </Border>
+
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,8,0,10">
+                        <Button Content="{loc:Loc Key=Dialog.References.Remove}"
+                                MinWidth="96"
+                                Click="OnRemoveNamespaceClick" />
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="4"
+                               Text="{loc:Loc Key=Dialog.References.Excluded}"
+                               FontWeight="SemiBold"
+                               ToolTip="{loc:Loc Key=Dialog.References.ExcludedHint}" />
+
+                    <Border Grid.Row="5"
+                            Margin="0,6,0,0"
+                            Background="{DynamicResource InputBackgroundBrush}"
+                            BorderBrush="{DynamicResource InputBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4">
+                        <ListBox x:Name="ExcludedList"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 MouseDoubleClick="OnExcludedDoubleClick" />
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <TextBlock x:Name="StatusText"
+                       Grid.Row="1"
+                       Margin="0,10,0,0"
+                       TextWrapping="Wrap"
+                       FontSize="11"
+                       Foreground="{DynamicResource ErrorBrush}"
+                       Visibility="Collapsed" />
+
+            <StackPanel Grid.Row="2"
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Margin="0,12,0,0">
+                <Button Content="{loc:Loc Key=Dialog.Cancel}"
+                        MinWidth="84"
+                        IsCancel="True"
+                        Click="OnCancelClick" />
+                <Button Content="{loc:Loc Key=Dialog.Confirm}"
+                        MinWidth="84"
+                        Margin="8,0,0,0"
+                        IsDefault="True"
+                        Style="{StaticResource AccentButtonStyle}"
+                        Click="OnOkClick" />
+            </StackPanel>
+        </Grid>
+    </DockPanel>
+</Window>

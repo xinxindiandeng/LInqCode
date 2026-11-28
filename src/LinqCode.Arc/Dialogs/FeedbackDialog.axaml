@@ -1,0 +1,80 @@
+<Window x:Class="LinqCode.Arc.Dialogs.FeedbackDialog"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:LinqCode.Arc.Localization"
+        Title="{loc:Loc Dialog.Feedback.Title}"
+        Width="660"
+        Height="540"
+        MinWidth="520"
+        MinHeight="420"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource ForegroundBrush}"
+        FontFamily="{DynamicResource UiFontFamily}"
+        FontSize="12">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="{loc:Loc Dialog.Feedback.Intro}" TextWrapping="Wrap" />
+
+        <TextBlock Grid.Row="1"
+                   Margin="0,12,0,4"
+                   Text="{loc:Loc Dialog.Feedback.Description}"
+                   Foreground="{DynamicResource MutedForegroundBrush}" />
+        <TextBox Grid.Row="2"
+                 x:Name="DescriptionBox"
+                 Height="86"
+                 AcceptsReturn="True"
+                 TextWrapping="Wrap"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 TextChanged="OnDescriptionChanged" />
+
+        <TextBlock Grid.Row="3"
+                   Margin="0,12,0,4"
+                   Text="{loc:Loc Dialog.Feedback.Report}"
+                   Foreground="{DynamicResource MutedForegroundBrush}" />
+        <TextBox Grid.Row="4"
+                 x:Name="PreviewBox"
+                 IsReadOnly="True"
+                 AcceptsReturn="True"
+                 TextWrapping="Wrap"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 FontFamily="{DynamicResource MonoFontFamily}" />
+
+        <TextBlock Grid.Row="5"
+                   x:Name="StatusText"
+                   Margin="0,8,0,0"
+                   Foreground="{DynamicResource MutedForegroundBrush}"
+                   TextWrapping="Wrap" />
+
+        <StackPanel Grid.Row="6"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Margin="0,12,0,0"
+                    Spacing="8">
+            <Button x:Name="CopyButton"
+                    Content="{loc:Loc Dialog.Feedback.Copy}"
+                    MinWidth="84"
+                    IsDefault="True"
+                    Click="OnCopyClick" />
+            <Button x:Name="SaveButton"
+                    Content="{loc:Loc Dialog.Feedback.Save}"
+                    MinWidth="84"
+                    Click="OnSaveClick" />
+            <Button Content="{loc:Loc Dialog.Ok}"
+                    Classes="dialogAccent"
+                    MinWidth="84"
+                    IsCancel="True"
+                    Click="OnCloseClick" />
+        </StackPanel>
+    </Grid>
+</Window>

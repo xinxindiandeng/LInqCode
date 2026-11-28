@@ -1,0 +1,22 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="LinqCode.Arc.App"
+             RequestedThemeVariant="Default">
+
+  <Application.Styles>
+    <!--
+      AvaloniaEdit 的模板会去要 Fluent 主题里的字号键（FontSizeNormal / ControlContentThemeFontSize），
+      而 Arc 换掉的是控件外观、并不提供这些通用键。所以这里保留 Fluent 作为「兜底资源」，
+      Arc 的控件模板在上面一层覆盖视觉；两者共存时，Arc 的控件仍按 Arc 的令牌绘制。
+    -->
+    <FluentTheme />
+    <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+    <!-- 结果表格（DataGrid）自带的主题：列头、行、选择、网格线都在里面。 -->
+    <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
+    <!-- 对齐 WPF 版的调色板与字体：壳层所有颜色都从这里取，切深浅色由 ThemeDictionaries 完成。 -->
+    <StyleInclude Source="avares://LinqCode.Arc/Styles/Palette.axaml" />
+    <!-- 壳层样式：尺寸对齐 WPF 版，颜色走 Palette 里的 WPF 对齐令牌。 -->
+    <StyleInclude Source="avares://LinqCode.Arc/Styles/ShellStyles.axaml" />
+  </Application.Styles>
+
+</Application>

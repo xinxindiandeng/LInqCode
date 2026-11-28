@@ -1,5 +1,0 @@
-var with lambdas.linq
-Lambda implicit typing.linq
-Lambda implicit typing - overload resolution.linq
-
-Attributes on lambdas.linq

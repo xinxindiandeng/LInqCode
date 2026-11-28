@@ -1,4 +1,0 @@
-Top-level statements.linq
-Top-level statements - using directives.linq
-Top-level statements - local methods.linq
-LINQPad note - C# Statements vs C# Program.linq

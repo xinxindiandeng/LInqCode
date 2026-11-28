@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 Builds the framework-dependent win-x64 package, verifies the size budget and
 produces portable zip, symbols, NOTICE and SPDX package inventory.
@@ -8,15 +8,15 @@ Two package shapes share one pipeline:
   * slim (default): app + built-in samples + sample plugin + tools, no 示例库
   * full (-IncludeSampleLibrary): additionally embeds samples/示例库
 The converted sample library is always shipped as a separate zip so slim users
-can opt in by extracting it next to Lp.exe.
+can opt in by extracting it next to LinqCode.exe.
 
 The publish output is checked against the release gates:
   * no PDB/XML files
   * no upstream sample archive or notes (samples/示例库导出.zip, 示例整理.md)
   * no stray plugin.json in the package root
   * plugins/<id>/<assembly.dll> + plugin.json present
-  * only Lp localization satellite kept
-  * runtime payload present (Lp.Host.exe, WebView2Loader.dll, Roslyn, EF Core,
+  * only LinqCode localization satellite kept
+  * runtime payload present (LinqCode.Host.exe, WebView2Loader.dll, Roslyn, EF Core,
     SqlClient, decompiler, sample plugin, instruction assistant tool)
   * samples/示例库 present only in full mode
   * slim: size <= 45 MB, files <= 115; full: size <= 46 MB, files <= 470
@@ -41,6 +41,7 @@ param(
     [int]$MaxFiles = 0,
     [ValidateSet('stable', 'beta')][string]$Channel = 'stable',
     [string]$UpdateBaseUrl = 'https://updates.example.invalid/lp',
+    [string]$GitHubRepo,
     [string]$MinVersion,
     [string]$Notes = '',
     [switch]$IncludeSampleLibrary,
@@ -57,14 +58,14 @@ if ($MaxMegabytes -le 0) { $MaxMegabytes = if ($IncludeSampleLibrary) { 46 } els
 if ($MaxFiles -le 0) { $MaxFiles = if ($IncludeSampleLibrary) { 470 } else { 118 } }
 
 $Version = Resolve-LpVersion -RepoRoot $repoRoot -Version $Version
-$publishDir = Join-Path $artifactsRoot "publish\Lp.App\release_$Runtime"
+$publishDir = Join-Path $artifactsRoot "publish\LinqCode.App\release_$Runtime"
 
 if (-not $SkipPublish) {
     if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
 
-    Write-Host "Publishing Lp $Version ($Runtime, framework-dependent, $mode)..." -ForegroundColor Cyan
+    Write-Host "Publishing LinqCode $Version ($Runtime, framework-dependent, $mode)..." -ForegroundColor Cyan
     $publishArgs = @(
-        (Join-Path $repoRoot 'src\Lp.App\Lp.App.csproj'),
+        (Join-Path $repoRoot 'src\LinqCode.App\LinqCode.App.csproj'),
         '-c', $Configuration,
         '-r', $Runtime,
         '--self-contained', 'false',
@@ -92,7 +93,7 @@ Add-SymbolFindings -Files $files -Errors $errors
 foreach ($file in $files) {
     if ($file.Name -in '示例库导出.zip', '示例整理.md') { $errors.Add("Upstream sample leaked into package: $($file.FullName)") }
     if ($file.FullName -eq (Join-Path $publishDir 'plugin.json')) { $errors.Add('Stray plugin.json in package root.') }
-    if ($file.DirectoryName -eq (Join-Path $publishDir 'zh-Hans') -and $file.Name -ne 'Lp.Localization.resources.dll') {
+    if ($file.DirectoryName -eq (Join-Path $publishDir 'zh-Hans') -and $file.Name -ne 'LinqCode.Localization.resources.dll') {
         $errors.Add("Unexpected satellite resource: $($file.FullName)")
     }
 }
@@ -106,19 +107,19 @@ foreach ($required in 'Sample.InsertTemplate.dll', 'plugin.json') {
 
 # 关键运行期文件：进程插件宿主、WebView2、Roslyn/EF/SqlClient/反编译器和独立工具。
 $runtimeFiles = @(
-    'Lp.exe',
-    'Lp.dll',
-    'Lp.Host.exe',
-    'Lp.Host.dll',
+    'LinqCode.exe',
+    'LinqCode.dll',
+    'LinqCode.Host.exe',
+    'LinqCode.Host.dll',
     'WebView2Loader.dll',
     'Microsoft.CodeAnalysis.CSharp.dll',
     'Microsoft.CodeAnalysis.Workspaces.dll',
     'Microsoft.EntityFrameworkCore.dll',
     'Microsoft.Data.SqlClient.dll',
     'ICSharpCode.Decompiler.dll',
-    'Lp.AI.dll',
-    'Lp.PluginHost.dll',
-    'tools\Lp.InstructionAssistant\Lp.InstructionAssistant.exe'
+    'LinqCode.AI.dll',
+    'LinqCode.PluginHost.dll',
+    'tools\LinqCode.InstructionAssistant\LinqCode.InstructionAssistant.exe'
 )
 foreach ($required in $runtimeFiles) {
     if (-not (Test-Path (Join-Path $publishDir $required))) {
@@ -144,17 +145,18 @@ New-Item $compliance -ItemType Directory -Force | Out-Null
 $noticePath = Join-Path $compliance 'NOTICE.txt'
 $sbomPath = Join-Path $compliance 'sbom.spdx.json'
 $reportPath = Join-Path $compliance 'size-report.txt'
-$descriptorPath = Join-Path $artifactsRoot "release\Lp.App-$Runtime.json"
+$descriptorPath = Join-Path $artifactsRoot "release\LinqCode.App-$Runtime.json"
 
 $zip = $null
 $updateManifest = $null
 if ($errors.Count -eq 0) {
     $zip = New-PortableZip -SourceDir $publishDir `
-        -ZipPath (Join-Path $artifactsRoot "portable\Lp-$Version-$Runtime.zip")
+        -ZipPath (Join-Path $artifactsRoot "portable\LinqCode-$Version-$Runtime.zip")
 
     $manifestPath = Join-Path $artifactsRoot "update\manifest-wpf-$Channel.json"
     $updateManifest = New-UpdateManifest -Version $Version -Channel $Channel `
-        -PackagePath $zip.Path -UpdateBaseUrl $UpdateBaseUrl -PrivateKeyPem $updateKeys.PrivateKeyPem `
+        -PackagePath $zip.Path -UpdateBaseUrl $UpdateBaseUrl -GitHubRepo $GitHubRepo `
+        -PrivateKeyPem $updateKeys.PrivateKeyPem `
         -OutFile $manifestPath -Notes $Notes -MinVersion $MinVersion
 
     $manifestError = Assert-UpdateManifestSignature -ManifestPath $updateManifest.Path -PublicKeyPath $publicKeyPath
@@ -173,14 +175,14 @@ if ($errors.Count -eq 0) {
     $deliverables.Add($updateManifest)
 
     $symbols = New-SymbolBundle -PayloadDir $metrics.Path -RepoRoot $repoRoot -Configuration $Configuration `
-        -OutDir (Join-Path $artifactsRoot "symbols\$Version\Lp.App")
+        -OutDir (Join-Path $artifactsRoot "symbols\$Version\LinqCode.App")
     if ($symbols) { $deliverables.Add($symbols) }
 
     # 示例库独立成包：精简包用户解压到安装根目录即可获得 samples/示例库。
     $samples = New-SampleLibraryZip -RepoRoot $repoRoot -Version $Version -OutRoot (Join-Path $artifactsRoot 'portable')
     if ($samples) { $deliverables.Add($samples) }
 
-    Write-NoticeFile -Path $noticePath -Product 'Lp Query Workbench' -Version $Version `
+    Write-NoticeFile -Path $noticePath -Product 'LinqCode' -Version $Version `
         -Components @(
         '  - Microsoft.CodeAnalysis (Roslyn) - MIT',
         '  - Microsoft.Web.WebView2 SDK - MIT (WebView2 Runtime is distributed by Microsoft)',
@@ -195,17 +197,17 @@ if ($errors.Count -eq 0) {
     ) -Footer @'
 Upstream sample exports are NOT part of this package.
 The converted sample library (samples/示例库) is distributed separately as
-Lp-<version>-sample-library.zip; the full package embeds it for offline use.
+LinqCode-<version>-sample-library.zip; the full package embeds it for offline use.
 '@
     $deliverables.Add([pscustomobject]@{ Kind = 'notice'; Path = $noticePath })
 
-    $sbomCount = Write-SpdxSbom -Version $Version -Name 'Lp.App' -OutFile $sbomPath `
-        -AssetsPath (Resolve-ProjectAssets -RepoRoot $repoRoot -Project 'Lp.App')
+    $sbomCount = Write-SpdxSbom -Version $Version -Name 'LinqCode.App' -OutFile $sbomPath `
+        -AssetsPath (Resolve-ProjectAssets -RepoRoot $repoRoot -Project 'LinqCode.App')
     $deliverables.Add([pscustomobject]@{ Kind = 'sbom'; Path = $sbomPath; Packages = $sbomCount })
 }
 
 $report = @(
-    "Lp $Version ($Runtime, framework-dependent, $mode)",
+    "LinqCode $Version ($Runtime, framework-dependent, $mode)",
     "Publish: $publishDir",
     "Size: $($metrics.SizeMb) MB",
     "Files: $($metrics.FileCount)",
@@ -223,9 +225,9 @@ foreach ($item in $deliverables) {
 $report | Set-Content $reportPath -Encoding UTF8
 
 Write-ReleaseDescriptor -Path $descriptorPath -Descriptor ([ordered]@{
-        app            = 'Lp.App'
+        app            = 'LinqCode.App'
         frontend       = 'WPF'
-        product        = 'Lp Query Workbench'
+        product        = 'LinqCode'
         version        = $Version
         configuration  = $Configuration
         runtime        = $Runtime

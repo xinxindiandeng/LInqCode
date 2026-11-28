@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    服务层：界面与功能层之间唯一的转接点（ui + 服务 + 插件 + 内核 里的「服务」）。
+
+    这一层的三个硬约束：
+    1. 不引用任何界面库（Avalonia / WPF 都不许），所以它能被离屏验收与单测直接构造；
+    2. 向下同时接「内核」（LinqCode.Runtime 编译执行 + LinqCode.Modularity 模块宿主）与「插件」（LinqCode.PluginHost）；
+    3. 平台相关的东西只经 LinqCode.Platform.Abstractions 的契约出现，实现由本层的便携版提供，
+       Windows 专属实现（DPAPI 等）留给 net10.0-windows 的 WPF 组合根，不往这里塞。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>LinqCode.Arc.Services</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 契约层 -->
+    <ProjectReference Include="..\LinqCode.Abstractions\LinqCode.Abstractions.csproj" />
+    <ProjectReference Include="..\LinqCode.Localization\LinqCode.Localization.csproj" />
+    <!-- 内核：查询模型 + 编译执行 -->
+    <ProjectReference Include="..\LinqCode.Core\LinqCode.Core.csproj" />
+    <ProjectReference Include="..\LinqCode.Runtime\LinqCode.Runtime.csproj" />
+    <!-- 内核：模块宿主（插件即模块的那张表） -->
+    <ProjectReference Include="..\LinqCode.Modularity\LinqCode.Modularity.csproj" />
+    <!-- 插件层 -->
+    <ProjectReference Include="..\LinqCode.PluginHost\LinqCode.PluginHost.csproj" />
+    <!-- 调试：DAP 会话实现（界面只经 IDebugSessionFactory 契约使用） -->
+    <ProjectReference Include="..\LinqCode.Debugger\LinqCode.Debugger.csproj" />
+    <!-- 内置数据库驱动：SQLite 示例库、连接工厂与 Schema 提供方 -->
+    <ProjectReference Include="..\LinqCode.Drivers.EFCore\LinqCode.Drivers.EFCore.csproj" />
+    <!-- AI 助手：模块实现只依赖契约，界面经本层门面使用 -->
+    <ProjectReference Include="..\LinqCode.AI\LinqCode.AI.csproj" />
+    <!-- 平台契约（不含任何平台实现） -->
+    <ProjectReference Include="..\LinqCode.Platform.Abstractions\LinqCode.Platform.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 离屏验收与前端的冒烟脚本要读内部成员（<c>RawHtml</c> 之类的验收入口）。 -->
+    <InternalsVisibleTo Include="LinqCode.Arc.Tests" />
+    <InternalsVisibleTo Include="LinqCode.Arc" />
+  </ItemGroup>
+
+</Project>

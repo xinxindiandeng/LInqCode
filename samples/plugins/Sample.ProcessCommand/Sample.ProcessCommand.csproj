@@ -3,10 +3,10 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
-    <!-- 进程插件与宿主只共享 RPC 契约（Lp.Protocol），不引用任何宿主实现。 -->
+    <!-- 进程插件与宿主只共享 RPC 契约（LinqCode.Protocol），不引用任何宿主实现。 -->
     <AssemblyName>Sample.ProcessCommand</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\..\src\Lp.Protocol\Lp.Protocol.csproj" />
+    <ProjectReference Include="..\..\..\src\LinqCode.Protocol\LinqCode.Protocol.csproj" />
   </ItemGroup>
 </Project>
