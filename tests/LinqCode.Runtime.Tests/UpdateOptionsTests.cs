@@ -86,6 +86,18 @@ public sealed class UpdateOptionsTests : IDisposable
     }
 
     [Fact]
+    public void DefaultsToBuiltInGitHubRepoWhenNothingConfigured()
+    {
+        var options = UpdateOptions.Load(_dir, out var error);
+
+        Assert.Null(error);
+        Assert.Equal(UpdateOptions.DefaultGitHubRepo, options.GitHubRepo);
+        Assert.Equal(
+            $"https://github.com/{UpdateOptions.DefaultGitHubRepo}/releases/latest/download/manifest-wpf-stable.json",
+            options.ManifestUrl);
+    }
+
+    [Fact]
     public void EnvironmentVariableIsUsedWhenConfigMissing()
     {
         Environment.SetEnvironmentVariable(UpdateOptions.GitHubRepoVariable, "env/repo");

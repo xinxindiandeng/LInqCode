@@ -85,7 +85,7 @@ internal static class ShellServicesFactory
             },
             Tools = new ShellToolServices
             {
-                // 更新源来自程序目录旁的 updates.json；缺失时 CheckAsync 会如实报告未配置。
+                // 更新源默认跟随内置 GitHub 仓库；updates.json 仅用于换源或覆盖清单地址。
                 UpdateService = new LinqCode.Runtime.Updates.UpdateClient(
                     LinqCode.Runtime.Updates.UpdateOptions.Load(AppContext.BaseDirectory, out var updateConfigError),
                     configError: updateConfigError),

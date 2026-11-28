@@ -113,7 +113,7 @@ public static class UpdateInstaller
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // 配置没带过去只会让新版本报「未配置更新源」，不该让升级失败。
+            // 配置没带过去，新版本会回落到内置 GitHub 更新源，不该让升级失败。
         }
     }
 

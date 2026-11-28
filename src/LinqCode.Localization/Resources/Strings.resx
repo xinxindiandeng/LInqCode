@@ -3366,6 +3366,9 @@ Ctrl+OemPlus / Ctrl+OemMinus  Increase / decrease font size</value>
   <data name="Tools.Update.Running" xml:space="preserve">
     <value>Checking for updates…</value>
   </data>
+  <data name="Tools.Update.Failed" xml:space="preserve">
+    <value>Update check failed: </value>
+  </data>
   <data name="Menu.Tools.Regex" xml:space="preserve">
     <value>Regex Evaluator...</value>
   </data>

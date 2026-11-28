@@ -287,6 +287,7 @@ public sealed class LocalizationTests
         "Tools.Update.Download",
         "Tools.Update.NotConfigured",
         "Tools.Update.Running",
+        "Tools.Update.Failed",
         "Menu.Tools.Regex",
         "Menu.Tools.Password",
         "Menu.Tools.ProcessMonitor",

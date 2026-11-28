@@ -3366,6 +3366,9 @@ Ctrl+OemPlus / Ctrl+OemMinus  增大 / 减小字号</value>
   <data name="Tools.Update.Running" xml:space="preserve">
     <value>正在检查更新…</value>
   </data>
+  <data name="Tools.Update.Failed" xml:space="preserve">
+    <value>检查更新失败：</value>
+  </data>
   <data name="Menu.Tools.Regex" xml:space="preserve">
     <value>正则求值器...</value>
   </data>

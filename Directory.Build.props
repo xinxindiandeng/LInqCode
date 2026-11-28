@@ -10,7 +10,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Company>LinqCode</Company>
     <Product>LinqCode</Product>
     <NeutralLanguage>en</NeutralLanguage>

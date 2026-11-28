@@ -125,12 +125,12 @@ zh-Hans/LinqCode.Localization.resources.dll
 | 更新清单 | `{ "version", "channel", "url", "sha256", "signature", "notes", "minVersion", "publishedAt", "expiresAt" }`，每个前端一份（`manifest-wpf-<channel>.json` / `manifest-arc-<channel>.json`） |
 | 清单签名 | ECDSA P-256 / SHA-256，签名覆盖规范化负载（不含 `signature` 本身），Base64 存于 `signature` |
 | 公钥 | 随包分发的 `update-public-key.pem`；私钥只留在发布机（`artifacts/update/keys/`，**不入库**） |
-| GitHub 更新源 | `updates.json` 的 `githubRepo`（或环境变量 `LINQCODE_GITHUB_REPO`）填 `owner/repo`。客户端不调 API，直接取 `https://github.com/<owner>/<repo>/releases/latest/download/manifest-<前端>-<通道>.json`；`latest` 只指向最新正式 Release，所以 **beta 通道必须显式配置 `manifestUrl`**。仓库需公开 |
+| GitHub 更新源 | 默认内置 `xinxindiandeng/LInqCode`（`UpdateOptions.DefaultGitHubRepo`），开箱即查更新，用户无需配置。需换源时用 `updates.json` 的 `githubRepo` 或环境变量 `LINQCODE_GITHUB_REPO` 填 `owner/repo`（优先级：文件 > 环境变量 > 内置）。客户端不调 API，直接取 `https://github.com/<owner>/<repo>/releases/latest/download/manifest-<前端>-<通道>.json`；`latest` 只指向最新正式 Release，所以 **beta 通道必须显式配置 `manifestUrl`**。仓库需公开 |
 | 降级 | 默认禁止；同通道内 `minVersion` 可强制最低可运行版本 |
 | 有效期 | `publishedAt` / `expiresAt` 均为 ISO-8601 UTC；`expiresAt` 必须晚于 `publishedAt`，过期清单即使签名有效也拒绝安装（默认 30 天，`-ValidDays` 可调）。两个字段都在签名负载内，改不了 |
 | 兼容承诺 | 新版本必须能读旧版 `settings.json` / `connections.json` / `.linq`（格式规范第 0 节） |
 
-**`updates.json`（可选，放程序目录；缺省即「未配置更新源」）**：
+**`updates.json`（可选，放程序目录；缺省即跟随内置 GitHub 仓库，无需创建）**：
 
 ```json
 {
@@ -142,7 +142,7 @@ zh-Hans/LinqCode.Localization.resources.dll
 }
 ```
 
-- `githubRepo`：开源分发时只填这一项即可；为空时读环境变量 `LINQCODE_GITHUB_REPO`。
+- `githubRepo`：换源时填写；为空时读环境变量 `LINQCODE_GITHUB_REPO`，两者都没有则用内置仓库 `xinxindiandeng/LInqCode`。
 - `manifestUrl`：显式清单地址，优先级最高（企业镜像 / beta 通道用）；已配置时不再拼接 GitHub 地址。
 - `publicKeyPath` / `installRoot`：相对程序目录解析；留空用默认值（公钥随包、版本目录在 `%LOCALAPPDATA%\LinqCode\updates`）。
 
@@ -220,7 +220,7 @@ artifacts\publish\LinqCode.Arc\release_win-x64\LinqCode.Arc.exe --update-check <
    - `LinqCode.Arc-<version>-win-x64.zip`（Arc 便携包）
    - `LinqCode.Arc-<version>-linux-x64.zip` / `-linux-arm64.zip` / `-osx-x64.zip` / `-osx-arm64.zip`（Arc 跨平台包，命令生成）
    - `manifest-wpf-<channel>.json`、`manifest-arc-<channel>.json`（签名清单）
-3. 客户端配置 `githubRepo` 后，「帮助 → 检查更新」与启动静默检查都走 `latest/download/`，不调用
+3. 客户端默认即跟随内置 `githubRepo`（也可用 `updates.json` 覆盖），「帮助 → 检查更新」与启动静默检查都走 `latest/download/`，不调用
    `api.github.com`，因此没有 403 限流；清单验签、包 SHA-256、zip-slip 校验与之前完全一致。
 4. GitHub 的 `latest` 只返回正式 Release；beta 通道请显式配置 `manifestUrl` 指向对应清单。
 5. 私有仓库的 Release 下载需要令牌，本版不支持——开源仓库可直接用。

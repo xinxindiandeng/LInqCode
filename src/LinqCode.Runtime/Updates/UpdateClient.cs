@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Text.Json;
 using LinqCode.Abstractions.Net;
@@ -23,7 +24,10 @@ public sealed record UpdateOptions(
     /// <summary>GitHub 仓库坐标的环境变量名；<c>updates.json</c> 里同名字段优先。</summary>
     public const string GitHubRepoVariable = "LINQCODE_GITHUB_REPO";
 
-    /// <summary>默认配置：更新源留空，公钥随程序分发，版本目录放本地应用数据。</summary>
+    /// <summary>内置更新源：未额外配置时直接跟随本仓库的最新正式 Release，用户无需建 updates.json。</summary>
+    public const string DefaultGitHubRepo = "xinxindiandeng/LInqCode";
+
+    /// <summary>默认配置：更新源指向内置 GitHub 仓库，公钥随程序分发，版本目录放本地应用数据。</summary>
     public static UpdateOptions Default(string baseDirectory, string? appDataRoot = null) => new(
         ManifestUrl: string.Empty,
         Channel: UpdateManifestReader.StableChannel,
@@ -32,14 +36,15 @@ public sealed record UpdateOptions(
             appDataRoot ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "LinqCode",
             "updates"),
-        GitHubRepo: string.Empty);
+        GitHubRepo: DefaultGitHubRepo);
 
     /// <summary>
     /// 读取 <c>updates.json</c>；文件缺失或损坏时退回默认配置（并保留原因）。
+    /// 未做任何配置时默认跟随 <see cref="DefaultGitHubRepo"/>，开箱即能检查更新。
     /// </summary>
     /// <param name="frontend">清单资产前缀：<c>wpf</c> / <c>arc</c>，两个前端各有一份带签名的清单。</param>
     /// <remarks>
-    /// 只配 <c>githubRepo</c> 时，清单地址固定为
+    /// 坐标优先级：<c>updates.json</c> &gt; 环境变量 &gt; 内置仓库。清单地址固定为
     /// <c>https://github.com/{owner}/{repo}/releases/latest/download/manifest-{frontend}-{channel}.json</c>：
     /// GitHub 的 <c>latest/download</c> 永远指向最新正式 Release，客户端无需调用 API，
     /// 也就没有 403 限流；清单本身仍走既有 ECDSA 验签，信任链不变。
@@ -54,12 +59,14 @@ public sealed record UpdateOptions(
         error = null;
         var options = Default(baseDirectory, appDataRoot);
         var path = Path.Combine(baseDirectory, "updates.json");
+        string? fileRepo = null;
         if (File.Exists(path))
         {
             try
             {
                 using var document = JsonDocument.Parse(File.ReadAllText(path));
                 var root = document.RootElement;
+                fileRepo = ReadString(root, "githubRepo");
                 options = options with
                 {
                     ManifestUrl = ReadString(root, "manifestUrl") ?? options.ManifestUrl,
@@ -70,7 +77,7 @@ public sealed record UpdateOptions(
                     InstallRoot = ReadString(root, "installRoot") is { Length: > 0 } rootDirectory
                         ? Path.GetFullPath(rootDirectory, baseDirectory)
                         : options.InstallRoot,
-                    GitHubRepo = ReadString(root, "githubRepo") ?? options.GitHubRepo,
+                    GitHubRepo = fileRepo ?? options.GitHubRepo,
                 };
             }
             catch (Exception ex) when (ex is JsonException or IOException or ArgumentException)
@@ -80,10 +87,8 @@ public sealed record UpdateOptions(
             }
         }
 
-        // 环境变量只是兜底：配置文件里写了坐标就以文件为准。
-        var repo = string.IsNullOrWhiteSpace(options.GitHubRepo)
-            ? Environment.GetEnvironmentVariable(GitHubRepoVariable)
-            : options.GitHubRepo;
+        // 坐标优先级：updates.json > 环境变量 > 内置仓库。文件里写了非法坐标就报错，不静默回退。
+        var repo = fileRepo ?? Environment.GetEnvironmentVariable(GitHubRepoVariable) ?? options.GitHubRepo;
         repo = (repo ?? string.Empty).Trim();
         if (repo.Length > 0 && !IsValidRepo(repo))
         {
@@ -189,7 +194,7 @@ public sealed class UpdateClient : IUpdateService
         if (!Uri.TryCreate(_options.ManifestUrl, UriKind.Absolute, out var manifestUri)
             || manifestUri.Scheme != Uri.UriSchemeHttps)
         {
-            steps.Add("配置：未设置更新源（在 updates.json 配置 manifestUrl 或 githubRepo，或设置环境变量 LINQCODE_GITHUB_REPO）。");
+            steps.Add("配置：更新源不可用（默认跟随 GitHub 仓库；如需覆盖，在 updates.json 配置 manifestUrl/githubRepo 或设置环境变量 LINQCODE_GITHUB_REPO）。");
             return Fail(steps);
         }
 
@@ -211,7 +216,7 @@ public sealed class UpdateClient : IUpdateService
         }
         catch (Exception ex) when (IsTransportFailure(ex))
         {
-            steps.Add($"读取清单：失败，{ex.Message}");
+            steps.Add($"读取清单：失败，{Describe(ex)}");
             return Fail(steps);
         }
 
@@ -285,7 +290,7 @@ public sealed class UpdateClient : IUpdateService
         }
         catch (Exception ex) when (IsTransportFailure(ex) || ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            steps.Add($"下载/暂存：失败，{ex.Message}");
+            steps.Add($"下载/暂存：失败，{Describe(ex)}");
             return Fail(steps, manifest);
         }
     }
@@ -296,7 +301,11 @@ public sealed class UpdateClient : IUpdateService
     private async Task<string> GetStringAsync(Uri uri, long maxBytes, CancellationToken cancellationToken)
     {
         using var response = await SendAsync(uri, cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new UpdateException(DescribeStatus(response.StatusCode, "更新清单"));
+        }
+
         if (response.Content.Headers.ContentLength is { } length && length > maxBytes)
         {
             throw new InvalidDataException($"响应体过大（{length} 字节）。");
@@ -310,7 +319,11 @@ public sealed class UpdateClient : IUpdateService
     private async Task DownloadToFileAsync(Uri uri, string path, long maxBytes, CancellationToken cancellationToken)
     {
         using var response = await SendAsync(uri, cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new UpdateException(DescribeStatus(response.StatusCode, "安装包"));
+        }
+
         if (response.Content.Headers.ContentLength is { } length && length > maxBytes)
         {
             throw new InvalidDataException($"安装包过大（{length} 字节）。");
@@ -354,30 +367,51 @@ public sealed class UpdateClient : IUpdateService
             return response;
         }
 
-        throw new HttpRequestException("重定向次数过多。");
+        throw new UpdateException("重定向次数过多。");
     }
 
     private static async Task EnsurePublicAsync(Uri uri, CancellationToken cancellationToken)
     {
         if (uri.Scheme != Uri.UriSchemeHttps)
         {
-            throw new HttpRequestException("更新只允许 https 地址。");
+            throw new UpdateException("更新只允许 https 地址。");
         }
 
         if (PublicEndpoint.IsBlockedHostName(uri.Host))
         {
-            throw new HttpRequestException("更新地址不允许指向本机或元数据服务。");
+            throw new UpdateException("更新地址不允许指向本机或元数据服务。");
         }
 
         var addresses = await Dns.GetHostAddressesAsync(uri.DnsSafeHost, cancellationToken).ConfigureAwait(false);
         if (addresses.Length == 0 || addresses.Any(PublicEndpoint.IsBlockedAddress))
         {
-            throw new HttpRequestException("更新地址解析到非公网地址。");
+            throw new UpdateException("更新地址解析到非公网地址。");
         }
     }
 
+    /// <summary>把底层异常翻译成一句能看懂的中文，避免把 <c>Response status code</c> 之类的英文原样丢给用户。</summary>
+    private static string Describe(Exception exception) => exception switch
+    {
+        UpdateException => exception.Message,
+        HttpRequestException => "网络连接失败，请检查网络或代理设置（HTTPS_PROXY）。",
+        TaskCanceledException => "连接超时，请稍后重试。",
+        SocketException => "无法解析更新服务器地址，请检查网络或 DNS 设置。",
+        JsonException => "更新清单不是有效的 JSON。",
+        _ => exception.Message,
+    };
+
+    /// <summary>HTTP 非 2xx 的中文说明；<paramref name="what"/> 用来区分清单与安装包。</summary>
+    private static string DescribeStatus(HttpStatusCode status, string what) => (int)status switch
+    {
+        404 => $"服务器返回 404：找不到{what}（可能尚未发布正式版本，或仓库名/通道配置不正确）。",
+        401 => $"服务器返回 401：没有权限访问{what}。",
+        403 => $"服务器返回 403：访问被拒绝（可能是代理或防火墙拦截，或 GitHub 触发限流）。",
+        >= 500 => $"服务器返回 {(int)status}：更新服务器暂时不可用，请稍后重试。",
+        _ => $"服务器返回 {(int)status}：无法获取{what}。",
+    };
+
     private static bool IsTransportFailure(Exception exception) =>
-        exception is HttpRequestException or TaskCanceledException or JsonException;
+        exception is UpdateException or HttpRequestException or TaskCanceledException or SocketException or JsonException;
 
     private static string ResolveVersion()
     {
@@ -400,3 +434,6 @@ public sealed class UpdateClient : IUpdateService
         }
     }
 }
+
+/// <summary>更新链路上自己产生的异常：<see cref="Exception.Message"/> 本身就是给用户看的中文。</summary>
+internal sealed class UpdateException(string message) : Exception(message);

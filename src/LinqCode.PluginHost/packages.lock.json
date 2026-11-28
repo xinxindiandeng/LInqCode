@@ -117,7 +117,6 @@
           "Newtonsoft.Json": "13.0.4"
         }
       }
-    },
-    "net10.0/osx-arm64": {}
+    }
   }
 }

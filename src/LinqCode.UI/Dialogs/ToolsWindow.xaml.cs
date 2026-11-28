@@ -219,7 +219,7 @@ public partial class ToolsWindow : Window
         }
         catch (Exception ex)
         {
-            UpdateStepsText.Text = ex.Message;
+            UpdateStepsText.Text = T("Tools.Update.Failed", "检查更新失败：") + ex.Message;
         }
         finally
         {

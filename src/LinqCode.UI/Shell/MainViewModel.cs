@@ -218,7 +218,7 @@ public sealed partial class MainViewModel : ObservableObject, IQueryRunHost, IRe
         _explorer.Refresh();
         NewQuery();
 
-        // 设置里勾了「启动时检查更新」：只读清单、不下载；没配置更新源时 CheckAsync 直接报告不可用，静默即可。
+        // 设置里勾了「启动时检查更新」：只读清单、不下载；更新源无效或断网时 CheckAsync 报告不可用，静默即可。
         if (_updateService is not null && _preferences.CheckOnStart)
         {
             _ = CheckUpdatesOnStartAsync();
