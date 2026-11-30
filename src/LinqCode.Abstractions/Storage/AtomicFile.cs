@@ -52,9 +52,16 @@ public static class AtomicFile
     }
 
     /// <summary>
-    /// 异步原子写。临时名本身带 GUID，多进程写同一路径也不会互相覆盖，
-    /// 因此这里不再取桶锁 —— 锁只是减少 Move 的重试次数，为它把 await 挡在锁外不值得。
+    /// 异步原子写。临时名本身带 GUID，所以「写临时文件」这一步可以完全并发；
+    /// 桶锁只包住最后的 <c>Move</c> —— 那一段是排他的。
     /// </summary>
+    /// <remarks>
+    /// 之前这里刻意不取桶锁，理由是「锁只是减少 Move 的重试次数」。这个判断在**多进程**下成立，
+    /// 在**同进程多写者**下不成立：进程内的写者没有进程边界帮着排队，会互相把重试预算耗光。
+    /// CI 上的实测是 8 个并发写者把 10 次退避（约 450 ms）跑满后仍抛
+    /// <see cref="UnauthorizedAccessException"/>（本地快盘 + 少核调度时恰好不出现，所以一直是隐性抖动）。
+    /// 锁内没有 await，不会被同步上下文挡住，与同步版 <see cref="WriteAllText"/> 的口径也就一致了。
+    /// </remarks>
     public static async Task WriteAllTextAsync(
         string path,
         string content,
@@ -68,7 +75,10 @@ public static class AtomicFile
         try
         {
             await File.WriteAllTextAsync(temp, content, cancellationToken).ConfigureAwait(false);
-            MoveWithRetry(temp, fullPath);
+            lock (LockFor(fullPath))
+            {
+                MoveWithRetry(temp, fullPath);
+            }
         }
         finally
         {
