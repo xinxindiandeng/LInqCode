@@ -111,8 +111,9 @@ public sealed record ArcStartupOptions
 /// 与插件（<see cref="LinqCode.PluginHost"/>）；往上只暴露本层的类型，界面不认识插件宿主。
 /// </para>
 /// </remarks>
-public static class ArcComposition
+public static partial class ArcComposition
 {
+    // 组合根：把内核、驱动、AI、插件、更新按生命周期登记进容器。这是 Arc 唯一的 new 的地方。
     public static ServiceProvider Create(ArcStartupOptions? options = null)
     {
         options ??= new ArcStartupOptions();
@@ -289,37 +290,5 @@ public static class ArcComposition
         {
             ValidateOnBuild = true,
         });
-    }
-
-    /// <summary>把服务层的小接口桥到插件宿主的剪贴板契约：只有这一个类知道两者的对应关系。</summary>
-    private sealed class ClipboardBridge(Plugins.IArcClipboard inner) : IPluginClipboardBackend
-    {
-        public string? GetText() => inner.GetText();
-
-        public void SetText(string text) => inner.SetText(text);
-    }
-
-    /// <summary>插件根：应用数据目录与程序目录各一个，与 WPF 版同构，便于同一个插件包两边都能用。</summary>
-    private static PluginHostOptions CreatePluginOptions(IPlatformServices platform, ArcStartupOptions options)
-    {
-        var roaming = platform.Paths.RoamingAppData;
-        var stateRoot = Path.Combine(roaming, "arc", "plugin-state");
-        var dataRoot = Path.Combine(roaming, "arc", "plugin-data");
-        Directory.CreateDirectory(stateRoot);
-        Directory.CreateDirectory(dataRoot);
-
-        return new PluginHostOptions
-        {
-            PluginRoots =
-            [
-                Path.Combine(roaming, "plugins"),
-                Path.Combine(AppContext.BaseDirectory, "plugins"),
-            ],
-            DataRoot = dataRoot,
-            StateRoot = stateRoot,
-            Enabled = options.PluginsEnabled,
-            // 新前端没有配置界面，权限一律走「需要确认」的保守默认，等接了审批对话框再放开。
-            RequirePermissionConfirm = true,
-        };
     }
 }
