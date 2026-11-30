@@ -186,6 +186,55 @@ public sealed class NuGetTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_dir, "escape.txt")));
     }
 
+    /// <summary>
+    /// 压缩炸弹：单个条目解压后 70 MB，超过 64 MB 的单条上限，必须拒绝而不是把磁盘写满。
+    /// </summary>
+    /// <remarks>
+    /// 用全零内容流式写入，压缩后只有几十 KB，构建这个包本身不占内存也不费时。
+    /// 断言「拒绝」还不够——得断言缓存目录没被创建，否则「先写 64 MB 再报错」也会绿。
+    /// </remarks>
+    [Fact]
+    public void CacheRejectsEntryExceedingPerEntryLimit()
+    {
+        var cache = new NuGetCache(Path.Combine(_dir, "cache"));
+        var package = new PackageRef("Bomb.Pkg", "1.0.0");
+        var nupkg = CreateZeroFilledPackage("Bomb.Pkg", "1.0.0",
+            [("lib/net10.0/bomb.dll", 70L * 1024 * 1024)]);
+
+        var exception = Assert.Throws<InvalidDataException>(() => cache.Put(package, nupkg));
+
+        Assert.Contains("过大", exception.Message, StringComparison.Ordinal);
+        Assert.False(cache.TryGet(package, out _));
+        Assert.False(Directory.Exists(cache.GetPackageDirectory(package)));
+    }
+
+    /// <summary>
+    /// 总量上限：单条都不超 64 MB，但 9 条加起来 576 MB，超过 512 MB 的总量上限。
+    /// </summary>
+    [Fact]
+    public void CacheRejectsArchiveExceedingTotalLimit()
+    {
+        var cache = new NuGetCache(Path.Combine(_dir, "cache"));
+        var package = new PackageRef("Bomb.Total", "1.0.0");
+        var nupkg = CreateZeroFilledPackage(
+            "Bomb.Total",
+            "1.0.0",
+            [("lib/net10.0/a.dll", 64L * 1024 * 1024),
+             ("lib/net10.0/b.dll", 64L * 1024 * 1024),
+             ("lib/net10.0/c.dll", 64L * 1024 * 1024),
+             ("lib/net10.0/d.dll", 64L * 1024 * 1024),
+             ("lib/net10.0/e.dll", 64L * 1024 * 1024),
+             ("lib/net10.0/f.dll", 64L * 1024 * 1024),
+             ("lib/net10.0/g.dll", 64L * 1024 * 1024),
+             ("lib/net10.0/h.dll", 64L * 1024 * 1024),
+             ("lib/net10.0/i.dll", 64L * 1024 * 1024)]);
+
+        var exception = Assert.Throws<InvalidDataException>(() => cache.Put(package, nupkg));
+
+        Assert.Contains("总量", exception.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(cache.GetPackageDirectory(package)));
+    }
+
     [Fact]
     public void CacheRoundTripsPackageDirectory()
     {
@@ -335,6 +384,42 @@ public sealed class NuGetTests : IDisposable
         }
 
         return stream.ToArray();
+    }
+
+    /// <summary>
+    /// 造一个内容全零的大包，用来验证解压上限。
+    /// </summary>
+    /// <remarks>
+    /// 全零在 Deflate 下压缩比极高：「解压后 70 MB」的包本身只有几十 KB。
+    /// 写入按 80 KB 分块流式进行，构建过程不会把 70 MB 放进内存（否则测试自己就成了资源问题）。
+    /// <c>using</c> 必须用块作用域而不是 <c>using var</c>：后者要等方法返回才 Dispose，
+    /// 那时文件还没 flush 完，调用方拿到的会是个截断的包。
+    /// </remarks>
+    private string CreateZeroFilledPackage(string id, string version, params (string Path, long Size)[] entries)
+    {
+        var path = Path.Combine(_dir, id + "." + version + ".nupkg");
+        using (var stream = File.Create(path))
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create))
+        {
+            var nuspec = archive.CreateEntry(id + ".nuspec");
+            using (var writer = new StreamWriter(nuspec.Open()))
+            {
+                writer.Write($"<package><metadata><id>{id}</id><version>{version}</version></metadata></package>");
+            }
+
+            var chunk = new byte[81920];
+            foreach (var (entryPath, size) in entries)
+            {
+                var entry = archive.CreateEntry(entryPath);
+                using var entryStream = entry.Open();
+                for (long written = 0; written < size; written += chunk.Length)
+                {
+                    entryStream.Write(chunk, 0, (int)Math.Min(chunk.Length, size - written));
+                }
+            }
+        }
+
+        return path;
     }
 
     private sealed class FakeNuGetHandler : HttpMessageHandler

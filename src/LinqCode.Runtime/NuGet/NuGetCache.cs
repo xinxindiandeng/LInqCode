@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.IO.Compression;
 using LinqCode.Abstractions.NuGet;
 
@@ -7,6 +8,12 @@ namespace LinqCode.Runtime.NuGet;
 public sealed class NuGetCache
 {
     private const string MarkerFileName = ".lp-complete";
+
+    /// <summary>单个条目解压后的上限。NuGet 包里最大的通常是 xml 文档或资源程序集，64 MB 已很宽松。</summary>
+    private const long MaxEntryBytes = 64L * 1024 * 1024;
+
+    /// <summary>整包解压后的总量上限。正常包在几十 MB 量级，512 MB 只拦压缩炸弹。</summary>
+    private const long MaxExtractedBytes = 512L * 1024 * 1024;
 
     private readonly string _root;
 
@@ -240,13 +247,38 @@ public sealed class NuGetCache
         using var archive = ZipFile.OpenRead(nupkgPath);
         var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
 
+        // 第一趟只读中央目录、不写盘。zip bomb 在目录里就声明几 GB，
+        // 这一轮能在落地任何字节之前拒掉；只靠「解压后看文件大小」等于先把磁盘写满再报错。
+        var files = new List<ZipArchiveEntry>(archive.Entries.Count);
+        long declared = 0;
         foreach (var entry in archive.Entries)
         {
-            if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'))
+            if (IsDirectoryEntry(entry))
             {
                 continue;
             }
 
+            if (entry.Length > MaxEntryBytes)
+            {
+                throw new InvalidDataException(
+                    $"包内条目过大：{entry.FullName}（{FormatBytes(entry.Length)}，上限 {FormatBytes(MaxEntryBytes)}）");
+            }
+
+            declared += entry.Length;
+            if (declared > MaxExtractedBytes)
+            {
+                throw new InvalidDataException(
+                    $"包解压后总量超过上限（{FormatBytes(MaxExtractedBytes)}），拒绝解压：{nupkgPath}");
+            }
+
+            files.Add(entry);
+        }
+
+        // 第二趟才写盘。中央目录里的 Length 可以伪造（声明 1 KB、实际吐 1 GB），
+        // 所以解压时按「实际读出的字节数」再限一次，超了立刻中止。
+        long written = 0;
+        foreach (var entry in files)
+        {
             var target = Path.GetFullPath(Path.Combine(destination, entry.FullName));
             if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
             {
@@ -254,9 +286,48 @@ public sealed class NuGetCache
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            entry.ExtractToFile(target, overwrite: true);
+            written += ExtractEntry(entry, target, MaxExtractedBytes - written);
         }
     }
+
+    /// <summary>解压单个条目并返回实际写出的字节数；超出上限时中止并抛异常。</summary>
+    private static long ExtractEntry(ZipArchiveEntry entry, string target, long remainingBudget)
+    {
+        using var source = entry.Open();
+        using var sink = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 81920);
+        var buffer = ArrayPool<byte>.Shared.Rent(81920);
+        try
+        {
+            long total = 0;
+            int read;
+            while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                total += read;
+                if (total > MaxEntryBytes || total > remainingBudget)
+                {
+                    throw new InvalidDataException(
+                        $"包内条目超出解压上限：{entry.FullName}（已写出 {FormatBytes(total)}）");
+                }
+
+                sink.Write(buffer, 0, read);
+            }
+
+            return total;
+        }
+        finally
+        {
+            // 池化缓冲必须还回去：一个包常有上千条目，每次新分配 80 KB 会造成大量 LOH 压力。
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    private static bool IsDirectoryEntry(ZipArchiveEntry entry) =>
+        entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\');
+
+    private static string FormatBytes(long bytes) =>
+        bytes >= 1024L * 1024 * 1024
+            ? $"{bytes / (1024d * 1024 * 1024):0.#} GB"
+            : $"{bytes / (1024d * 1024):0.#} MB";
 
     private static string SanitizeSegment(string segment)
     {
