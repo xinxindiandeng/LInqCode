@@ -1,3 +1,4 @@
+using LINQPad;
 using LinqCode.Arc.Services.Documents;
 using LinqCode.Runtime.QueryFiles;
 using Xunit;

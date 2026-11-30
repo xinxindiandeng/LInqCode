@@ -34,7 +34,7 @@ public static partial class WrapperGenerator
 
         if (header.IncludeUncapsulator)
         {
-            builder.AppendLine("using static LinqCode.Runtime.Results.DumpExtensions;");
+            builder.AppendLine("using static LINQPad.DumpExtensions;");
         }
 
         foreach (var item in header.Namespaces)

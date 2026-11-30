@@ -3,8 +3,9 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using LinqCode.Core.Charts;
 using LinqCode.Core.Results;
+using LinqCode.Runtime.Results;
 
-namespace LinqCode.Runtime.Results;
+namespace LINQPad;
 
 /// <summary>
 /// 脚本里的 <c>Util</c> 门面：参考实现把常用脚本 API 挂在 <c>Util</c> 上，

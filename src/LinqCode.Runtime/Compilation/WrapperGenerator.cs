@@ -41,6 +41,12 @@ public static partial class WrapperGenerator
         "System.Xml",
         "System.Xml.Linq",
         "System.Xml.XPath",
+        // 脚本 API 面。参考实现里这些类型全在 LINQPad 命名空间下，旧 .linq 文件几乎必然
+        // 写着 using LINQPad; —— 只有同名同形，那些文件才不用改一行就能编译。
+        // 类型实际定义在 src/LinqCode.Runtime/Script/ 下，命名空间就是 LINQPad。
+        "LINQPad",
+        // 结果侧仍然可见：.Chart() 是扩展方法（Extensions 只能从静态类所在命名空间引入），
+        // 而 Util 类本身已搬到 LINQPad，两边没有同名类型，不会出现 CS0104 二义。
         "LinqCode.Runtime.Results",
         // 图表：脚本里直接写 ChartKind.Bar 就能用，不必记住它住哪个命名空间。
         "LinqCode.Core.Charts",

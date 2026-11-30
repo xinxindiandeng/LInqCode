@@ -1,3 +1,4 @@
+using LINQPad;
 using LinqCode.Runtime.Inspection;
 using Xunit;
 

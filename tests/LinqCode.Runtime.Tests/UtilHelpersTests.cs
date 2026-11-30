@@ -1,3 +1,4 @@
+using LINQPad;
 using LinqCode.Abstractions.Results;
 using LinqCode.Core.Results;
 using LinqCode.Runtime.Results;

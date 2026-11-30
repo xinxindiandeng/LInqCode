@@ -1,3 +1,4 @@
+using LINQPad;
 using System.Data.Common;
 using LinqCode.Abstractions.Connections;
 using LinqCode.Abstractions.Execution;

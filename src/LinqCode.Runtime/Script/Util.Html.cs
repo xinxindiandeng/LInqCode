@@ -3,8 +3,9 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using LinqCode.Core.Charts;
 using LinqCode.Core.Results;
+using LinqCode.Runtime.Results;
 
-namespace LinqCode.Runtime.Results;
+namespace LINQPad;
 
 public static partial class Util
 {
