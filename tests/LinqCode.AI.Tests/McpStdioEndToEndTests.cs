@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using LinqCode.Abstractions.Ai;
 using LinqCode.AI;
 using LinqCode.AI.Approval;
@@ -21,6 +22,39 @@ namespace LinqCode.AI.Tests;
 public sealed class McpStdioEndToEndTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+
+    [Fact]
+    public async Task FakeServerProcessStartsAndStaysAlive()
+    {
+        // 前置检查：下面几条端到端失败时，第一个要排除的就是「子进程根本起不来」。
+        // 单独断言启动结果 + 退出码 + stderr，否则「一条工具都没拿到」很容易被读成
+        // 「MCP 协议不兼容」。Unix 上首次跑 AI.Tests 就是五条同时拿到空工具列表，
+        // 而失败信息里一点子进程的线索都没有。
+        var executable = FindFakeServer();
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo(executable)
+            {
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            },
+        };
+
+        Assert.True(process.Start(), $"子进程启动失败：{executable}");
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
+        await Task.Delay(TimeSpan.FromSeconds(2), timeout.Token);
+
+        if (process.HasExited)
+        {
+            Assert.Fail(
+                $"假服务器启动后立刻退出：exit={process.ExitCode}，"
+                + $"stderr={await stderr}，可执行文件={executable}");
+        }
+    }
 
     [Fact]
     public async Task LaunchApprovalThenHandshakeExposesPrefixedTools()
