@@ -19,6 +19,27 @@ public sealed class ConnectionNamingTests
     }
 
     [Fact]
+    public void SqliteAcceptsEitherPlatformsSeparator()
+    {
+        // 连接串是用户输入，可能来自另一台机器：Windows 写的路径在 Linux 上也要能取到文件名，
+        // 反过来同理。Path.GetFileNameWithoutExtension 只认当前平台的分隔符，
+        // Linux 上拿 "C:\data\sales.db" 会把整串当文件名（CI 的 linux-x64 job 就是这么红的）。
+        var windowsStyle = new ConnectionInfo
+        {
+            DriverId = KnownDrivers.Sqlite,
+            ConnectionString = @"Data Source=C:\data\sales.db",
+        };
+        var unixStyle = new ConnectionInfo
+        {
+            DriverId = KnownDrivers.Sqlite,
+            ConnectionString = "Data Source=/var/data/sales.db",
+        };
+
+        Assert.Equal("sales", ConnectionNaming.Suggest(windowsStyle));
+        Assert.Equal("sales", ConnectionNaming.Suggest(unixStyle));
+    }
+
+    [Fact]
     public void SqlServerTakesInitialCatalog()
     {
         var info = new ConnectionInfo

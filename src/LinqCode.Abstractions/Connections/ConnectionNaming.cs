@@ -24,7 +24,7 @@ public static class ConnectionNaming
         // SQLite 的「数据库名」就是文件名，和 LINQPad 里显示的一致。
         if (ConnectionSource.SqlitePath(info) is { } path)
         {
-            var fileName = Path.GetFileNameWithoutExtension(path);
+            var fileName = FileNameWithoutExtension(path);
             if (!string.IsNullOrWhiteSpace(fileName))
             {
                 return fileName;
@@ -56,5 +56,29 @@ public static class ConnectionNaming
         }
 
         return null;
+    }
+
+    /// <summary>按 <c>/</c> 与 <c>\</c> 两种分隔符取最后一段，再去掉扩展名。</summary>
+    /// <remarks>
+    /// 连接串是用户输入，可能来自另一台机器：在 Linux 上打开 Windows 写的
+    /// <c>Data Source=C:\data\sales.db</c> 也要能取到 <c>sales</c>。
+    /// <see cref="Path.GetFileNameWithoutExtension(string)"/> 只认当前平台的分隔符，
+    /// 在 Linux 上反斜杠不是分隔符，整串都会被当成文件名返回。
+    /// 这里刻意不用 <see cref="Path"/>：它判断不了「外来的」路径写法。
+    /// </remarks>
+    private static string? FileNameWithoutExtension(string path)
+    {
+        var text = path.Trim();
+        if (text.Length == 0)
+        {
+            return null;
+        }
+
+        var cut = text.LastIndexOfAny(['/', '\\']);
+        var name = cut >= 0 ? text[(cut + 1)..] : text;
+
+        // 前导点的隐藏文件（.gitignore）不该被剥成空串，所以要求点不在第 0 位。
+        var dot = name.LastIndexOf('.');
+        return dot > 0 ? name[..dot] : name;
     }
 }
