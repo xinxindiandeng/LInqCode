@@ -17,6 +17,7 @@ public static partial class WrapperGenerator
         var root = Parse(code);
         if (!TrySplitProgramMembers(
                 root,
+                usings,
                 sourcePath,
                 out var members,
                 out var namespaces,

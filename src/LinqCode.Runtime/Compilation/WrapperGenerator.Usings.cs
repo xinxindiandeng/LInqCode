@@ -1,5 +1,8 @@
 using System.Text;
 using LinqCode.Core.Queries;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace LinqCode.Runtime.Compilation;
 
@@ -51,4 +54,58 @@ public static partial class WrapperGenerator
 
         return builder.ToString();
     }
+
+    /// <summary>
+    /// 把脚本正文顶部的 <c>using</c> 指令追加到目标缓冲区，跳过已经由 <paramref name="alreadyEmitted"/> 给出的那些。
+    /// </summary>
+    /// <remarks>
+    /// 【为什么必须去重】旧 <c>.linq</c> 脚本第一行几乎必然是 <c>using LINQPad;</c>，
+    /// 而默认清单里已经有它。重复的 using 指令本身只是 CS0105 警告，
+    /// 但脚本编译把警告当错误（与本仓库其余编译一致），于是「最标准的那一行」反而让整段脚本编不过。
+    /// <para>
+    /// 键里连 <c>static</c> / <c>global</c> / 别名一起算：<c>using X;</c> 与 <c>using static X;</c>
+    /// 是两个不同的指令，不能互相吞掉。
+    /// </para>
+    /// </remarks>
+    internal static StringBuilder AppendUserUsings(
+        StringBuilder target,
+        IEnumerable<UsingDirectiveSyntax> directives,
+        string alreadyEmitted)
+    {
+        var emitted = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var line in alreadyEmitted.Split('\n'))
+        {
+            var text = line.Trim().TrimEnd('\r');
+            if (text.StartsWith("using ", StringComparison.Ordinal) && text.EndsWith(';'))
+            {
+                emitted.Add(KeyOf(text[6..^1]));
+            }
+        }
+
+        foreach (var directive in directives)
+        {
+            var text = directive.WithoutTrivia().ToFullString().Trim();
+            if (text.Length == 0)
+            {
+                continue;
+            }
+
+            var name = directive.Name?.ToString() ?? string.Empty;
+            var key = directive.Alias is null
+                ? KeyOf((directive.StaticKeyword.IsKind(SyntaxKind.StaticKeyword) ? "static " : string.Empty) + name)
+                : text;
+
+            if (!emitted.Add(key))
+            {
+                continue;
+            }
+
+            target.AppendLine(text);
+        }
+
+        return target;
+    }
+
+    private static string KeyOf(string text) =>
+        string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 }

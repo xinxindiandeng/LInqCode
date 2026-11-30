@@ -87,12 +87,8 @@ public static partial class WrapperGenerator
         var body = new StringBuilder();
         var members = new StringBuilder();
         var fileTypes = new StringBuilder();
-        var userUsings = new StringBuilder();
         var flattenedMain = false;
-        foreach (var usingDirective in root.Usings)
-        {
-            userUsings.AppendLine(usingDirective.WithoutTrivia().ToFullString());
-        }
+        var userUsings = AppendUserUsings(new StringBuilder(), root.Usings, usings);
 
         foreach (var member in root.Members)
         {
@@ -165,6 +161,7 @@ public static partial class WrapperGenerator
 
     private static bool TrySplitProgramMembers(
         CompilationUnitSyntax root,
+        string usings,
         string sourcePath,
         out StringBuilder members,
         out StringBuilder namespaces,
@@ -185,10 +182,7 @@ public static partial class WrapperGenerator
             return false;
         }
 
-        foreach (var usingDirective in root.Usings)
-        {
-            userUsings.AppendLine(usingDirective.WithoutTrivia().ToFullString());
-        }
+        AppendUserUsings(userUsings, root.Usings, usings);
 
         foreach (var member in root.Members)
         {
