@@ -40,11 +40,16 @@ public sealed class HeaderReferencesTests
         var header = new QueryHeader();
         header.GacReferences.Add("Newtonsoft.Json, Version=13.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed");
 
-        var list = HeaderReferences.Compose(
-            header,
-            probePaths: [@"C:\dotnet\Shared\Newtonsoft.Json.dll", @"C:\dotnet\Shared\System.Web.dll"]);
+        // 探测路径按平台拼：实现用 Path.GetFileNameWithoutExtension 取简单名。
+        // 写死 "C:\dotnet\Shared\Newtonsoft.Json.dll" 在 Linux 上整串都会被当成文件名
+        // （'\' 在那边不是分隔符），于是简单名永远匹配不上，测试必红——而生产路径来自
+        // 文件系统枚举，一定是平台形态。错的只是测试的构造方式。
+        var hit = Path.Combine(AppContext.BaseDirectory, "Newtonsoft.Json.dll");
+        var miss = Path.Combine(AppContext.BaseDirectory, "System.Web.dll");
 
-        Assert.Equal([@"C:\dotnet\Shared\Newtonsoft.Json.dll"], list);
+        var list = HeaderReferences.Compose(header, probePaths: [hit, miss]);
+
+        Assert.Equal([hit], list);
     }
 
     [Fact]
@@ -53,7 +58,9 @@ public sealed class HeaderReferencesTests
         var header = new QueryHeader();
         header.GacReferences.Add("System.Web, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a");
 
-        var list = HeaderReferences.Compose(header, probePaths: [@"C:\dotnet\Shared\System.Runtime.dll"]);
+        var list = HeaderReferences.Compose(
+            header,
+            probePaths: [Path.Combine(AppContext.BaseDirectory, "System.Runtime.dll")]);
 
         // .NET Core 上没有 GAC：找不到就把全名留着，让「缺少引用」诊断指名到姓。
         Assert.Equal(["System.Web, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a"], list);
