@@ -67,7 +67,7 @@ internal sealed partial class QueryFileCoordinator
 
         try
         {
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+            Process.Start(CreateExplorerStartInfo($"/select,{Quote(path)}"));
         }
         catch (Exception ex)
         {
@@ -83,11 +83,41 @@ internal sealed partial class QueryFileCoordinator
                 Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
                 "LINQPad Scripts");
             Directory.CreateDirectory(path);
-            Process.Start(new ProcessStartInfo("explorer.exe", path) { UseShellExecute = true });
+            // 必须带引号：MyDocuments 被重定向到「C:\Users\John Smith\Documents」这类含空格的路径时，
+            // 不带引号 explorer 只会打开第一个词（目录打不开，且不报错）。
+            Process.Start(CreateExplorerStartInfo(Quote(path)));
         }
         catch (Exception ex)
         {
             _services.Reporter.Report(ex, "OpenScriptsFolder");
         }
+    }
+
+    /// <summary>
+    /// 构造 explorer 的启动参数。
+    /// </summary>
+    /// <remarks>
+    /// 这里**不能**用 <see cref="ProcessStartInfo.ArgumentList"/>，虽然它是全仓其他地方的统一做法：
+    /// <c>UseShellExecute = true</c> 时 .NET 走 <c>ShellExecuteEx</c>，只读
+    /// <see cref="ProcessStartInfo.Arguments"/> 字符串，<c>ArgumentList</c> 根本不参与，
+    /// 结果是参数被静默丢掉（实测：加了 ArgumentList 后 <c>Arguments</c> 仍为空串，
+    /// explorer 会退化成打开「文档」而不是定位到文件）。而改成 <c>UseShellExecute = false</c>
+    /// 又要求 explorer.exe 必须在 PATH 里能直接找到，比走 shell 解析脆弱。
+    /// <para>
+    /// 因此只能在字符串层面防守：<see cref="Quote"/> 拒绝含引号的路径。NTFS 本身禁止
+    /// 文件名出现 <c>"</c>，这条校验是把「万一」变成可见失败，而不是把参数注入留给 shell。
+    /// </para>
+    /// </remarks>
+    private static ProcessStartInfo CreateExplorerStartInfo(string arguments) =>
+        new("explorer.exe", arguments) { UseShellExecute = true };
+
+    private static string Quote(string path)
+    {
+        if (path.Contains('"'))
+        {
+            throw new InvalidOperationException($"路径包含引号，拒绝传给 explorer：{path}");
+        }
+
+        return "\"" + path + "\"";
     }
 }
