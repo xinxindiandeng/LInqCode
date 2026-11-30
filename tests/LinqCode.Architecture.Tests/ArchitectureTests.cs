@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using LinqCode.PluginHost.Loading;
 using Xunit;
@@ -281,6 +282,107 @@ public sealed class ArchitectureTests
         }
 
         Assert.True(offenders.Count == 0, "服务层出现了平台专有调用：\n" + string.Join("\n", offenders));
+    }
+
+    /// <summary>
+    /// <c>async void</c> 只允许出现在「事件处理器」与 <c>ICommand.Execute</c> 上。
+    /// </summary>
+    /// <remarks>
+    /// 这两种是签名逼出来的：WPF/Avalonia 的委托类型返回 void，<c>ICommand.Execute</c> 也是 void。
+    /// 其余场合用 <c>async void</c> 意味着调用方拿不到 Task（无法 await、无法知道何时结束），
+    /// 异常只能掉进全局兜底；这条测试就是拦住「顺手写个 async void 省事」。
+    /// 允许清单里的 4 处是已登记、尚未改签名的存量，改完请把它们删掉。
+    /// </remarks>
+    [Fact]
+    public void AsyncVoidIsOnlyUsedForEventHandlersAndCommandExecute()
+    {
+        (string File, string Name)[] knownDebt =
+        [
+            ("src/LinqCode.Arc/Shell/MainWindow.ToolsMenu.cs", "OpenSettings"),
+            ("src/LinqCode.UI/Results/ResultsView.Panels.cs", "MaybeLoadInspection"),
+            ("src/LinqCode.UI/Results/ResultsView.Rendering.cs", "ApplyNestingLevelAsync"),
+            ("src/LinqCode.UI/Results/ResultsView.Scroll.cs", "ExecuteScrollScript"),
+        ];
+
+        var signature = new Regex(
+            @"\basync\s+void\s+(?<name>[A-Za-z_]\w*)\s*\(",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        var offenders = new List<string>();
+        var total = 0;
+        foreach (var (file, line, text) in ReadCodeLines("src"))
+        {
+            var match = signature.Match(text);
+            if (!match.Success)
+            {
+                continue;
+            }
+
+            total++;
+            var name = match.Groups["name"].Value;
+            var normalized = file.Replace('\\', '/');
+
+            // On*：事件处理器（含 OnClosing / OnLoaded 这类 override）。
+            if (name.StartsWith("On", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            // ICommand.Execute：接口签名是 void，改不了。
+            if (name == "Execute" && normalized.EndsWith("RelayCommand.cs", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (knownDebt.Contains((normalized, name)))
+            {
+                continue;
+            }
+
+            offenders.Add($"{normalized}:{line} async void {name}(...)");
+        }
+
+        Assert.True(
+            offenders.Count == 0,
+            "async void 只允许用于事件处理器与 ICommand.Execute，其余地方调用方拿不到 Task：\n"
+            + string.Join("\n", offenders));
+
+        // 只做「正则没失效」的下限观察，不写死具体条数：切片和重构会让它变，写死只会制造假红。
+        Assert.True(total >= 100, $"async void 命中数只有 {total}，扫描规则可能已经失效。");
+    }
+
+    /// <summary>
+    /// 两端都必须装齐进程级兜底：<c>async void</c> 的异常最终靠这三处接住。
+    /// </summary>
+    /// <remarks>
+    /// 缺一处就是一条静默路径：没有 <c>TaskScheduler.UnobservedTaskException</c>，
+    /// 被丢弃的 Task 异常要等 GC 才报甚至不报；没有 <c>AppDomain</c>，
+    /// 跑在线程池上的续体抛错会直接终结进程。WPF 侧三处分别落在 CrashGuard 与 App，
+    /// Avalonia 侧集中在 ArcExceptionLog。
+    /// </remarks>
+    [Fact]
+    public void BothFrontendsInstallProcessLevelFallbacks()
+    {
+        var crashGuard = ReadText("src/LinqCode.Diagnostics/ErrorReporting/CrashGuard.cs");
+        Assert.Contains("AppDomain.CurrentDomain.UnhandledException", crashGuard, StringComparison.Ordinal);
+        Assert.Contains("TaskScheduler.UnobservedTaskException", crashGuard, StringComparison.Ordinal);
+        Assert.Contains("e.SetObserved()", crashGuard, StringComparison.Ordinal);
+
+        var wpf = ReadText("src/LinqCode.App/App.xaml.cs");
+        Assert.Contains("CrashGuard.Install", wpf, StringComparison.Ordinal);
+        Assert.Contains("DispatcherUnhandledException += OnDispatcherUnhandledException", wpf, StringComparison.Ordinal);
+
+        var arc = ReadText("src/LinqCode.Arc/Diagnostics/ArcExceptionLog.cs");
+        Assert.Contains("AppDomain.CurrentDomain.UnhandledException", arc, StringComparison.Ordinal);
+        Assert.Contains("TaskScheduler.UnobservedTaskException", arc, StringComparison.Ordinal);
+        Assert.Contains("Dispatcher.UIThread.UnhandledException", arc, StringComparison.Ordinal);
+    }
+
+    private static string ReadText(string relativePath)
+    {
+        var path = Path.Combine(RepositoryRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
+        Assert.True(File.Exists(path), $"找不到文件：{path}");
+        return File.ReadAllText(path);
     }
 
     private static string? ReadTargetFramework(string relativePath)
