@@ -187,7 +187,7 @@ osx zip 内的 `__MACOSX/._*` 资源叉在解压阶段过滤。
 | 任务 | 平台 | 覆盖 |
 |---|---|---|
 | 构建 + 全量测试 | `windows-latest` | 整套解决方案（含 WPF / Arc 界面测试），1688 例 |
-| 构建 + 测试 + 打包 | `ubuntu-latest`（linux-x64） / `macos-14`（osx-arm64） | 8 个跨平台测试工程 + Arc 打包静态门禁 |
+| 构建 + 测试 + 打包 | `ubuntu-latest`（linux-x64） / `macos-15`（osx-arm64） | 8 个跨平台测试工程 + Arc 打包静态门禁 |
 
 设计取舍：
 

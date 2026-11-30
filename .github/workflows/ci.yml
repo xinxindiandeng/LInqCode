@@ -88,7 +88,11 @@ jobs:
         include:
           - os: ubuntu-latest
             rid: linux-x64
-          - os: macos-14
+          # macos-14 镜像已于 2026-11-02 退役（GitHub changelog 2026-10-01）。
+          # 用旧标签的 job 会在第一步之前就被判 cancelled，注释是
+          # "The configuration 'macos-14-arm64-us-default' is not supported"——
+          # 看起来像代码挂，其实是标签不存在。官方给的 arm64 替代品是 macos-15。
+          - os: macos-15
             rid: osx-arm64
     steps:
       - uses: actions/checkout@v4
