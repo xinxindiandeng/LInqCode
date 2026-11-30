@@ -103,7 +103,12 @@ internal sealed class ProcessPluginSession : IAsyncDisposable
         }
 
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        var pipeName = ProtocolConstants.PipePrefix + "plugin-" + Guid.NewGuid().ToString("N");
+        // 名字必须短：Unix 上它会落成 $TMPDIR/CoreFxPipe_<name> 的 socket 文件，
+        // 而 sun_path 只容 104 字节。macOS 的 TMPDIR（/var/folders/xx/xxxxxxxx/T/）比
+        // Linux 的 /tmp 长约 40 字符，原本 32 字符的 GUID 正好把总长顶到 105 —— Linux 绿、
+        // macOS 全红。8 字节随机（16 hex）对「同机并发的几个插件会话」已经够用。
+        var pipeName = ProtocolConstants.PipePrefix + "plugin-"
+            + Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
         _server = PluginRpcConnection.CreateServerStream(pipeName);
 
         try
