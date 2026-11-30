@@ -109,7 +109,7 @@ public sealed class FileAiSkillCatalog : IAiSkillCatalog
         }
 
         var directory = Path.Combine(RootDirectory, skillId);
-        if (!Directory.Exists(directory) || !IsUnderRoot(RootDirectory, directory))
+        if (!Directory.Exists(directory) || !PathSafety.IsUnderRoot(RootDirectory, directory))
         {
             return Task.FromResult<string?>(null);
         }
@@ -122,7 +122,7 @@ public sealed class FileAiSkillCatalog : IAiSkillCatalog
 
         var promptFile = string.IsNullOrWhiteSpace(manifest.Prompt) ? "SKILL.md" : manifest.Prompt;
         var path = Path.GetFullPath(Path.Combine(directory, promptFile));
-        if (!IsUnderRoot(directory, path) || !File.Exists(path) || PathSafety.IsReparsePoint(path))
+        if (!PathSafety.IsUnderRoot(directory, path) || !File.Exists(path) || PathSafety.IsReparsePoint(path))
         {
             return Task.FromResult<string?>(null);
         }
@@ -182,7 +182,7 @@ public sealed class FileAiSkillCatalog : IAiSkillCatalog
 
             var promptFile = string.IsNullOrWhiteSpace(manifest.Prompt) ? "SKILL.md" : manifest.Prompt;
             var promptPath = Path.GetFullPath(Path.Combine(directory, promptFile));
-            var error = !IsUnderRoot(directory, promptPath)
+            var error = !PathSafety.IsUnderRoot(directory, promptPath)
                 ? "prompt 路径越界。"
                 : !File.Exists(promptPath)
                     ? "prompt 文件不存在。"
@@ -256,15 +256,6 @@ public sealed class FileAiSkillCatalog : IAiSkillCatalog
         id.Length <= 64 &&
         id.All(character =>
             char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.');
-
-    private static bool IsUnderRoot(string root, string path)
-    {
-        var fullRoot = Path.GetFullPath(root).TrimEnd(
-            Path.DirectorySeparatorChar,
-            Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        var fullPath = Path.GetFullPath(path);
-        return fullPath.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase);
-    }
 
     private sealed record BuiltinSkill(
         string Id,

@@ -90,11 +90,11 @@ public sealed class FileAiMemoryStore : IAiMemoryStore, IDisposable
         }
 
         var path = Resolve(name);
-        await _writeGate.WaitAsync(cancellationToken);
+        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var existing = File.Exists(path)
-                ? await AtomicFile.ReadAllTextAsync(path, cancellationToken)
+                ? await AtomicFile.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false)
                 : string.Empty;
             var updated = append && existing.Length > 0
                 ? existing.TrimEnd() + Environment.NewLine + Environment.NewLine + content.Trim()
@@ -110,7 +110,7 @@ public sealed class FileAiMemoryStore : IAiMemoryStore, IDisposable
                 File.Copy(path, path + ".bak", overwrite: true);
             }
 
-            await AtomicFile.WriteAllTextAsync(path, updated, cancellationToken);
+            await AtomicFile.WriteAllTextAsync(path, updated, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -126,13 +126,13 @@ public sealed class FileAiMemoryStore : IAiMemoryStore, IDisposable
             throw new FileNotFoundException("记忆文件不存在。", name);
         }
 
-        await _writeGate.WaitAsync(cancellationToken);
+        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             await AtomicFile.WriteAllTextAsync(
                 _activePath,
                 JsonSerializer.Serialize(new MemoryState(NormalizeName(name))),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -149,7 +149,7 @@ public sealed class FileAiMemoryStore : IAiMemoryStore, IDisposable
         }
 
         var path = Resolve(name);
-        await _writeGate.WaitAsync(cancellationToken);
+        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (File.Exists(path))
@@ -202,7 +202,7 @@ public sealed class FileAiMemoryStore : IAiMemoryStore, IDisposable
     {
         var normalized = NormalizeName(name);
         var path = Path.GetFullPath(Path.Combine(RootDirectory, normalized + ".md"));
-        if (!IsUnderRoot(RootDirectory, path))
+        if (!PathSafety.IsUnderRoot(RootDirectory, path))
         {
             throw new InvalidOperationException("记忆路径越界。");
         }
@@ -236,15 +236,6 @@ public sealed class FileAiMemoryStore : IAiMemoryStore, IDisposable
         name.Length <= 64 &&
         name.All(character =>
             char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-');
-
-    private static bool IsUnderRoot(string root, string path)
-    {
-        var fullRoot = Path.GetFullPath(root).TrimEnd(
-            Path.DirectorySeparatorChar,
-            Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        var fullPath = Path.GetFullPath(path);
-        return fullPath.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase);
-    }
 
     public void Dispose() => _writeGate.Dispose();
 

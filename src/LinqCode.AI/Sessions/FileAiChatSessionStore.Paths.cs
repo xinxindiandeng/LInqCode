@@ -14,7 +14,7 @@ public sealed partial class FileAiChatSessionStore : IAiChatSessionStore, IDispo
         string expectedId,
         CancellationToken cancellationToken)
     {
-        var json = await AtomicFile.ReadAllTextAsync(path, cancellationToken);
+        var json = await AtomicFile.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
         var session = JsonSerializer.Deserialize<AiChatSession>(json, JsonOptions);
         if (session is null ||
             !string.Equals(session.Id, expectedId, StringComparison.OrdinalIgnoreCase))
@@ -28,19 +28,11 @@ public sealed partial class FileAiChatSessionStore : IAiChatSessionStore, IDispo
     private string Resolve(string id)
     {
         var path = Path.GetFullPath(Path.Combine(RootDirectory, id + ".json"));
-        if (!IsUnderRoot(RootDirectory, path))
+        if (!PathSafety.IsUnderRoot(RootDirectory, path))
         {
             throw new InvalidOperationException("会话路径越界。");
         }
 
         return path;
-    }
-
-    private static bool IsUnderRoot(string root, string path)
-    {
-        var fullRoot = Path.GetFullPath(root).TrimEnd(
-            Path.DirectorySeparatorChar,
-            Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        return Path.GetFullPath(path).StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase);
     }
 }
