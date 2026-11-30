@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LinqCode.Abstractions.Execution;
 using LinqCode.Core.Queries;
 using LinqCode.Runtime.QueryFiles;
@@ -100,9 +101,71 @@ public sealed class QueryFileTests : IDisposable
         Assert.DoesNotContain(deleted, recent);
     }
 
+    /// <summary>「最近文件」加了读盘缓存之后，外部删掉的文件必须立刻消失。</summary>
+    /// <remarks>
+    /// 这条守的是缓存边界：只缓存「读文件 + 反序列化 + 归一化」，不缓存「文件还在不在」。
+    /// 一旦把剪枝结果一起缓存，recent.json 一个字节都没变，缓存永远命中，
+    /// 被删掉的文件就会一直挂在菜单上——点下去才报「文件不存在」。
+    /// </remarks>
     [Fact]
-    public async Task RecoveryRoundTripPreservesHeaderAndCode()
+    public void DeletingAFileIsVisibleImmediatelyEvenWhileCached()
     {
+        var service = new QueryFileService(RecentPath);
+        var stale = CreateFile("stale.linq");
+        var kept = CreateFile("kept.linq");
+        service.AddRecentFile(stale);
+        service.AddRecentFile(kept);
+
+        // 第一次读：读盘 + 建缓存。顺序按「最近添加在前」：[kept, stale]。
+        Assert.Equal(new[] { kept, stale }, service.LoadRecentFiles());
+
+        // 只删文件，不动 recent.json —— 时间戳与长度都没变，缓存仍然有效。
+        File.Delete(stale);
+
+        Assert.Equal(new[] { kept }, service.LoadRecentFiles());
+    }
+
+    /// <summary>绕过本服务改写 recent.json（另一个进程、手工编辑）后，下一次读必须反映新内容。</summary>
+    /// <remarks>
+    /// 时间戳显式推到未来，是为了让「读盘与改写落在同一个文件系统时间粒度内」也不再漏检：
+    /// 缓存用「修改时间 + 长度」判失效，同长度改写只靠时间戳区分，这条正是那处的回归。
+    /// </remarks>
+    [Fact]
+    public void RewritingRecentFileOutsideTheServiceIsPickedUp()
+    {
+        var service = new QueryFileService(RecentPath);
+        var first = CreateFile("a.linq");
+        service.AddRecentFile(first);
+        Assert.Equal(new[] { first }, service.LoadRecentFiles());
+
+        var second = CreateFile("b.linq");
+        File.WriteAllText(RecentPath, JsonSerializer.Serialize(new[] { second, first }));
+        File.SetLastWriteTimeUtc(RecentPath, DateTime.UtcNow.AddSeconds(5));
+
+        Assert.Equal(new[] { second, first }, service.LoadRecentFiles());
+    }
+
+    /// <summary>缓存不能掩盖「盘上内容坏了」：换了内容的损坏文件要如实读成空列表。</summary>
+    /// <remarks>
+    /// 如果失效判断只看了长度而没看时间戳，这条会拿到缓存里的旧列表并「看起来正常」——
+    /// 那才是最坏的形态：文件损坏却毫无提示，用户以为一切正常。
+    /// </remarks>
+    [Fact]
+    public void CorruptReplacementIsNotMaskedByCache()
+    {
+        var service = new QueryFileService(RecentPath);
+        var file = CreateFile("a.linq");
+        service.AddRecentFile(file);
+        Assert.Single(service.LoadRecentFiles());
+
+        File.WriteAllText(RecentPath, "{ 这不是 JSON");
+        File.SetLastWriteTimeUtc(RecentPath, DateTime.UtcNow.AddSeconds(5));
+
+        Assert.Empty(service.LoadRecentFiles());
+    }
+
+    [Fact]
+    public async Task RecoveryRoundTripPreservesHeaderAndCode()    {
         var service = new RecoveryService(RecoveryDirectory);
         var document = new QueryDocument(
             new QueryHeader { Kind = QueryKind.Statements, RuntimeVersion = "9.0" },
