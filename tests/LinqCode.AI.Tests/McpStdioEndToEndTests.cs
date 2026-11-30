@@ -67,6 +67,19 @@ public sealed class McpStdioEndToEndTests
 
         var functions = await service.GetFunctionsAsync(cancellation.Token);
 
+        if (functions.Count == 0)
+        {
+            // 立刻失败（0.04 s，不是 30 s 超时）时，原因留在服务状态里。
+            // 不打出来就只剩「工具列表为空」，看不出是启动被拒、管道不通还是握手失败。
+            var statuses = await service.GetStatusAsync(cancellation.Token);
+            Assert.Fail(
+                "没有拿到任何工具。服务器状态："
+                + string.Join(
+                    " | ",
+                    statuses.Select(status =>
+                        $"{status.Name}/{status.Transport} state={status.State} error={status.Error}")));
+        }
+
         Assert.Equal(
             ["mcp_fake_add", "mcp_fake_echo", "mcp_fake_fail"],
             functions.Select(function => function.Name).Order(StringComparer.Ordinal));
