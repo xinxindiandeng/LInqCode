@@ -65,18 +65,33 @@ jobs:
       # 不给 LogFileName：sln 级测试会把十几个工程跑在同一个 --results-directory，
       # 写死名字会让它们互相覆盖（只剩最后一个工程的 trx，等于丢证据）。
       # 默认命名带时间戳，够用。
+      #
+      # 覆盖率只在这一处采：它是三平台里唯一跑**全量**（含 WPF/Arc 界面工程）的 job，
+      # linux/macOS 只跑跨平台子集，拼出来的数字会缺界面层、两处口径不一致更糟。
+      # 采集器是 collector 形态，不采时不插桩，所以这条命令的耗时增量只来自这一个开关。
       - name: 测试
         run: >
           dotnet test LinqCode.sln -c Release --no-build
           --results-directory artifacts/test-results
           --logger trx
+          --collect:"XPlat Code Coverage" --settings tests/coverlet.runsettings
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: trx-win-x64
-          path: artifacts/test-results
+          # 只挑 trx：同目录下还有各工程的覆盖率 XML，不排除的话每一份都被下两遍。
+          path: artifacts/test-results/**/*.trx
           if-no-files-found: ignore
+
+      # 覆盖率报告单独一个 artifact：它比 trx 大一个量级，混在一起会让
+      # 「只想看哪个用例红了」的人也要下一份几 MB 的 XML。
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-win-x64
+          path: artifacts/test-results/**/coverage.cobertura.xml
+          if-no-files-found: warn
 
   unix:
     name: 构建 + 测试 + 打包 (${{ matrix.rid }})

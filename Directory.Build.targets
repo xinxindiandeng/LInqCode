@@ -1,5 +1,21 @@
 <Project>
   <!--
+    覆盖率采集器（coverlet.collector）注入点。
+
+    为什么不写进 14 份 csproj：这是「所有测试工程一律相同」的工程策略，不是某个工程
+    自己的依赖；散在 14 个文件里，新增测试工程时漏一处就会静默少一份覆盖率数据，
+    而缺数据看起来和「这段代码没被测到」一模一样，属于最难发现的那类空洞。
+    判据用 IsTestProject 而不是工程名后缀：FakeMcpServer / TestPlugins /
+    TestProcessPlugin 也住在 tests/ 下，但它们是被测试启动的**被测程序**，不是测试宿主。
+
+    collector 形态只在命令行显式请求覆盖率时才插桩（见 scripts/coverage.ps1），
+    日常 `dotnet test` 与 CI 现有步骤完全不受影响。
+  -->
+  <ItemGroup Condition="'$(IsTestProject)' == 'true'">
+    <PackageReference Include="coverlet.collector" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!--
     程序输出不携带 *.deps.json；测试项目保留，VSTest 依赖它查找测试适配器。
 
     自包含（SelfContained=true）例外：apphost 靠 deps.json 才知道运行时是随包自带的，

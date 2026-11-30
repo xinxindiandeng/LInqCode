@@ -38,5 +38,12 @@
     <PackageVersion Include="xunit" Version="[2.9.3]" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="[2.8.2]" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="[17.14.2]" />
+    <!--
+      覆盖率：用 collector 形态而不是 msbuild 形态。
+      collector 只在命令行显式请求覆盖率时才插桩，日常 `dotnet test` 零开销 ——
+      msbuild 形态要看 CollectCoverage 属性才生效，但插桩器会被无条件拷进每个工程的
+      输出目录，且配置散落在 14 个 csproj 里，改一处漏一处。
+    -->
+    <PackageVersion Include="coverlet.collector" Version="[10.1.1]" />
   </ItemGroup>
 </Project>

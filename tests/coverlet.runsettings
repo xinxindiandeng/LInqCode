@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <!--
+   覆盖率采集配置。用法见 scripts/coverage.ps1（它会带上本文件与覆盖率采集开关）。
+
+    没有这份文件时 coverlet 会把「编译器生成的代码」一起算进分母，本仓库的 XAML 生成
+    文件（MainWindow.g.cs 里几百行 InitializeComponent / 绑名字段）会把界面层覆盖率
+    抬到虚高的位置，同时让「业务逻辑到底测了多少」这件事彻底看不见。
+    （注意：XML 注释里不能出现连续两个减号，所以这里不写命令行原文。）
+  -->
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat Code Coverage">
+        <Configuration>
+          <!-- cobertura 是跨工具通用格式，CI 与本地都用同一份解析逻辑。 -->
+          <Format>cobertura</Format>
+
+          <!--
+            按属性排除，比按文件名可靠：文件名随 SDK 版本变（.g.cs / .g.i.cs / .Designer.cs），
+            而 [GeneratedCode] 是本仓库唯一稳定的事实。
+            CompilerGenerated 覆盖记录类型、lambda 显示类、匿名类型、顶层语句的 <Main>$。
+            ExcludeFromCodeCoverage 留给「写了但明确不想测」的接口壳。
+            DebuggerNonUserCode 是设计器生成的属性惯例标记。
+          -->
+          <ExcludeByAttribute>GeneratedCode,CompilerGenerated,ExcludeFromCodeCoverage,DebuggerNonUserCode</ExcludeByAttribute>
+
+          <!--
+            按文件排除：obj/ 下是 XAML 编译产物与程序集属性文件，它们不是仓库里的源码。
+            **/obj/**  用正斜杠写，coverlet 会把 Windows 路径归一化后再匹配。
+          -->
+          <ExcludeByFile>**/obj/**/*.cs,**/*.g.cs,**/*.g.i.cs,**/*.Designer.cs,**/*AssemblyInfo.cs,**/*AssemblyAttributes.cs</ExcludeByFile>
+
+          <!-- 测试代码本身不计入被覆盖范围：它被执行，但不是被验证的对象。 -->
+          <IncludeTestAssembly>false</IncludeTestAssembly>
+
+          <!--
+            SkipAutoProps 保持 false（默认）。
+            开着它可以让 MVVM 里大量 { get; set; } 不算行数，数字立刻好看，但那些属性
+            的 setter 里确实可能藏逻辑（本仓库的 ArcDocument.IsDirty 就是一例）。
+            宁可数字难看一点，也不要一个「把要看的地方排除掉」的指标。
+          -->
+          <SkipAutoProps>false</SkipAutoProps>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>
