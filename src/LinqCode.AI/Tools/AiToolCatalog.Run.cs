@@ -19,7 +19,7 @@ public sealed partial class AiToolCatalog
                 "Run the current script through the existing execution channel.",
                 Diff: null,
                 IsWrite: true),
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
         if (decision == AiApprovalDecision.Denied)
         {
             return "User denied script execution. Nothing was run.";
@@ -30,7 +30,7 @@ public sealed partial class AiToolCatalog
             return "Script execution is not available in this host.";
         }
 
-        var result = await _runner.RunAsync(cancellationToken);
+        var result = await _runner.RunAsync(cancellationToken).ConfigureAwait(false);
         return result.Success
             ? Truncate(result.Output)
             : $"Execution failed ({result.ErrorCode ?? AiErrorCodes.ToolFailed}): {Truncate(result.Output)}";

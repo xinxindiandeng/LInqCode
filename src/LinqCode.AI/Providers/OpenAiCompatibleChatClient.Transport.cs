@@ -18,7 +18,7 @@ public sealed partial class OpenAiCompatibleChatClient
         {
             try
             {
-                return await SendOnceAsync(body, accept, cancellationToken);
+                return await SendOnceAsync(body, accept, cancellationToken).ConfigureAwait(false);
             }
             catch (AiException exception) when (
                 exception.IsRetryable &&
@@ -30,7 +30,7 @@ public sealed partial class OpenAiCompatibleChatClient
                     _retryBaseDelay.TotalMilliseconds * Math.Pow(2, attempt));
                 if (delayMs > 0)
                 {
-                    await Task.Delay(TimeSpan.FromMilliseconds(delayMs), cancellationToken);
+                    await Task.Delay(TimeSpan.FromMilliseconds(delayMs), cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -41,14 +41,14 @@ public sealed partial class OpenAiCompatibleChatClient
         string accept,
         CancellationToken cancellationToken)
     {
-        var uri = await _validator.ValidateAsync(_endpoint, cancellationToken);
+        var uri = await _validator.ValidateAsync(_endpoint, cancellationToken).ConfigureAwait(false);
         for (var attempt = 0; attempt <= MaxRedirects; attempt++)
         {
             using var request = CreateRequest(uri, body, accept);
             var response = await _httpClient.SendAsync(
                 request,
                 HttpCompletionOption.ResponseHeadersRead,
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
 
             if (IsRedirect(response.StatusCode) && attempt < MaxRedirects)
             {
@@ -60,7 +60,7 @@ public sealed partial class OpenAiCompatibleChatClient
                 }
 
                 var target = location.IsAbsoluteUri ? location : new Uri(uri, location);
-                uri = await _validator.ValidateRedirectAsync(target, cancellationToken);
+                uri = await _validator.ValidateRedirectAsync(target, cancellationToken).ConfigureAwait(false);
                 response.Dispose();
                 continue;
             }
@@ -76,7 +76,7 @@ public sealed partial class OpenAiCompatibleChatClient
                 return response;
             }
 
-            var error = await CreateStatusErrorAsync(response, cancellationToken);
+            var error = await CreateStatusErrorAsync(response, cancellationToken).ConfigureAwait(false);
             response.Dispose();
             throw error;
         }
@@ -108,7 +108,7 @@ public sealed partial class OpenAiCompatibleChatClient
         var body = string.Empty;
         try
         {
-            body = await response.Content.ReadAsStringAsync(cancellationToken);
+            body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

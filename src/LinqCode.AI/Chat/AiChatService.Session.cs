@@ -25,7 +25,7 @@ public sealed partial class AiChatService : IAiAssistant
             prompt,
             allowTools: false,
             includeGuidance: false,
-            cancellationToken))
+            cancellationToken).ConfigureAwait(false))
         {
             switch (item)
             {
@@ -93,7 +93,7 @@ public sealed partial class AiChatService : IAiAssistant
             timeout.Token);
         try
         {
-            await foreach (var item in channel.Reader.ReadAllAsync(cancellationToken))
+            await foreach (var item in channel.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
             {
                 yield return item;
             }

@@ -16,10 +16,10 @@ public sealed partial class AiSettingsService : IAiSettingsService, IDisposable
         ArgumentNullException.ThrowIfNull(snapshot);
         var normalized = Normalize(snapshot);
         // 写盘串行化：并发保存会同时写同一个临时文件，产生 IOException 或损坏的目标文件。
-        await _writeGate.WaitAsync(cancellationToken);
+        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await WriteFileAsync(normalized, cancellationToken);
+            await WriteFileAsync(normalized, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -51,7 +51,7 @@ public sealed partial class AiSettingsService : IAiSettingsService, IDisposable
             throw new SecretStoreUnavailableException();
         }
 
-        await _secrets.SetAsync(profile.KeyReference, apiKey.Trim(), cancellationToken);
+        await _secrets.SetAsync(profile.KeyReference, apiKey.Trim(), cancellationToken).ConfigureAwait(false);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -63,7 +63,7 @@ public sealed partial class AiSettingsService : IAiSettingsService, IDisposable
             return false;
         }
 
-        var value = await _secrets.GetAsync(profile.KeyReference, cancellationToken);
+        var value = await _secrets.GetAsync(profile.KeyReference, cancellationToken).ConfigureAwait(false);
         return !string.IsNullOrWhiteSpace(value);
     }
 
@@ -76,6 +76,6 @@ public sealed partial class AiSettingsService : IAiSettingsService, IDisposable
 
         var file = new SettingsFile(SchemaVersion, snapshot.ActiveProfileId, snapshot.Profiles.ToList());
         var json = JsonSerializer.Serialize(file, JsonOptions);
-        await AtomicFile.WriteAllTextAsync(_path, json, cancellationToken);
+        await AtomicFile.WriteAllTextAsync(_path, json, cancellationToken).ConfigureAwait(false);
     }
 }

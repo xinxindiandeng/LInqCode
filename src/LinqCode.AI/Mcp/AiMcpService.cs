@@ -50,9 +50,9 @@ public sealed partial class AiMcpService : IAiMcpService, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        foreach (var entry in await TakeAllAsync(CancellationToken.None))
+        foreach (var entry in await TakeAllAsync(CancellationToken.None).ConfigureAwait(false))
         {
-            await DisposeEntryAsync(entry, CancellationToken.None);
+            await DisposeEntryAsync(entry, CancellationToken.None).ConfigureAwait(false);
         }
 
         _gate.Dispose();

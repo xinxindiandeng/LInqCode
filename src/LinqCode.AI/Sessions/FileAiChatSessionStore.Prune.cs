@@ -21,7 +21,7 @@ public sealed partial class FileAiChatSessionStore : IAiChatSessionStore, IDispo
             return;
         }
 
-        var active = await GetActiveSessionIdAsync(cancellationToken);
+        var active = await GetActiveSessionIdAsync(cancellationToken).ConfigureAwait(false);
         foreach (var file in files.Skip(MaxSessions))
         {
             var id = Path.GetFileNameWithoutExtension(file.Name);

@@ -58,15 +58,15 @@ internal sealed class McpSdkConnectionFactory : IMcpConnectionFactory
                 InitializationTimeout = _options.McpConnectTimeout,
             },
             _loggerFactory,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
         try
         {
-            var tools = await client.ListToolsAsync(cancellationToken: cancellationToken);
+            var tools = await client.ListToolsAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
             return new SdkMcpConnection(client, tools);
         }
         catch
         {
-            await client.DisposeAsync();
+            await client.DisposeAsync().ConfigureAwait(false);
             throw;
         }
     }

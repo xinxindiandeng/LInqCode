@@ -16,13 +16,13 @@ public sealed partial class OpenAiCompatibleChatClient
     {
         ArgumentNullException.ThrowIfNull(messages);
         var body = BuildRequest(messages, options, stream: true);
-        using var response = await SendAsync(body, "text/event-stream", cancellationToken);
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var response = await SendAsync(body, "text/event-stream", cancellationToken).ConfigureAwait(false);
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         using var reader = new StreamReader(stream, Encoding.UTF8);
 
         var pendingCalls = new SortedDictionary<int, ToolCallAccumulator>();
         string? finishReason = null;
-        while (await reader.ReadLineAsync(cancellationToken) is { } line)
+        while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
         {
             if (!line.StartsWith("data:", StringComparison.Ordinal))
             {

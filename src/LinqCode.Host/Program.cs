@@ -29,7 +29,7 @@ public static class Program
         var pipeName = ReadPipeName(args);
         if (pipeName is null)
         {
-            await Console.Error.WriteLineAsync("用法：LinqCode.Host --pipe <pipeName> | --inspect | --debug-run <request.json>");
+            await Console.Error.WriteLineAsync("用法：LinqCode.Host --pipe <pipeName> | --inspect | --debug-run <request.json>").ConfigureAwait(false);
             return 2;
         }
 

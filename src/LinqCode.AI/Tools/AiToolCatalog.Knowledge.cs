@@ -18,7 +18,7 @@ public sealed partial class AiToolCatalog
             return "Skills are not available in this host.";
         }
 
-        var skills = await _skills.ListAsync(cancellationToken);
+        var skills = await _skills.ListAsync(cancellationToken).ConfigureAwait(false);
         var skill = skills.FirstOrDefault(item =>
             string.Equals(item.Id, skillId, StringComparison.OrdinalIgnoreCase));
         if (skill is null)
@@ -36,7 +36,7 @@ public sealed partial class AiToolCatalog
             return $"Skill cannot be loaded: {skill.Error}";
         }
 
-        var prompt = await _skills.LoadPromptAsync(skill.Id, cancellationToken);
+        var prompt = await _skills.LoadPromptAsync(skill.Id, cancellationToken).ConfigureAwait(false);
         return prompt is null
             ? $"Skill has no prompt: {skill.Id}"
             : Truncate($"Loaded skill '{skill.Id}'. Local instruction package follows.\n\n{prompt}");
@@ -49,7 +49,7 @@ public sealed partial class AiToolCatalog
             return "Memory is not available in this host.";
         }
 
-        var memories = await _memory.ListAsync(cancellationToken);
+        var memories = await _memory.ListAsync(cancellationToken).ConfigureAwait(false);
         return memories.Count == 0
             ? "No memory files."
             : string.Join(
@@ -66,7 +66,7 @@ public sealed partial class AiToolCatalog
             return "Memory is not available in this host.";
         }
 
-        var text = await _memory.ReadAsync(name, cancellationToken);
+        var text = await _memory.ReadAsync(name, cancellationToken).ConfigureAwait(false);
         return text is null
             ? $"Memory not found: {name}"
             : Truncate($"Memory: {name}\n{text}");
@@ -91,7 +91,7 @@ public sealed partial class AiToolCatalog
         var append = !string.Equals(mode, "replace", StringComparison.OrdinalIgnoreCase);
         if (!append)
         {
-            var existing = await _memory.ReadAsync(name, cancellationToken);
+            var existing = await _memory.ReadAsync(name, cancellationToken).ConfigureAwait(false);
             if (!string.IsNullOrWhiteSpace(existing))
             {
                 var decision = await _approval.RequestAsync(
@@ -100,7 +100,7 @@ public sealed partial class AiToolCatalog
                         $"Replace memory '{name}' ({existing.Length} → {content.Length} characters).",
                         Diff: null,
                         IsWrite: true),
-                    cancellationToken);
+                    cancellationToken).ConfigureAwait(false);
                 if (decision == AiApprovalDecision.Denied)
                 {
                     return "User denied replacing the memory file.";
@@ -108,7 +108,7 @@ public sealed partial class AiToolCatalog
             }
         }
 
-        await _memory.WriteAsync(name, content, append, cancellationToken);
+        await _memory.WriteAsync(name, content, append, cancellationToken).ConfigureAwait(false);
         return append
             ? $"Memory updated: {name}."
             : $"Memory replaced: {name}.";

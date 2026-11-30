@@ -37,7 +37,7 @@ public sealed partial class AiToolCatalog
         var snapshot = await _context.GetSnapshotAsync(
             includeSelection: true,
             includeLastRun: false,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
         var selection = snapshot.Selection;
         if (selection is null || string.IsNullOrWhiteSpace(selection.Text))
         {
@@ -52,7 +52,7 @@ public sealed partial class AiToolCatalog
     {
         if (_library is not null)
         {
-            var documents = await _library.ListOpenDocumentsAsync(cancellationToken);
+            var documents = await _library.ListOpenDocumentsAsync(cancellationToken).ConfigureAwait(false);
             if (documents.Count > 0)
             {
                 return string.Join(
@@ -78,7 +78,7 @@ public sealed partial class AiToolCatalog
             return "Other open scripts are not available in this host.";
         }
 
-        var text = await _library.ReadDocumentAsync(documentId, cancellationToken);
+        var text = await _library.ReadDocumentAsync(documentId, cancellationToken).ConfigureAwait(false);
         return text is null
             ? $"Script not found: {documentId}"
             : Truncate($"Document: {documentId}\n{text}");
@@ -97,7 +97,7 @@ public sealed partial class AiToolCatalog
             return "Semantic diagnostics are not available in this host.";
         }
 
-        var diagnostics = await _semantic.GetDiagnosticsAsync(current, cancellationToken);
+        var diagnostics = await _semantic.GetDiagnosticsAsync(current, cancellationToken).ConfigureAwait(false);
         var errors = diagnostics
             .Where(item => item.Severity is DiagnosticSeverity.Error or DiagnosticSeverity.Warning)
             .Select(item =>
@@ -117,7 +117,7 @@ public sealed partial class AiToolCatalog
 
         var summary = await _schema.GetSummaryAsync(
             string.IsNullOrWhiteSpace(table) ? null : table,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
         return Truncate(summary);
     }
 
@@ -131,7 +131,7 @@ public sealed partial class AiToolCatalog
         var snapshot = await _context.GetSnapshotAsync(
             includeSelection: false,
             includeLastRun: true,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
         return string.IsNullOrWhiteSpace(snapshot.LastRunSummary)
             ? "The current script has not been run in this session."
             : Truncate(snapshot.LastRunSummary);
@@ -144,7 +144,7 @@ public sealed partial class AiToolCatalog
             return "Sample search is not available in this host.";
         }
 
-        var matches = await _library.SearchSamplesAsync(query ?? string.Empty, cancellationToken);
+        var matches = await _library.SearchSamplesAsync(query ?? string.Empty, cancellationToken).ConfigureAwait(false);
         return matches.Count == 0
             ? "No samples matched."
             : string.Join(
@@ -160,7 +160,7 @@ public sealed partial class AiToolCatalog
             return "Sample access is not available in this host.";
         }
 
-        var text = await _library.ReadSampleAsync(name, cancellationToken);
+        var text = await _library.ReadSampleAsync(name, cancellationToken).ConfigureAwait(false);
         return text is null
             ? $"Sample not found: {name}"
             : Truncate($"Sample: {name}\n{text}");

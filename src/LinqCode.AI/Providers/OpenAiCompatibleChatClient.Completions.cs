@@ -22,9 +22,9 @@ public sealed partial class OpenAiCompatibleChatClient
         CancellationToken cancellationToken)
     {
         var body = BuildRequest(messages, options, stream: false);
-        using var response = await SendAsync(body, "application/json", cancellationToken);
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        using var response = await SendAsync(body, "application/json", cancellationToken).ConfigureAwait(false);
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
         ThrowIfError(document.RootElement);
 
         var choice = FirstChoice(document.RootElement) ?? throw Protocol("响应缺少 choices");

@@ -65,7 +65,7 @@ internal static class Program
         try
         {
             using var app = LprunApp.CreateDefault();
-            return await app.RunAsync(parsed.Args!, Console.Out, Console.Error, cancellation.Token);
+            return await app.RunAsync(parsed.Args!, Console.Out, Console.Error, cancellation.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -79,7 +79,7 @@ internal static class Program
                 ComponentId = "Cli",
                 Operation = "Run",
             });
-            await Console.Error.WriteLineAsync($"内部错误（Report: {reportId}）。日志：{logDirectory}");
+            await Console.Error.WriteLineAsync($"内部错误（Report: {reportId}）。日志：{logDirectory}").ConfigureAwait(false);
             return ExitCodes.Failure;
         }
         finally

@@ -37,7 +37,7 @@ public sealed class ApprovalGate
             return AiApprovalDecision.Denied;
         }
 
-        var decision = await _prompt.RequestAsync(request, cancellationToken);
+        var decision = await _prompt.RequestAsync(request, cancellationToken).ConfigureAwait(false);
         if (decision == AiApprovalDecision.AllowedForSession)
         {
             lock (_gate)

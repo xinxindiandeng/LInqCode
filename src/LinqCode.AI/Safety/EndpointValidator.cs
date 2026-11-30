@@ -38,7 +38,7 @@ public sealed class EndpointValidator
         IPAddress[] addresses;
         try
         {
-            addresses = await _resolve(uri.DnsSafeHost, cancellationToken);
+            addresses = await _resolve(uri.DnsSafeHost, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -56,7 +56,7 @@ public sealed class EndpointValidator
     public async Task<Uri> ValidateRedirectAsync(Uri target, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return await ValidateAsync(target.AbsoluteUri, cancellationToken);
+        return await ValidateAsync(target.AbsoluteUri, cancellationToken).ConfigureAwait(false);
     }
 
     // 地址策略与更新下载共用唯一实现（LinqCode.Abstractions.Net.PublicEndpoint），

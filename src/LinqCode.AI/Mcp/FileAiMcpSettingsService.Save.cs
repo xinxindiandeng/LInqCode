@@ -21,7 +21,7 @@ public sealed partial class FileAiMcpSettingsService : IAiMcpSettingsService, ID
             throw new InvalidOperationException("MCP 配置超过 1 MB 上限。");
         }
 
-        await _writeGate.WaitAsync(cancellationToken);
+        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (File.Exists(FilePath) && PathSafety.IsReparsePoint(FilePath))
@@ -29,7 +29,7 @@ public sealed partial class FileAiMcpSettingsService : IAiMcpSettingsService, ID
                 throw new InvalidOperationException("MCP 配置文件是符号链接，已拒绝写入。");
             }
 
-            await AtomicFile.WriteAllTextAsync(FilePath, json, cancellationToken);
+            await AtomicFile.WriteAllTextAsync(FilePath, json, cancellationToken).ConfigureAwait(false);
             _current = normalized;
         }
         finally

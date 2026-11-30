@@ -17,6 +17,10 @@
     <SatelliteResourceLanguages>en;zh-Hans</SatelliteResourceLanguages>
     <!-- 分析器噪声：本仓库以功能与结构验收为主，规则通过评审而非全量 NoWarn 放行。 -->
     <!-- WPF0001：ThemeMode 为预览 API，本项目有意用它同步 Fluent 控件主题。 -->
+    <!-- CA2007：试开过，全仓 296 条命中里绝大多数是 `await using var x = …`（规则要求把 x 配成
+         ConfiguredAsyncDisposable，它就再也不能当 Stream/DbConnection 用），修法只有 try/finally
+         一种，可读性代价大于收益。库层「普通 await 必须 ConfigureAwait(false)」改由
+         Architecture.Tests 的 LibraryAwaitsAlwaysUseConfigureAwait 守。 -->
     <NoWarn>$(NoWarn);WPF0001;CA1000;CA1002;CA1031;CA1054;CA1056;CA1062;CA1303;CA1305;CA1307;CA1310;CA1720;CA1721;CA1724;CA1812;CA1822;CA1845;CA1846;CA1848;CA1859;CA1860;CA1861;CA1873;CA2000;CA2007;CA2254;IDE0058;IDE0060;IDE0063;IDE0290</NoWarn>
   </PropertyGroup>
 </Project>

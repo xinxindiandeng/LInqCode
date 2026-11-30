@@ -15,9 +15,9 @@ public sealed partial class AiChatService : IAiAssistant
             request.SystemPrompt ?? _options.SystemPrompt ?? DefaultSystemPrompt);
         builder.AppendLine().AppendLine().AppendLine(ToolGuidance);
 
-        await AppendSkillsAsync(builder, request.UserMessage, cancellationToken);
-        await AppendContextAsync(builder, request, cancellationToken);
-        await AppendMemoryAsync(builder, cancellationToken);
+        await AppendSkillsAsync(builder, request.UserMessage, cancellationToken).ConfigureAwait(false);
+        await AppendContextAsync(builder, request, cancellationToken).ConfigureAwait(false);
+        await AppendMemoryAsync(builder, cancellationToken).ConfigureAwait(false);
         return builder.ToString();
     }
 
@@ -31,7 +31,7 @@ public sealed partial class AiChatService : IAiAssistant
             return;
         }
 
-        var skills = (await _skills.ListAsync(cancellationToken))
+        var skills = (await _skills.ListAsync(cancellationToken).ConfigureAwait(false))
             .Where(skill => skill.Enabled && string.IsNullOrWhiteSpace(skill.Error))
             .ToList();
         if (skills.Count == 0)
@@ -63,7 +63,7 @@ public sealed partial class AiChatService : IAiAssistant
         string? prompt;
         try
         {
-            prompt = await _skills.LoadPromptAsync(explicitSkill.Id, cancellationToken);
+            prompt = await _skills.LoadPromptAsync(explicitSkill.Id, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -96,7 +96,7 @@ public sealed partial class AiChatService : IAiAssistant
             snapshot = await _context.GetSnapshotAsync(
                 request.IncludeSelection,
                 request.IncludeLastRun,
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
         }
         catch (Exception)
         {
@@ -135,7 +135,7 @@ public sealed partial class AiChatService : IAiAssistant
             return;
         }
 
-        var memory = await _memory.ReadActiveAsync(cancellationToken);
+        var memory = await _memory.ReadActiveAsync(cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(memory))
         {
             return;

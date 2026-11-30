@@ -352,6 +352,129 @@ public sealed class ArchitectureTests
     }
 
     /// <summary>
+    /// 库层的普通 <c>await</c> 必须带 <c>ConfigureAwait(false)</c>。
+    /// </summary>
+    /// <remarks>
+    /// 为什么不直接开 <c>CA2007</c>（试过，全仓 296 条命中）：它连
+    /// <c>await using var x = …</c> 也要求配，而配完 <c>x</c> 的类型会变成
+    /// <c>ConfiguredAsyncDisposable</c>，就再也不能当 Stream / DbConnection 用 ——
+    /// 这类写法在 EFCore 驱动里就有 39 处，唯一修法是改写成 try/finally，可读性代价大于收益。
+    /// 所以 CA2007 整体 NoWarn，只守「普通 await」这一面。
+    /// <para>
+    /// UI 工程（WPF / Avalonia / 各自的服务层 / 宿主 App）**故意不在此列**：那些 await 之后的
+    /// 代码要回 UI 线程碰控件，配 <c>ConfigureAwait(false)</c> 反而会把线程切换丢掉。
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void LibraryAwaitsAlwaysUseConfigureAwaitFalse()
+    {
+        string[] libraryProjects =
+        [
+            "src/LinqCode.Abstractions",
+            "src/LinqCode.Core",
+            "src/LinqCode.Runtime",
+            "src/LinqCode.AI",
+            "src/LinqCode.PluginHost",
+            "src/LinqCode.Debugger",
+            "src/LinqCode.Diagnostics",
+            "src/LinqCode.Modularity",
+            "src/LinqCode.Drivers.EFCore",
+            "src/LinqCode.Cli",
+            "src/LinqCode.Host",
+            "src/LinqCode.Protocol",
+            "src/LinqCode.Localization",
+            "src/LinqCode.Extensibility",
+            "src/LinqCode.InstructionAssistant",
+            "src/LinqCode.Platform.Abstractions",
+            "src/LinqCode.Platform.Windows",
+        ];
+
+        // await using / await foreach 是另一种语法形态（不是 AwaitExpression），先排除：
+        // 对它们配 ConfigureAwait 会改类型，理由见方法注释。
+        var awaitPattern = new Regex(
+            @"(?<![\w.])await\s+(?!using\b|foreach\b)",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        var offenders = new List<string>();
+        var total = 0;
+
+        foreach (var project in libraryProjects)
+        {
+            var directory = Path.Combine(RepositoryRoot, project.Replace('/', Path.DirectorySeparatorChar));
+            if (!Directory.Exists(directory))
+            {
+                continue;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
+            {
+                if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                    || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var lines = File.ReadAllLines(file);
+                for (var index = 0; index < lines.Length; index++)
+                {
+                    var text = lines[index];
+                    var trimmed = text.TrimStart();
+                    if (trimmed.StartsWith("//", StringComparison.Ordinal)
+                        || trimmed.StartsWith('*')
+                        || trimmed.StartsWith("/*", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    var match = awaitPattern.Match(text);
+                    if (!match.Success)
+                    {
+                        continue;
+                    }
+
+                    // 代码生成器里有 $"await {name}();" 这类模板：await 在字符串字面量内，
+                    // 生成出来的是「被生成代码」的 await，不是本工程在等 Task。
+                    // 判定用「匹配位置之前该行引号个数为奇数」。
+                    if (IsInsideStringLiteral(text, match.Index))
+                    {
+                        continue;
+                    }
+
+                    total++;
+
+                    // 多行 await（参数表 / 对象初始化跨行）要把整条语句拼起来再判断。
+                    // 只认 ; 作为结束 —— } 不行：对象初始化里的 } 会提前收尾
+                    // （McpClient.CreateAsync 那处就踩过）。30 行内仍找不到 ; 说明形态超出预期，
+                    // 直接跳过而不误报。
+                    var statement = text;
+                    var terminated = statement.TrimEnd().EndsWith(';');
+                    for (var cursor = index + 1; !terminated && cursor < Math.Min(index + 30, lines.Length); cursor++)
+                    {
+                        statement += "\n" + lines[cursor];
+                        terminated = lines[cursor].TrimEnd().EndsWith(';');
+                    }
+
+                    if (!terminated || statement.Contains(".ConfigureAwait(", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    offenders.Add(
+                        $"{Path.GetRelativePath(RepositoryRoot, file).Replace('\\', '/')}:{index + 1}  {text.Trim()}");
+                }
+            }
+        }
+
+        Assert.True(
+            offenders.Count == 0,
+            "库层的 await 必须带 ConfigureAwait(false)（UI 工程不在此列）：\n"
+            + string.Join("\n", offenders));
+
+        // 同 async void 那条：只做「正则没失效」的下限观察，不写死条数。
+        Assert.True(total >= 100, $"库层只扫到 {total} 处 await，扫描规则可能已经失效。");
+    }
+
+    /// <summary>
     /// 两端都必须装齐进程级兜底：<c>async void</c> 的异常最终靠这三处接住。
     /// </summary>
     /// <remarks>
@@ -429,6 +552,33 @@ public sealed class ArchitectureTests
                 yield return (Path.GetRelativePath(RepositoryRoot, file), index + 1, text);
             }
         }
+    }
+
+    /// <summary>
+    /// 给定行内位置是否落在字符串字面量里（用于跳过代码生成器里的 <c>$"await …"</c> 模板）。
+    /// </summary>
+    /// <remarks>
+    /// 只看同行的引号奇偶：跨行字符串（raw string / verbatim）会有偏差，
+    /// 但那种写法里出现 await 模板的概率为零，不值得为它引入完整词法分析。
+    /// </remarks>
+    private static bool IsInsideStringLiteral(string text, int position)
+    {
+        var quotes = 0;
+        for (var index = 0; index < position && index < text.Length; index++)
+        {
+            if (text[index] == '\\')
+            {
+                index++;
+                continue;
+            }
+
+            if (text[index] == '"')
+            {
+                quotes++;
+            }
+        }
+
+        return quotes % 2 == 1;
     }
 
     private static IReadOnlyList<string> ReadProjectReferences(string relativePath)

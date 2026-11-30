@@ -62,7 +62,7 @@ public sealed class EditProposalService : IAiEditApplier
                 "文档已变化，请重新生成提案");
         }
 
-        await _workspace.ApplyTextAsync(proposal.ProposedText, cancellationToken);
+        await _workspace.ApplyTextAsync(proposal.ProposedText, cancellationToken).ConfigureAwait(false);
         Clear(proposal);
         return new AiEditApplyResult(true);
     }

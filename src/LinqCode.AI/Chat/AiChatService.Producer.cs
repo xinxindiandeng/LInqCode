@@ -21,10 +21,10 @@ public sealed partial class AiChatService : IAiAssistant
         try
         {
             var systemPrompt = includeGuidance
-                ? await BuildSystemPromptAsync(request, timeoutToken)
+                ? await BuildSystemPromptAsync(request, timeoutToken).ConfigureAwait(false)
                 : request.SystemPrompt ?? _options.SystemPrompt ?? DefaultSystemPrompt;
             var messages = BuildMessages(request, systemPrompt);
-            var client = await _provider.GetAsync(timeoutToken);
+            var client = await _provider.GetAsync(timeoutToken).ConfigureAwait(false);
             var profile = _settings?.Current.ActiveProfile;
             var functions = allowTools && _tools is not null
                 ? _tools.Tools.OfType<AIFunction>().ToList()
@@ -33,7 +33,7 @@ public sealed partial class AiChatService : IAiAssistant
             {
                 try
                 {
-                    functions.AddRange(await _mcp.GetFunctionsAsync(timeoutToken));
+                    functions.AddRange(await _mcp.GetFunctionsAsync(timeoutToken).ConfigureAwait(false));
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
@@ -54,7 +54,7 @@ public sealed partial class AiChatService : IAiAssistant
                 functions,
                 functionsByName,
                 profile,
-                timeoutToken);
+                timeoutToken).ConfigureAwait(false);
 
             writer.TryWrite(new AiCompleted(finishReason));
         }

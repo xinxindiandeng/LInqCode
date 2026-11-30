@@ -24,7 +24,7 @@ public sealed partial class AiSettingsService : IAiSettingsService, IDisposable
         string? key = null;
         if (_secrets is { IsAvailable: true } && !string.IsNullOrWhiteSpace(profile.KeyReference))
         {
-            key = await _secrets.GetAsync(profile.KeyReference, cancellationToken);
+            key = await _secrets.GetAsync(profile.KeyReference, cancellationToken).ConfigureAwait(false);
         }
 
         if (string.IsNullOrWhiteSpace(key))
@@ -40,17 +40,17 @@ public sealed partial class AiSettingsService : IAiSettingsService, IDisposable
 
         try
         {
-            var uri = await _validator.ValidateAsync(ResolveModelsEndpoint(profile.Endpoint), timeout.Token);
+            var uri = await _validator.ValidateAsync(ResolveModelsEndpoint(profile.Endpoint), timeout.Token).ConfigureAwait(false);
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
             request.Headers.UserAgent.ParseAdd("LinqCode.AI/1.0");
-            using var response = await client.SendAsync(request, timeout.Token);
+            using var response = await client.SendAsync(request, timeout.Token).ConfigureAwait(false);
             if (response.IsSuccessStatusCode)
             {
                 return new AiConnectionTestResult(true, "连接成功。");
             }
 
-            var body = await response.Content.ReadAsStringAsync(timeout.Token);
+            var body = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
             var message = Redactor.Redact(body, 512);
             return (int)response.StatusCode switch
             {

@@ -79,7 +79,7 @@ public sealed class AiChatClientProvider : IAiChatClientProvider, IDisposable
             return entry.Client;
         }
 
-        await _gate.WaitAsync(cancellationToken);
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             entry = _entry;
@@ -92,7 +92,7 @@ public sealed class AiChatClientProvider : IAiChatClientProvider, IDisposable
             if (_secrets is { IsAvailable: true } &&
                 !string.IsNullOrWhiteSpace(profile.KeyReference))
             {
-                key = await _secrets.GetAsync(profile.KeyReference, cancellationToken);
+                key = await _secrets.GetAsync(profile.KeyReference, cancellationToken).ConfigureAwait(false);
             }
 
             var options = _options with

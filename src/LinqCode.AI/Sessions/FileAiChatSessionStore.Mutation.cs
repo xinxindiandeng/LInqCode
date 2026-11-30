@@ -24,9 +24,9 @@ public sealed partial class FileAiChatSessionStore : IAiChatSessionStore, IDispo
             NormalizeDocumentId(documentId),
             NormalizeDocumentTitle(documentTitle),
             []);
-        await SaveAsync(session, cancellationToken);
-        await SetActiveSessionIdAsync(session.Id, cancellationToken);
-        await PruneAsync(session.Id, cancellationToken);
+        await SaveAsync(session, cancellationToken).ConfigureAwait(false);
+        await SetActiveSessionIdAsync(session.Id, cancellationToken).ConfigureAwait(false);
+        await PruneAsync(session.Id, cancellationToken).ConfigureAwait(false);
         return session;
     }
 
@@ -46,7 +46,7 @@ public sealed partial class FileAiChatSessionStore : IAiChatSessionStore, IDispo
             throw new InvalidOperationException("会话内容超过存储上限，请新建会话继续。");
         }
 
-        await _writeGate.WaitAsync(cancellationToken);
+        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (File.Exists(path) && PathSafety.IsReparsePoint(path))
@@ -54,7 +54,7 @@ public sealed partial class FileAiChatSessionStore : IAiChatSessionStore, IDispo
                 throw new InvalidOperationException("会话文件是符号链接，已拒绝写入。");
             }
 
-            await AtomicFile.WriteAllTextAsync(path, json, cancellationToken);
+            await AtomicFile.WriteAllTextAsync(path, json, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -70,7 +70,7 @@ public sealed partial class FileAiChatSessionStore : IAiChatSessionStore, IDispo
         }
 
         var path = Resolve(id);
-        await _writeGate.WaitAsync(cancellationToken);
+        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (File.Exists(path) && !PathSafety.IsReparsePoint(path))
@@ -89,9 +89,9 @@ public sealed partial class FileAiChatSessionStore : IAiChatSessionStore, IDispo
             _writeGate.Release();
         }
 
-        if (string.Equals(await GetActiveSessionIdAsync(cancellationToken), id, StringComparison.Ordinal))
+        if (string.Equals(await GetActiveSessionIdAsync(cancellationToken).ConfigureAwait(false), id, StringComparison.Ordinal))
         {
-            await SetActiveSessionIdAsync(null, cancellationToken);
+            await SetActiveSessionIdAsync(null, cancellationToken).ConfigureAwait(false);
         }
     }
 }

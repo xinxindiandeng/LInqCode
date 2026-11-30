@@ -14,7 +14,7 @@ public sealed partial class AiMcpService : IAiMcpService, IAsyncDisposable
     // 建立连接：按配置指纹找/建条目 → 待审批 → 连接 → 握手。审批被拒要回滚条目，所以四段同片。
     private async Task<IReadOnlyList<RuntimeEntry>> TakeAllAsync(CancellationToken cancellationToken)
     {
-        await _gate.WaitAsync(cancellationToken);
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var entries = _entries.Values.ToList();
@@ -40,14 +40,14 @@ public sealed partial class AiMcpService : IAiMcpService, IAsyncDisposable
 
         if (_entries.TryRemove(server.Id, out var stale))
         {
-            await DisposeEntryAsync(stale, cancellationToken);
+            await DisposeEntryAsync(stale, cancellationToken).ConfigureAwait(false);
         }
 
         var created = new RuntimeEntry(server);
         var winner = _entries.GetOrAdd(server.Id, created);
         if (!ReferenceEquals(winner, created))
         {
-            await DisposeEntryAsync(created, cancellationToken);
+            await DisposeEntryAsync(created, cancellationToken).ConfigureAwait(false);
             return winner;
         }
 
@@ -59,7 +59,7 @@ public sealed partial class AiMcpService : IAiMcpService, IAsyncDisposable
         AiMcpServerConfig server,
         CancellationToken cancellationToken)
     {
-        await entry.ConnectGate.WaitAsync(cancellationToken);
+        await entry.ConnectGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var view = entry.Read();
@@ -71,10 +71,10 @@ public sealed partial class AiMcpService : IAiMcpService, IAsyncDisposable
             var replaced = entry.Reset();
             if (replaced is not null)
             {
-                await DisposeConnectionAsync(entry.Config, replaced);
+                await DisposeConnectionAsync(entry.Config, replaced).ConfigureAwait(false);
             }
 
-            if (!await RequestLaunchAsync(server, cancellationToken))
+            if (!await RequestLaunchAsync(server, cancellationToken).ConfigureAwait(false))
             {
                 entry.MarkFailed("启动未获批准。");
                 return entry;
@@ -85,7 +85,7 @@ public sealed partial class AiMcpService : IAiMcpService, IAsyncDisposable
             timeout.CancelAfter(_options.McpConnectTimeout);
             try
             {
-                var connection = await _factory.ConnectAsync(server, timeout.Token);
+                var connection = await _factory.ConnectAsync(server, timeout.Token).ConfigureAwait(false);
                 entry.MarkReady(connection, connection.Tools);
                 _logger.LogInformation(
                     "MCP 服务器已连接 {Server}（{Transport}），工具数 {Count}",
@@ -138,7 +138,7 @@ public sealed partial class AiMcpService : IAiMcpService, IAsyncDisposable
                 summary,
                 null,
                 IsWrite: true),
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
         if (decision == AiApprovalDecision.Denied)
         {
             _logger.LogWarning("MCP 服务器启动被拒绝 {Server}", server.Name);

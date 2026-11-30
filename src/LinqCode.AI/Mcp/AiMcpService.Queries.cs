@@ -18,7 +18,7 @@ public sealed partial class AiMcpService : IAiMcpService, IAsyncDisposable
         var enabled = _settings.Current
             .Where(server => server.Enabled)
             .ToList();
-        await RemoveStaleEntriesAsync(enabled, cancellationToken);
+        await RemoveStaleEntriesAsync(enabled, cancellationToken).ConfigureAwait(false);
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var functions = new List<AIFunction>();
@@ -29,13 +29,13 @@ public sealed partial class AiMcpService : IAiMcpService, IAsyncDisposable
                 break;
             }
 
-            var entry = await EnsureEntryAsync(server, cancellationToken);
+            var entry = await EnsureEntryAsync(server, cancellationToken).ConfigureAwait(false);
             if (entry is null)
             {
                 continue;
             }
 
-            entry = await EnsureConnectedAsync(entry, server, cancellationToken);
+            entry = await EnsureConnectedAsync(entry, server, cancellationToken).ConfigureAwait(false);
             var view = entry.Read();
             if (view.State != AiMcpServerState.Ready)
             {

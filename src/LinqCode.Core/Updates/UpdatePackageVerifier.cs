@@ -8,7 +8,11 @@ public static class UpdatePackageVerifier
     /// <summary>计算文件的小写十六进制 SHA-256。</summary>
     public static async Task<string> ComputeSha256Async(string path, CancellationToken cancellationToken = default)
     {
+        // 这一处不能用 ConfigureAwait(false)：CFA 作用于 IAsyncDisposable 会返回
+        // ConfiguredAsyncDisposable，stream 就不再是 Stream，没法传给 HashDataAsync。
+#pragma warning disable CA2007 // 见上：类型会变成 ConfiguredAsyncDisposable
         await using var stream = File.OpenRead(path);
+#pragma warning restore CA2007
         var hash = await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
         return Convert.ToHexStringLower(hash);
     }

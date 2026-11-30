@@ -20,7 +20,7 @@ public sealed partial class FileAiChatSessionStore : IAiChatSessionStore, IDispo
         try
         {
             var state = JsonSerializer.Deserialize<SessionState>(
-                await AtomicFile.ReadAllTextAsync(_statePath, cancellationToken),
+                await AtomicFile.ReadAllTextAsync(_statePath, cancellationToken).ConfigureAwait(false),
                 JsonOptions);
             return state?.ActiveId is { } id && IsValidId(id) && File.Exists(Resolve(id))
                 ? id
@@ -43,7 +43,7 @@ public sealed partial class FileAiChatSessionStore : IAiChatSessionStore, IDispo
             throw new ArgumentException("会话 ID 无效。", nameof(id));
         }
 
-        await _writeGate.WaitAsync(cancellationToken);
+        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (File.Exists(_statePath) && PathSafety.IsReparsePoint(_statePath))
@@ -54,7 +54,7 @@ public sealed partial class FileAiChatSessionStore : IAiChatSessionStore, IDispo
             await AtomicFile.WriteAllTextAsync(
                 _statePath,
                 JsonSerializer.Serialize(new SessionState(id), JsonOptions),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
         }
         finally
         {

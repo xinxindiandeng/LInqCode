@@ -30,7 +30,7 @@ public sealed partial class FileAiChatSessionStore : IAiChatSessionStore, IDispo
                     continue;
                 }
 
-                var session = await ReadSessionAsync(path, id, cancellationToken);
+                var session = await ReadSessionAsync(path, id, cancellationToken).ConfigureAwait(false);
                 if (session is null)
                 {
                     continue;
@@ -83,7 +83,7 @@ public sealed partial class FileAiChatSessionStore : IAiChatSessionStore, IDispo
 
         try
         {
-            return await ReadSessionAsync(path, id, cancellationToken);
+            return await ReadSessionAsync(path, id, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or JsonException)

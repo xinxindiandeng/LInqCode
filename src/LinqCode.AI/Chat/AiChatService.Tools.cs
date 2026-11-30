@@ -43,7 +43,7 @@ public sealed partial class AiChatService : IAiAssistant
             await foreach (var update in client.GetStreamingResponseAsync(
                 messages,
                 chatOptions,
-                cancellationToken))
+                cancellationToken).ConfigureAwait(false))
             {
                 if (!string.IsNullOrEmpty(update.Text))
                 {
@@ -112,7 +112,7 @@ public sealed partial class AiChatService : IAiAssistant
                 var (success, result) = await InvokeToolAsync(
                     call,
                     functionsByName,
-                    cancellationToken);
+                    cancellationToken).ConfigureAwait(false);
                 writer.TryWrite(new AiToolResultEvent(
                     call.CallId ?? string.Empty,
                     call.Name,
@@ -138,7 +138,7 @@ public sealed partial class AiChatService : IAiAssistant
         try
         {
             var arguments = new AIFunctionArguments(call.Arguments);
-            var result = await function.InvokeAsync(arguments, cancellationToken);
+            var result = await function.InvokeAsync(arguments, cancellationToken).ConfigureAwait(false);
             return (true, result as string ?? JsonSerializer.Serialize(result));
         }
         catch (OperationCanceledException)

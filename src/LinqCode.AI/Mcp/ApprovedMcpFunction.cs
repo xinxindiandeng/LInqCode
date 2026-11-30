@@ -57,7 +57,7 @@ internal sealed class ApprovedMcpFunction : AIFunction
             $"{_serverName} · {_toolName}\n{Truncate(argumentJson, 800)}";
         var decision = await _approval.RequestAsync(
             new AiApprovalRequest(_approvalKey, summary, null, IsWrite: true),
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
         if (decision == AiApprovalDecision.Denied)
         {
             _logger.LogInformation(
@@ -69,7 +69,7 @@ internal sealed class ApprovedMcpFunction : AIFunction
 
         try
         {
-            var result = await _inner.InvokeAsync(arguments, cancellationToken);
+            var result = await _inner.InvokeAsync(arguments, cancellationToken).ConfigureAwait(false);
             _logger.LogInformation(
                 "MCP tool {Server}/{Tool} completed",
                 _serverName,

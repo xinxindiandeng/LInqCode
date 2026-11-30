@@ -34,7 +34,7 @@ public sealed partial class AiToolCatalog
                 $"Replace the current script ({original.Length} → {newText.Length} characters).",
                 FormatDiff(diff),
                 IsWrite: true),
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
         if (decision == AiApprovalDecision.Denied)
         {
             return "User denied the write. The script is unchanged. Do not claim the edit was applied.";
@@ -63,7 +63,7 @@ public sealed partial class AiToolCatalog
         var snapshot = await _context.GetSnapshotAsync(
             includeSelection: true,
             includeLastRun: false,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
         var selection = snapshot.Selection;
         if (selection is null || selection.Length == 0)
         {
@@ -91,7 +91,7 @@ public sealed partial class AiToolCatalog
                 $"({selection.Length} → {newText?.Length ?? 0} characters).",
                 FormatDiff(diff),
                 IsWrite: true),
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
         if (decision == AiApprovalDecision.Denied)
         {
             return "User denied the selection edit. The script is unchanged.";

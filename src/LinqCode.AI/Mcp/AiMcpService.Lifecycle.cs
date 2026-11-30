@@ -30,7 +30,7 @@ public sealed partial class AiMcpService : IAiMcpService, IAsyncDisposable
             return new AiMcpTestResult(true, $"已连接，共 {cached.Count} 个工具。", cached);
         }
 
-        if (!await RequestLaunchAsync(server, cancellationToken))
+        if (!await RequestLaunchAsync(server, cancellationToken).ConfigureAwait(false))
         {
             return new AiMcpTestResult(false, "启动未获批准。", []);
         }
@@ -40,7 +40,7 @@ public sealed partial class AiMcpService : IAiMcpService, IAsyncDisposable
         IMcpConnection? connection = null;
         try
         {
-            connection = await _factory.ConnectAsync(server, timeout.Token);
+            connection = await _factory.ConnectAsync(server, timeout.Token).ConfigureAwait(false);
             var tools = BuildToolInfos(server, connection.Tools);
             _logger.LogInformation(
                 "MCP 测试连接成功 {Server}，工具数 {Count}",
@@ -67,16 +67,16 @@ public sealed partial class AiMcpService : IAiMcpService, IAsyncDisposable
         {
             if (connection is not null)
             {
-                await connection.DisposeAsync();
+                await connection.DisposeAsync().ConfigureAwait(false);
             }
         }
     }
 
     public async Task ReloadAsync(CancellationToken cancellationToken)
     {
-        foreach (var entry in await TakeAllAsync(cancellationToken))
+        foreach (var entry in await TakeAllAsync(cancellationToken).ConfigureAwait(false))
         {
-            await DisposeEntryAsync(entry, cancellationToken);
+            await DisposeEntryAsync(entry, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -84,7 +84,7 @@ public sealed partial class AiMcpService : IAiMcpService, IAsyncDisposable
     {
         if (_entries.TryRemove(serverId, out var entry))
         {
-            await DisposeEntryAsync(entry, cancellationToken);
+            await DisposeEntryAsync(entry, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -94,7 +94,7 @@ public sealed partial class AiMcpService : IAiMcpService, IAsyncDisposable
     {
         var ids = enabled.Select(server => server.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var removed = new List<RuntimeEntry>();
-        await _gate.WaitAsync(cancellationToken);
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             foreach (var pair in _entries)
@@ -117,20 +117,20 @@ public sealed partial class AiMcpService : IAiMcpService, IAsyncDisposable
 
         foreach (var entry in removed)
         {
-            await DisposeEntryAsync(entry, cancellationToken);
+            await DisposeEntryAsync(entry, cancellationToken).ConfigureAwait(false);
         }
     }
 
     private async Task DisposeEntryAsync(RuntimeEntry entry, CancellationToken cancellationToken)
     {
         // 与连接流程互斥：连接进行到一半时不能被拆掉，否则会把刚建好的子进程漏掉。
-        await entry.ConnectGate.WaitAsync(cancellationToken);
+        await entry.ConnectGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var connection = entry.Reset();
             if (connection is not null)
             {
-                await DisposeConnectionAsync(entry.Config, connection);
+                await DisposeConnectionAsync(entry.Config, connection).ConfigureAwait(false);
             }
         }
         finally
@@ -143,7 +143,7 @@ public sealed partial class AiMcpService : IAiMcpService, IAsyncDisposable
     {
         try
         {
-            await connection.DisposeAsync();
+            await connection.DisposeAsync().ConfigureAwait(false);
         }
         catch (Exception exception)
         {

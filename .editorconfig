@@ -20,6 +20,12 @@ dotnet_style_qualification_for_field = false:suggestion
 dotnet_style_qualification_for_property = false:suggestion
 dotnet_style_qualification_for_method = false:suggestion
 
+# CA2007 不在 latest-recommended 的默认启用集合里，而且不适合当门禁：
+# 它对 `await using var x = …` 会要求把 x 配成 ConfiguredAsyncDisposable，
+# 那样 x 就不能再当 Stream / DbConnection 用了（全仓这类写法 39 处以上）。
+# 库层「普通 await 必须带 ConfigureAwait(false)」由 Architecture.Tests 守。
+dotnet_diagnostic.CA2007.severity = none
+
 [*.{json,yml,yaml}]
 indent_size = 2
 
