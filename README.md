@@ -54,8 +54,8 @@ pwsh scripts/fetch-netcoredbg.ps1 -Runtime all    # win-x64 + linux-x64 + linux-
 
 | 任务 | 平台 | 覆盖 |
 |---|---|---|
-| 构建 + 全量测试 | `windows-latest` | 整套解决方案（含 WPF / Arc 界面测试），1688 例 |
-| 构建 + 测试 + 打包 | `ubuntu-latest`（linux-x64）、`macos-15`（osx-arm64） | 8 个跨平台测试工程（Core / Runtime / Debugger / AI / PluginHost / Modularity / Extensibility / Diagnostics）+ Arc 打包**静态**门禁 |
+| 构建 + 全量测试 | `windows-latest` | 整套解决方案（含 WPF / Arc 界面测试），1694 例 |
+| 构建 + 测试 + 打包 | `ubuntu-latest`（linux-x64）、`macos-15`（osx-arm64） | 8 个跨平台测试工程（1130 例）+ Arc 打包**静态**门禁 |
 
 CI **不跑** `--smoke` / `--shot`：两者都要图形会话，托管 runner 上没有。功能冒烟仍是发布前在目标平台执行的本地门禁；`scripts/release.ps1` 会把 `smokeChecked=false` 判为不可发布，这条底线没有被 CI 绕过。非 Windows 上的打包用 `-SkipSmoke`，静态门禁（体积、文件数、必需文件、包内适配器、`tar.gz` 的 0755）仍然全跑。
 

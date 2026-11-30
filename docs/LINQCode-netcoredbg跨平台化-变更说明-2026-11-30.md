@@ -186,8 +186,8 @@ osx zip 内的 `__MACOSX/._*` 资源叉在解压阶段过滤。
 
 | 任务 | 平台 | 覆盖 |
 |---|---|---|
-| 构建 + 全量测试 | `windows-latest` | 整套解决方案（含 WPF / Arc 界面测试），1688 例 |
-| 构建 + 测试 + 打包 | `ubuntu-latest`（linux-x64） / `macos-15`（osx-arm64） | 8 个跨平台测试工程 + Arc 打包静态门禁 |
+| 构建 + 全量测试 | `windows-latest` | 整套解决方案（含 WPF / Arc 界面测试），1694 例 |
+| 构建 + 测试 + 打包 | `ubuntu-latest`（linux-x64） / `macos-15`（osx-arm64） | 8 个跨平台测试工程（1130 例）+ Arc 打包静态门禁 |
 
 设计取舍：
 
@@ -206,3 +206,37 @@ osx zip 内的 `__MACOSX/._*` 资源叉在解压阶段过滤。
 本地已验证的部分：Release 全量构建 0 警告 0 错误、`dotnet restore --ignore-failed-sources` 可接受、
 逐工程 `dotnet test` 的 trx 参数形态可用。**首次 Linux/macOS 运行预计会暴露真实的平台假设**
 （路径分隔符、临时目录、进程启动），这正是这个流水线存在的意义，出现红灯属于预期内的第一轮结果。
+
+## 13. 首次实跑：跑到全绿为止，抓出 9 个真实问题
+
+预期「第一轮会红」是保守了——实际红了六轮才全绿。问题分三层，其中**一半是产品缺陷，不是测试问题**。
+
+| # | 现象 | 根因 | 层 |
+|---|---|---|---|
+| 1 | macOS job 0 秒 `cancelled`，无任何 step | `macos-14` 镜像已于 2026-11-02 退役；annotation 是 `configuration 'macos-14-arm64-us-default' is not supported` | CI 平台 |
+| 2 | Windows `PluginHost.Tests` 55/122 红 | 测试写死 `artifacts/bin/**debug**`，CI 用 Release | 测试 |
+| 3 | Linux `Diagnostics` 1/29 红 | 测试用 `TrimEnd('\\')` 去尾分隔符，Linux 是 `/` | 测试 |
+| 4 | Windows `AtomicFile` 并发替换抛 `UnauthorizedAccessException`（624 ms = 10 次退避跑满） | `WriteAllTextAsync` 没取同步版已有的桶锁；8 个写者同进程抢同一个 `Move` | **产品** |
+| 5 | Linux `ComposeExpandsGacFullNameToProbedFile` 红 | 测试写死 `C:\...`，`Path.GetFileNameWithoutExtension` 在 Linux 不认反斜杠 | 测试 |
+| 6 | macOS `PluginHost.Tests` 10 例在 0.8 s 内全红 | 管道名 47 字符 → `$TMPDIR/CoreFxPipe_<name>` 超 `sun_path` 的 104 字节；Linux 的 `/tmp` 只 64、macOS 的 `/var/folders/...` 到 106 | **产品** |
+| 7 | Linux `SqliteTakesFileNameWithoutExtension` 红 | `ConnectionNaming` 依赖 `Path.GetFileNameWithoutExtension`，连接串里的外来分隔符切不出文件名 | **产品** |
+| 8 | Linux `RecentFilesDeduplicateByPath` 返回空集合 | `AddRecentFile` 把「不在盘上但大小写等价」的写法插到最前，`Prune` 的 `File.Exists` 随后把它丢掉 | **产品** |
+| 9 | macOS `McpStdioEndToEnd` 5 例，工具列表为空（0.04 s，不是超时） | stdio 子进程不继承环境变量，SDK 白名单里没有 `DOTNET_ROOT`；macOS 的 apphost 只找 `/usr/local/share/dotnet` → `exit 131 / missing_runtime` | **产品** |
+
+另有 3 例 `NetCoreDbgLocatorTests` 在 Linux 首跑红，属「镜像只在 Windows 做」这个前提没写进测试——
+把平台决定抽成 `RequiresRelocation` 后按平台断言，三个用例在两边各自都有意义（不靠跳过）。
+
+调试方法上最值得留下的两条：
+
+- **`steps[].conclusion` 看不出原因时读 check-run annotations**。平台级拒绝（镜像退役、配额）
+  只写在那里，日志里一个字都没有。
+- **让断言自带诊断**。第 9 条前半程只知道「工具列表为空」，把 `GetStatusAsync` 的状态与 error
+  打进断言后，一次就拿到了 `exit code: 131` 和 stderr 尾巴——否则只能继续猜。
+
+最终结果（run `46426830114`，commit `90780e4fba`）：
+
+| 平台 | 工程 | 用例 | 结果 |
+|---|---|---|---|
+| `windows-latest` | 14 | 1694 | 全绿（含 WPF / Arc 界面测试） |
+| `ubuntu-latest`（linux-x64） | 8 | 1130 | 全绿 + 打包静态门禁 |
+| `macos-15`（osx-arm64） | 8 | 1130 | 全绿 + 打包静态门禁 |
