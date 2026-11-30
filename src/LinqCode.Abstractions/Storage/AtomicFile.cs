@@ -12,11 +12,16 @@ namespace LinqCode.Abstractions.Storage;
 public static class AtomicFile
 {
     /// <summary>
-    /// 按路径分桶的写锁。用固定数量的桶，而不是「每个路径一个锁对象」——
+    /// 按路径分桶的闸门，**读写共用**。用固定数量的桶，而不是「每个路径一个锁对象」——
     /// 后者会为每个写过的完整路径永久保留一个条目（恢复快照、设置、连接仓库……），
-    /// 路径随会话累积就是慢性内存泄漏。分桶的代价只是不同路径偶尔共用一把锁。
+    /// 路径随会话累积就是慢性内存泄漏。分桶的代价只是不同路径偶尔共用一把闸门。
     /// </summary>
-    private static readonly object[] Locks = CreateLocks(BucketCount);
+    /// <remarks>
+    /// 读者也要过闸门：同一进程里读句柄会挡住 <c>Move</c> 的替换（<c>MoveFile</c> 报
+    /// <c>ACCESS_DENIED</c>），只靠写侧重试是治标 —— 读者高频轮询时重试预算总有耗光的时候。
+    /// 实测：8 写者无读者 5/5 轮零失败；加上 4 个连续轮询的读者后 10 轮里红 6 轮。
+    /// </remarks>
+    private static readonly SemaphoreSlim[] Gates = CreateGates(BucketCount);
 
     private const int BucketCount = 64;
 
@@ -36,7 +41,9 @@ public static class AtomicFile
         var directory = Path.GetDirectoryName(fullPath)!;
         Directory.CreateDirectory(directory);
 
-        lock (LockFor(fullPath))
+        var gate = GateFor(fullPath);
+        gate.Wait();
+        try
         {
             var temp = CreateTempPath(fullPath);
             try
@@ -49,11 +56,15 @@ public static class AtomicFile
                 DeleteQuietly(temp);
             }
         }
+        finally
+        {
+            gate.Release();
+        }
     }
 
     /// <summary>
     /// 异步原子写。临时名本身带 GUID，所以「写临时文件」这一步可以完全并发；
-    /// 桶锁只包住最后的 <c>Move</c> —— 那一段是排他的。
+    /// 路径闸门只包住最后的 <c>Move</c> —— 那一段是排他的。
     /// </summary>
     /// <remarks>
     /// 之前这里刻意不取桶锁，理由是「锁只是减少 Move 的重试次数」。这个判断在**多进程**下成立，
@@ -75,9 +86,15 @@ public static class AtomicFile
         try
         {
             await File.WriteAllTextAsync(temp, content, cancellationToken).ConfigureAwait(false);
-            lock (LockFor(fullPath))
+            var gate = GateFor(fullPath);
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
                 MoveWithRetry(temp, fullPath);
+            }
+            finally
+            {
+                gate.Release();
             }
         }
         finally
@@ -105,16 +122,25 @@ public static class AtomicFile
     /// <exception cref="FileNotFoundException">路径不存在，与 <c>File.ReadAllText</c> 一致。</exception>
     public static string ReadAllText(string path)
     {
-        using var stream = new FileStream(
-            path,
-            FileMode.Open,
-            FileAccess.Read,
-            ReaderShare,
-            bufferSize: 4096,
-            FileOptions.SequentialScan);
-        // 显式给编码才能保留 File.ReadAllText 的 BOM 检测语义。
-        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        return reader.ReadToEnd();
+        var gate = GateFor(Path.GetFullPath(path));
+        gate.Wait();
+        try
+        {
+            using var stream = new FileStream(
+                path,
+                FileMode.Open,
+                FileAccess.Read,
+                ReaderShare,
+                bufferSize: 4096,
+                FileOptions.SequentialScan);
+            // 显式给编码才能保留 File.ReadAllText 的 BOM 检测语义。
+            using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            return reader.ReadToEnd();
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
     /// <inheritdoc cref="ReadAllText"/>
@@ -133,15 +159,24 @@ public static class AtomicFile
     /// </remarks>
     public static async Task<string> ReadAllTextAsync(string path, CancellationToken cancellationToken = default)
     {
-        using var stream = new FileStream(
-            path,
-            FileMode.Open,
-            FileAccess.Read,
-            ReaderShare,
-            bufferSize: 4096,
-            FileOptions.Asynchronous | FileOptions.SequentialScan);
-        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        return await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+        var gate = GateFor(Path.GetFullPath(path));
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var stream = new FileStream(
+                path,
+                FileMode.Open,
+                FileAccess.Read,
+                ReaderShare,
+                bufferSize: 4096,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
+            using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            return await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
     /// <summary>损坏文件改名为 .bad-时间-原因；失败时不阻塞启动。</summary>
@@ -189,19 +224,23 @@ public static class AtomicFile
         }
     }
 
-    private static object[] CreateLocks(int count)
+    private static SemaphoreSlim[] CreateGates(int count)
     {
-        var buckets = new object[count];
+        var buckets = new SemaphoreSlim[count];
         for (var index = 0; index < count; index++)
         {
-            buckets[index] = new object();
+            buckets[index] = new SemaphoreSlim(1, 1);
         }
 
         return buckets;
     }
 
-    private static object LockFor(string fullPath) =>
-        Locks[(uint)StringComparer.OrdinalIgnoreCase.GetHashCode(fullPath) % (uint)Locks.Length];
+    /// <summary>
+    /// 桶号对大小写不敏感：Windows 上 <c>A.json</c> 与 <c>a.json</c> 是同一个文件，必须同桶。
+    /// Unix 上它们是两个文件，共用一把闸门只是偶尔多等一次，不影响正确性。
+    /// </summary>
+    private static SemaphoreSlim GateFor(string fullPath) =>
+        Gates[(uint)StringComparer.OrdinalIgnoreCase.GetHashCode(fullPath) % (uint)Gates.Length];
 
     private static void MoveWithRetry(string source, string destination)
     {

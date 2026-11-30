@@ -1,3 +1,5 @@
+using System.Globalization;
+using LinqCode.Abstractions.Modules;
 using LinqCode.Abstractions.Storage;
 using Xunit;
 
@@ -223,5 +225,146 @@ public sealed class AtomicFileTests : IDisposable
         AtomicFile.WriteAllText(TargetPath, "{}");
 
         Assert.False(PathSafety.IsReparsePoint(TargetPath));
+    }
+
+    /// <summary>
+    /// 压测（对照）：只有写者、没有读者。同路径写者被桶锁串行化，理论上不该有任何失败。
+    /// 这一条与下一条配对使用：它绿而下一条红，就说明干扰源是读者而不是写者之间的竞争。
+    /// </summary>
+    [Fact]
+    public async Task ConcurrentWritersWithoutReadersDoNotThrow()
+    {
+        const int writerCount = 8;
+        const int writesPerWriter = 12;
+        const int payloadSize = 4096;
+        AtomicFile.WriteAllText(TargetPath, new string('0', payloadSize));
+
+        var failures = new List<Exception>();
+        var writerTasks = Enumerable.Range(0, writerCount).Select(writer => Task.Run(async () =>
+        {
+            var payload = new string((char)('a' + writer), payloadSize);
+            for (var i = 0; i < writesPerWriter; i++)
+            {
+                try
+                {
+                    if ((i & 1) == 0)
+                    {
+                        AtomicFile.WriteAllText(TargetPath, payload);
+                    }
+                    else
+                    {
+                        await AtomicFile.WriteAllTextAsync(TargetPath, payload);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    lock (failures)
+                    {
+                        failures.Add(ex);
+                    }
+                }
+            }
+        })).ToArray();
+
+        await Task.WhenAll(writerTasks);
+
+        Assert.Empty(failures);
+    }
+
+    /// <summary>
+    /// 压测：多写者与多读者同时跑。读者读到的任何内容都必须是**某一次完整写入**，
+    /// 不能是两段拼接的半截内容 —— 原子替换一旦退化成「直接写目标」，这里立刻抓到。
+    /// </summary>
+    /// <remarks>
+    /// 用「整串同一字符」当不变量：不同写者用不同字符，读到夹花就说明读者看见了中间态。
+    /// 同步版与异步版交替写，是因为这两条路径的锁范围不同（同步版整段持锁、异步版只锁 Move）。
+    /// </remarks>
+    [Fact]
+    public async Task ConcurrentWritersAndReadersNeverSeeTornContent()
+    {
+        const int writerCount = 8;
+        const int writesPerWriter = 12;
+        const int readerCount = 4;
+        const int payloadSize = 4096;
+        AtomicFile.WriteAllText(TargetPath, new string('0', payloadSize));
+
+        using var stop = new CancellationTokenSource();
+        var torn = new List<string>();
+        var readFailures = new List<Exception>();
+
+        var readerTasks = Enumerable.Range(0, readerCount).Select(_ => Task.Run(() =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                try
+                {
+                    var text = AtomicFile.ReadAllText(TargetPath);
+                    if (text.Length != payloadSize || text.Any(character => character != text[0]))
+                    {
+                        lock (torn)
+                        {
+                            torn.Add(text.Length + ":" + text[..Math.Min(16, text.Length)]);
+                        }
+                    }
+                }
+                catch (FileNotFoundException)
+                {
+                    // 替换瞬间理论上不该出现，真出现也不影响不变量判定。
+                }
+                catch (Exception ex)
+                {
+                    lock (readFailures)
+                    {
+                        readFailures.Add(ex);
+                    }
+                }
+            }
+        })).ToArray();
+
+        var writerTasks = Enumerable.Range(0, writerCount).Select(writer => Task.Run(async () =>
+        {
+            var payload = new string((char)('a' + writer), payloadSize);
+            for (var i = 0; i < writesPerWriter; i++)
+            {
+                if ((i & 1) == 0)
+                {
+                    AtomicFile.WriteAllText(TargetPath, payload);
+                }
+                else
+                {
+                    await AtomicFile.WriteAllTextAsync(TargetPath, payload);
+                }
+            }
+        })).ToArray();
+
+        await Task.WhenAll(writerTasks);
+        stop.Cancel();
+        await Task.WhenAll(readerTasks);
+
+        Assert.Empty(torn);
+        Assert.Empty(readFailures);
+        var final = AtomicFile.ReadAllText(TargetPath);
+        Assert.Equal(payloadSize, final.Length);
+        Assert.Single(final.Distinct());
+    }
+
+    /// <summary>
+    /// 压测：并发改模块禁用集合，重新打开后一条都不能丢。
+    /// <see cref="ModuleStateStore"/> 在锁内落盘，掉一条就是锁或落盘口径出了问题。
+    /// </summary>
+    [Fact]
+    public void ConcurrentModuleStateUpdatesAreNotLost()
+    {
+        var stateRoot = Path.Combine(_dir, "state-root");
+        Directory.CreateDirectory(stateRoot);
+        var store = new ModuleStateStore(stateRoot);
+        var ids = Enumerable.Range(0, 32)
+            .Select(index => "module-" + index.ToString("D2", CultureInfo.InvariantCulture))
+            .ToArray();
+
+        Parallel.ForEach(ids, id => store.SetDisabled(id, disabled: true));
+
+        var reopened = new ModuleStateStore(stateRoot);
+        Assert.All(ids, id => Assert.True(reopened.IsDisabled(id), "丢了禁用项：" + id));
     }
 }
