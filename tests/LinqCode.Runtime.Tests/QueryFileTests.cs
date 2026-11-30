@@ -55,6 +55,51 @@ public sealed class QueryFileTests : IDisposable
         Assert.Single(service.LoadRecentFiles());
     }
 
+    /// <summary>读路径移到锁外之后，并发的「读 + 加」必须仍收敛到同一份列表。</summary>
+    /// <remarks>
+    /// 这里守的是「旧快照后落盘」那条线：LoadRecentFiles 在锁外读出内容、算出剪枝结果，
+    /// 写回时若不再核对盘上内容，就会把并发 AddRecentFile 刚插入的条目顶掉。
+    /// 断言的是最终不变量（该在的在、该没的没），不针对具体交错顺序——交错不可控，
+    /// 但任何一轮跑出「added 丢了」都说明核对被写坏了。
+    /// </remarks>
+    [Fact]
+    public async Task ConcurrentReadAndAddKeepTheListConsistent()
+    {
+        var service = new QueryFileService(RecentPath);
+        var kept = CreateFile("keep.linq");
+        var added = CreateFile("added.linq");
+        var deleted = CreateFile("deleted.linq");
+        service.AddRecentFile(kept);
+        service.AddRecentFile(deleted);
+        // 删掉之后第一次读必然要走「剪枝 + 写回」，让读写在同一段时间里真正重叠。
+        File.Delete(deleted);
+
+        using var start = new ManualResetEventSlim();
+        var writer = Task.Run(() =>
+        {
+            start.Wait();
+            for (var i = 0; i < 60; i++)
+            {
+                service.AddRecentFile(added);
+            }
+        });
+        var reader = Task.Run(() =>
+        {
+            start.Wait();
+            for (var i = 0; i < 60; i++)
+            {
+                _ = service.LoadRecentFiles();
+            }
+        });
+        start.Set();
+        await Task.WhenAll(writer, reader);
+
+        var recent = service.LoadRecentFiles();
+        Assert.Contains(kept, recent);
+        Assert.Contains(added, recent);
+        Assert.DoesNotContain(deleted, recent);
+    }
+
     [Fact]
     public async Task RecoveryRoundTripPreservesHeaderAndCode()
     {

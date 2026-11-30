@@ -134,8 +134,10 @@ public sealed class RecoveryService : IRecoveryService, IDisposable
 
             var dismissed = snapshot with { IsDirty = false, SavedAt = DateTimeOffset.Now };
             var json = JsonSerializer.Serialize(ToDto(dismissed), SerializerOptions);
-            await File.WriteAllTextAsync(path, json, new UTF8Encoding(false), cancellationToken)
-                .ConfigureAwait(false);
+
+            // 与 SaveAsync 同口径走原子写：直写时若进程刚好在这里崩，留下的半截 JSON
+            // 会让下次启动的 TryRecoverAsync 把它当损坏快照丢掉，用户就白丢一次恢复机会。
+            await AtomicFile.WriteAllTextAsync(path, json, cancellationToken).ConfigureAwait(false);
         }
         finally
         {

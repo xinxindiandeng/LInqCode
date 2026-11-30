@@ -26,7 +26,12 @@ public static partial class UpdateStartupGuard
         try
         {
             Directory.CreateDirectory(root);
-            File.WriteAllText(
+
+            // 原子写，而不是直接 File.WriteAllText：父进程只看 ready.ok 是否存在就判「已就绪」，
+            // 直写会在「文件已创建、内容还在缓冲区」的瞬间被看到；写一半失败（磁盘满 / 被拦截）
+            // 更会留下 0 字节半成品，父进程照样判成功。换临时文件 + rename 后，
+            // 看得到就一定写得完——这是「存在即就绪」这条契约成立的前提。
+            AtomicFile.WriteAllText(
                 Path.Combine(root, ReadyFileName),
                 Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
         }
