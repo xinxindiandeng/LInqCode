@@ -77,7 +77,7 @@
       "linqcode.abstractions": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Core": "[0.1.0, )",
+          "LinqCode.Core": "[0.1.1, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, 10.0.15]",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, 10.0.15]"
         }
@@ -91,14 +91,14 @@
       "linqcode.platform.abstractions": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Abstractions": "[0.1.0, )"
+          "LinqCode.Abstractions": "[0.1.1, )"
         }
       },
       "linqcode.protocol": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Abstractions": "[0.1.0, )",
-          "LinqCode.Core": "[0.1.0, )",
+          "LinqCode.Abstractions": "[0.1.1, )",
+          "LinqCode.Core": "[0.1.1, )",
           "StreamJsonRpc": "[2.26.150, 2.26.150]"
         }
       },
