@@ -62,11 +62,14 @@ jobs:
       - name: 构建
         run: dotnet build LinqCode.sln -c Release --no-restore
 
+      # 不给 LogFileName：sln 级测试会把十几个工程跑在同一个 --results-directory，
+      # 写死名字会让它们互相覆盖（只剩最后一个工程的 trx，等于丢证据）。
+      # 默认命名带时间戳，够用。
       - name: 测试
         run: >
           dotnet test LinqCode.sln -c Release --no-build
           --results-directory artifacts/test-results
-          --logger "trx;LogFileName=tests.trx"
+          --logger trx
 
       - uses: actions/upload-artifact@v4
         if: always()
