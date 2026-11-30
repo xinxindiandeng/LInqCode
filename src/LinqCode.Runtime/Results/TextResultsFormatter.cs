@@ -30,6 +30,10 @@ public sealed partial class TextResultsFormatter : IResultsFormatter
 
         switch (node)
         {
+            case HtmlNode html:
+                // 纯文本降级：用内容自己的文本形态，而不是把标签当字符串打出来。
+                builder.Append(html.PlainText);
+                return;
             case ScalarNode scalar:
                 WriteScalar(scalar, builder, isRoot);
                 return;

@@ -45,11 +45,12 @@ public sealed class ResultsWriter
 
     /// <param name="toGrid">单次输出是否强制按数据网格渲染；<c>null</c> 表示跟随全局开关。</param>
     /// <param name="sourceLine">调用方在脚本里的行号（<c>[CallerLineNumber]</c>）；「从编辑器滚动结果」用它定位。</param>
-    public void WriteObject(object? value, string? title = null, int? maxDepth = null, bool? toGrid = null, int? sourceLine = null)
+    /// <param name="slot">可变槽位：同一槽位只保留最后一块（<c>DumpContainer</c> 用）；null 为普通追加。</param>
+    public void WriteObject(object? value, string? title = null, int? maxDepth = null, bool? toGrid = null, int? sourceLine = null, string? slot = null)
     {
         if (value is null)
         {
-            WriteScalar("null", title, sourceLine);
+            WriteScalar("null", title, sourceLine, slot);
             return;
         }
 
@@ -75,7 +76,8 @@ public sealed class ResultsWriter
             html,
             null,
             DateTimeOffset.Now,
-            SourceLine: sourceLine));
+            SourceLine: sourceLine,
+            Slot: slot));
     }
 
     /// <summary>
@@ -91,7 +93,7 @@ public sealed class ResultsWriter
             ? "<span class=\"lp-null\">null</span>"
             : _html.Format(_builder.Build(value, Limits), FormatOptions);
 
-    public void WriteText(string text, string? title = null, int? sourceLine = null)
+    public void WriteText(string text, string? title = null, int? sourceLine = null, string? slot = null)
     {
         if (text.Length == 0)
         {
@@ -107,7 +109,8 @@ public sealed class ResultsWriter
             null,
             null,
             DateTimeOffset.Now,
-            SourceLine: sourceLine));
+            SourceLine: sourceLine,
+            Slot: slot));
     }
 
     /// <summary>
@@ -117,7 +120,7 @@ public sealed class ResultsWriter
     /// 与 Dump 产物的区别只在「谁负责转义」：这里信任调用方给的标记。
     /// 与结果区渲染 HTML 块同一套信任边界 —— 脚本作者与查询代码同权限，不是外部内容。
     /// </remarks>
-    public void WriteHtml(string html, string? title = null, int? sourceLine = null)
+    public void WriteHtml(string html, string? title = null, int? sourceLine = null, string? slot = null)
     {
         if (string.IsNullOrWhiteSpace(html))
         {
@@ -133,7 +136,8 @@ public sealed class ResultsWriter
             html,
             null,
             DateTimeOffset.Now,
-            SourceLine: sourceLine));
+            SourceLine: sourceLine,
+            Slot: slot));
     }
 
     /// <summary>
@@ -187,8 +191,8 @@ public sealed class ResultsWriter
             DateTimeOffset.Now));
     }
 
-    private void WriteScalar(string text, string? title, int? sourceLine) =>
-        WriteText(text, title, sourceLine);
+    private void WriteScalar(string text, string? title, int? sourceLine, string? slot) =>
+        WriteText(text, title, sourceLine, slot);
 
     private void Emit(ResultChunk chunk)
     {

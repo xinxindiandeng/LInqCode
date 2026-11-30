@@ -18,6 +18,14 @@ namespace LinqCode.Arc.Services.Documents;
 
 public partial class ArcDocument
 {
+    // 可变槽位（DumpContainer）当前的落点。只在界面线程读写（都在 ApplyChunk 里）。
+    // 值存「上一次这个槽产出的那几条结果」的引用，靠引用反查位置 —— 存绝对索引的话，
+    // 中间任何一次插入/删除都要把所有槽的索引平移一遍，漏一个就是错位。
+    private readonly Dictionary<string, List<DocumentResult>> _slotItems = new(StringComparer.Ordinal);
+
+    // 同上，但记的是导出用 HTML 在 RawHtml 里的下标（导出不经过结果对象）。
+    private readonly Dictionary<string, int> _slotHtmlIndex = new(StringComparer.Ordinal);
+
     /// <summary>
     /// 结果块到达（任意线程）。解析放后台线程，成品按到达顺序回界面线程应用。
     /// </summary>
@@ -39,7 +47,25 @@ public partial class ArcDocument
         lock (_chunkGate)
         {
             // 留一份原块：折叠层级一变，结果区要按原块重解析（解析后的块已经把嵌套压平了）。
-            _resultChunks.Add(chunk);
+            // 可变槽位（DumpContainer）在同一位置覆盖：留着旧块会让「换折叠层级」把过期内容
+            // 重新解析回结果区，看起来像是面板自己退回去了。
+            if (chunk.Slot is { Length: > 0 } slot)
+            {
+                var slotIndex = _resultChunks.FindIndex(existing =>
+                    string.Equals(existing.Slot, slot, StringComparison.Ordinal));
+                if (slotIndex >= 0)
+                {
+                    _resultChunks[slotIndex] = chunk;
+                }
+                else
+                {
+                    _resultChunks.Add(chunk);
+                }
+            }
+            else
+            {
+                _resultChunks.Add(chunk);
+            }
 
             // 上一轮已被 Drain 收尾（channel 完成、泵退出）：为晚到的块重开一轮，避免静默丢弃。
             if (_chunkPump is null || _chunkPump.IsCompleted)
@@ -126,13 +152,91 @@ public partial class ArcDocument
     {
         if (chunk.Kind == ResultPayloadKind.Html && chunk.Html is { } html)
         {
-            RawHtml.Add(html);
+            if (chunk.Slot is { Length: > 0 } htmlSlot && _slotHtmlIndex.TryGetValue(htmlSlot, out var htmlIndex))
+            {
+                // 导出用的 HTML 也要跟着换，否则「保存为 HTML」里还是第一次的内容。
+                RawHtml[htmlIndex] = html;
+            }
+            else
+            {
+                if (chunk.Slot is { Length: > 0 } newSlot)
+                {
+                    _slotHtmlIndex[newSlot] = RawHtml.Count;
+                }
+
+                RawHtml.Add(html);
+            }
+        }
+
+        if (chunk.Slot is { Length: > 0 } slot)
+        {
+            ReplaceSlot(slot, items);
+            return;
         }
 
         foreach (var item in items)
         {
             Add(item);
         }
+    }
+
+    /// <summary>槽位块刷新：就地替换上一次那几条结果，保持它在结果区里的位置。</summary>
+    private void ReplaceSlot(string slot, IReadOnlyList<DocumentResult> items)
+    {
+        if (!_slotItems.TryGetValue(slot, out var previous) || IndexOfItem(previous) is not { } start)
+        {
+            _slotItems[slot] = [.. items];
+            foreach (var item in items)
+            {
+                Add(item);
+            }
+
+            return;
+        }
+
+        // 先覆盖公共长度，再处理长短差：DumpContainer 的内容通常长度不变（改个数字），
+        // 这条路径只发 N 次 Replace，不触碰后面的块。
+        var common = Math.Min(previous.Count, items.Count);
+        for (var i = 0; i < common; i++)
+        {
+            Results[start + i] = items[i];
+        }
+
+        for (var i = previous.Count - 1; i >= items.Count; i--)
+        {
+            Results.RemoveAt(start + i);
+        }
+
+        for (var i = previous.Count; i < items.Count; i++)
+        {
+            Results.Insert(start + i, items[i]);
+        }
+
+        _slotItems[slot] = [.. items];
+        RaisePropertyChanged(nameof(HasResults));
+        RaisePropertyChanged(nameof(ResultCountText));
+        RaiseStalenessChanged();
+        ForEachOutput(o => o.OnResultsChanged());
+    }
+
+    /// <summary>按引用找上一次那条结果现在的位置；找不到说明已被清空或折叠重排，按新块处理。</summary>
+    private int? IndexOfItem(List<DocumentResult> previous)
+    {
+        if (previous.Count == 0)
+        {
+            return null;
+        }
+
+        var first = previous[0];
+        for (var i = 0; i < Results.Count; i++)
+        {
+            if (ReferenceEquals(Results[i], first))
+            {
+                return i;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>把动作排进界面队列并等待其执行完。泵据此保证「解析 N+1」不会先于「应用 N」上屏。</summary>

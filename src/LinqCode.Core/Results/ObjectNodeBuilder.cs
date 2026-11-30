@@ -50,6 +50,15 @@ public sealed partial class ObjectNodeBuilder
         }
 
         var type = value.GetType();
+
+        // 自带 HTML 的内容先于一切判断：它不参与成员展开，也不该被深度上限切成 "[已截断]"
+        // ——注意这里在 depth 检查之前返回，否则嵌套在别的对象里的 Highlight 会显示成
+        // 一个「已达最大深度」的占位符。
+        if (value is IHtmlContent htmlContent)
+        {
+            return new HtmlNode(htmlContent.ToHtml(), htmlContent.ToPlainText());
+        }
+
         if (value is System.Linq.Expressions.Expression expression)
         {
             return ScalarNode.From(expression.ToString(), limits);

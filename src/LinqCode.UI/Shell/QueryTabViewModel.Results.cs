@@ -100,6 +100,22 @@ public sealed partial class QueryTabViewModel
     public void AddChunk(ResultChunk chunk)
     {
         EnsureResultsVisible();
+
+        // 可变槽位（DumpContainer）：同一槽只留最后一块。
+        // 用「替换」而不是「删旧 + 追加」：替换只发一次 Replace 通知，
+        // 结果区的滚动位置不会因为中间少了一条而跳走。
+        if (chunk.Slot is { Length: > 0 } slot)
+        {
+            for (var i = 0; i < Chunks.Count; i++)
+            {
+                if (string.Equals(Chunks[i].Slot, slot, StringComparison.Ordinal))
+                {
+                    Chunks[i] = chunk;
+                    return;
+                }
+            }
+        }
+
         Chunks.Add(chunk);
     }
 

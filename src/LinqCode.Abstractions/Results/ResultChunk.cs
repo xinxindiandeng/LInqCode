@@ -32,6 +32,15 @@ public sealed record GridPayload(
 /// 产出这一块的脚本行号（1 起，来自 <c>[CallerLineNumber]</c>）；未知为 <c>null</c>。
 /// 「从编辑器滚动结果」靠它把光标行映射到结果块，没有它只能退化成滚到末尾。
 /// </param>
+/// <param name="Slot">
+/// 可变槽位标识（<c>DumpContainer</c> 用）：同一槽位只有最后到达的那块显示在结果区，
+/// 前面的会被替换掉。<c>null</c> 表示普通追加块。
+/// </param>
+/// <remarks>
+/// 【为什么在协议层而不是在渲染层按 HTML 里的 id 去重】去重要在两个前端各做一遍，
+/// 还得让两边对「怎么从 HTML 里认出这个槽」保持同一套约定 —— 一处改动漏了就是
+/// 一边覆盖、一边堆叠。放成字段，判断只有 <c>Slot</c> 相等这一条。
+/// </remarks>
 public sealed record ResultChunk(
     string QueryId,
     long Sequence,
@@ -43,4 +52,5 @@ public sealed record ResultChunk(
     DateTimeOffset Timestamp,
     GridPayload? Grid = null,
     ChartSpec? Chart = null,
-    int? SourceLine = null);
+    int? SourceLine = null,
+    string? Slot = null);

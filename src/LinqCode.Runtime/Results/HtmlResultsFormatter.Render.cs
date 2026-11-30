@@ -18,6 +18,10 @@ public sealed partial class HtmlResultsFormatter : IResultsFormatter
 
         switch (node)
         {
+            case HtmlNode html:
+                // 信任边界：与方法注释里说的一致，内容由脚本作者提供，不转义。
+                builder.Append(html.Html);
+                return;
             case ScalarNode scalar:
                 RenderScalar(scalar, builder);
                 return;
