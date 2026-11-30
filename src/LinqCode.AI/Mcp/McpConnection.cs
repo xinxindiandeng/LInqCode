@@ -87,7 +87,16 @@ internal sealed class McpSdkConnectionFactory : IMcpConnectionFactory
                 _loggerFactory);
         }
 
+        // 白名单来自 SDK 的 GetDefaultEnvironmentVariables（PATH / HOME 之类），**不含 DOTNET_ROOT**。
+        // 少了它，子进程里的 .NET apphost 只能去「默认安装位置」找 runtime：
+        // Windows 还能查注册表，Linux 的 /usr/share/dotnet 通常正好就是默认位置，
+        // 而 macOS 的默认位置是 /usr/local/share/dotnet —— 用 ~/.dotnet 装 runtime 的机器
+        // （CI 与不少开发者都是）会立刻 exit 131 并打印 missing_runtime=true。
+        // MCP 服务器用 .NET 写很常见，所以把 runtime 定位变量显式透传。
         var environment = StdioClientTransportOptions.GetDefaultEnvironmentVariables();
+        CopyIfSet(environment, "DOTNET_ROOT");
+        CopyIfSet(environment, "DOTNET_ROOT_X64");
+        CopyIfSet(environment, "DOTNET_ROOT_ARM64");
         return new StdioClientTransport(
             new StdioClientTransportOptions
             {
@@ -102,6 +111,15 @@ internal sealed class McpSdkConnectionFactory : IMcpConnectionFactory
                 ShutdownTimeout = TimeSpan.FromSeconds(3),
             },
             _loggerFactory);
+    }
+
+    /// <summary>把宿主里有值的环境变量补进子进程环境（子进程默认不继承）。</summary>
+    private static void CopyIfSet(IDictionary<string, string?> environment, string name)
+    {
+        if (Environment.GetEnvironmentVariable(name) is { Length: > 0 } value)
+        {
+            environment[name] = value;
+        }
     }
 
     private sealed class SdkMcpConnection : IMcpConnection
