@@ -147,6 +147,15 @@ jobs:
         shell: pwsh
         run: ./scripts/package-arc.ps1 -Configuration Release -Runtime ${{ matrix.rid }} -SkipSmoke
 
+      # 红了最需要的是 trx：只传打包产物的话，测试失败在日志里只剩一行 [FAIL]，
+      # 断言差在哪、抛了什么异常全丢，只能靠猜（已经为此多烧了一轮 CI）。
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trx-${{ matrix.rid }}
+          path: artifacts/test-results
+          if-no-files-found: ignore
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
