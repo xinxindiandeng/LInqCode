@@ -104,7 +104,7 @@ public static partial class Util
     }
 
     /// <summary>按文件头判断图片类型：宁可拒绝，也不要让浏览器对着乱码画一个裂图。</summary>
-    private static string? SniffImageMime(ReadOnlySpan<byte> data)
+    internal static string? SniffImageMime(ReadOnlySpan<byte> data)
     {
         if (data.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47]))
         {

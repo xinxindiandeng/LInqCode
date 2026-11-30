@@ -1,4 +1,5 @@
 using LinqCode.Core.Results;
+using LINQPad.Controls;
 
 namespace LINQPad;
 
@@ -58,11 +59,15 @@ public static partial class Util
 
     /// <summary>把一段 Markdown 渲染成结果区内容（参考实现的 <c>Util.Markdown</c>）。</summary>
     /// <remarks>
+    /// 返回的是 <see cref="MarkdownViewer"/> 而不是一段裸 HTML —— 参考实现的返回类型就是控件，
+    /// 所以 <c>panel.Children.Add(Util.Markdown(…))</c> 这种写法能直接成立；
+    /// 若返回自造的片段类型，这行就编不过。
+    /// <para>
     /// 支持标题、段落、列表、引用、围栏代码块与常用行内语法；表格与脚注不支持，
     /// 遇到时按普通段落输出原文而不是静默丢弃。
+    /// </para>
     /// </remarks>
-    public static ScriptContent Markdown(string markdown) =>
-        ScriptContent.Block("lp-markdown", MarkdownRenderer.ToHtml(markdown), MarkdownRenderer.ToPlainText(markdown));
+    public static MarkdownViewer Markdown(string markdown) => new(markdown ?? string.Empty);
 
     // 黄底黑字而不是「跟随主题」：高亮的意义就是在前景色里跳出来，
     // 深色主题下若改成暗黄底，跳出来的效果会打折。
