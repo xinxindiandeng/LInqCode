@@ -108,7 +108,14 @@ public sealed class NetCoreDbgLocatorTests : IDisposable
         Directory.CreateDirectory(nested);
         var packaged = Path.Combine(nested, FileName);
         File.WriteAllText(packaged, string.Empty);
-        File.WriteAllText(Path.Combine(_root, FileName), string.Empty);
+
+        // base root 下的同名候选在 Unix 上构造不出来：PackagedDirectoryName 与 FileName 都是
+        // "netcoredbg"，同一个路径不能既是目录又是文件（Windows 上多了 .exe 后缀才不撞名）。
+        // Windows 写出来是为了验「打包目录优先于根目录直接放的文件」。
+        if (OperatingSystem.IsWindows())
+        {
+            File.WriteAllText(Path.Combine(_root, FileName), string.Empty);
+        }
 
         Assert.Equal(Path.GetFullPath(packaged), NetCoreDbgLocator.Resolve(baseDirectory: _root));
     }
@@ -326,6 +333,15 @@ public sealed class NetCoreDbgLocatorTests : IDisposable
             relocationRoot: Path.Combine(ascii, "cache"));
 
         Assert.NotNull(runnable);
+
+        if (!NetCoreDbgLocator.RequiresRelocation(source))
+        {
+            // Linux / macOS：UTF-8 路径 netcoredbg 照原样能用，所以不搬家，也不该建镜像目录。
+            Assert.Equal(Path.GetFullPath(source), runnable);
+            Assert.False(Directory.Exists(Path.Combine(ascii, "cache")));
+            return;
+        }
+
         Assert.False(NetCoreDbgLocator.NeedsRelocation(runnable));
         Assert.True(File.Exists(runnable));
         Assert.Equal("adapter", File.ReadAllText(runnable));
@@ -350,6 +366,15 @@ public sealed class NetCoreDbgLocatorTests : IDisposable
         // 源被改动后仍复用已有镜像：第二次调试不该再复制一遍整个目录。
         File.WriteAllText(source, "second");
         var second = NetCoreDbgLocator.ResolveRunnable(source, relocationRoot: cache);
+
+        if (!NetCoreDbgLocator.RequiresRelocation(source))
+        {
+            // 不搬家时两次都解析到源文件本身，读到的是最新内容——「复用镜像」在 Unix 上没有对象。
+            Assert.Equal(Path.GetFullPath(source), first);
+            Assert.Equal(first, second);
+            Assert.Equal("second", File.ReadAllText(second!));
+            return;
+        }
 
         Assert.Equal(first, second);
         Assert.Equal("first", File.ReadAllText(second!));

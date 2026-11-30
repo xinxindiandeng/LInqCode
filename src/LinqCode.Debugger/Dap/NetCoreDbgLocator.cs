@@ -154,7 +154,7 @@ public static class NetCoreDbgLocator
             return null;
         }
 
-        if (OperatingSystem.IsWindows() && NeedsRelocation(adapter))
+        if (RequiresRelocation(adapter))
         {
             adapter = Relocate(adapter, relocationRoot);
         }
@@ -214,6 +214,18 @@ public static class NetCoreDbgLocator
 
         return false;
     }
+
+    /// <summary>
+    /// 是否真的要把适配器搬出当前目录：非 ASCII 路径 <b>且</b>在 Windows 上。
+    /// </summary>
+    /// <remarks>
+    /// 「中文目录下 netcoredbg 静默失败」是 Win32 代码页的问题；Linux / macOS 的路径是
+    /// UTF-8 字节串，netcoredbg 照原样就能用。所以在 Unix 上多做一次整目录复制只是白花成本。
+    /// 单独抽出来是因为这是**平台决定**，不是字符串判断——测试要能分别断言两侧，
+    /// 而不是各自散落一个 <c>OperatingSystem.IsWindows()</c>。
+    /// </remarks>
+    public static bool RequiresRelocation(string path) =>
+        OperatingSystem.IsWindows() && NeedsRelocation(path);
 
     /// <summary>
     /// 把适配器整目录镜像到 ASCII 目录并按源目录哈希分桶（同一份安装只复制一次）。
