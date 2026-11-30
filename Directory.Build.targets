@@ -11,12 +11,25 @@
     <GeneratePublishDependencyFile>false</GeneratePublishDependencyFile>
   </PropertyGroup>
 
-  <!-- 没有 deps.json 时宿主只探测程序根目录，需把 RID 原生库平铺出来。 -->
+  <!--
+    本次构建/发布作用的 RID：显式 -r 优先，否则就是 SDK 自己的宿主 RID
+    （win-x64 / linux-x64 / linux-arm64 / osx-arm64…）。原生库平铺、runtimes 裁剪、
+    netcoredbg 选目录三处都以它为准，跨平台发布才不会拿错平台的二进制。
+  -->
+  <PropertyGroup>
+    <_HostRuntimeIdentifier Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</_HostRuntimeIdentifier>
+    <_HostRuntimeIdentifier Condition="'$(_HostRuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</_HostRuntimeIdentifier>
+    <!-- runtimes 下与 RID 无关的「族」目录：Windows 是 win/，Linux 与 macOS 共用 unix/。 -->
+    <_RuntimeFamilyDirectory>win</_RuntimeFamilyDirectory>
+    <_RuntimeFamilyDirectory Condition="'$(_HostRuntimeIdentifier)' != '' and !$([System.String]::Copy('$(_HostRuntimeIdentifier)').StartsWith('win'))">unix</_RuntimeFamilyDirectory>
+  </PropertyGroup>
+
+  <!-- 没有 deps.json 时宿主只探测程序根目录，需把目标 RID 的原生库平铺出来。 -->
   <Target Name="FlattenNativeAssets"
           AfterTargets="Build"
-          Condition="('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and '$(OS)' == 'Windows_NT' and Exists('$(OutDir)runtimes\win-x64\native')">
+          Condition="('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and Exists('$(OutDir)runtimes/$(_HostRuntimeIdentifier)/native')">
     <ItemGroup>
-      <_FlattenNativeAsset Include="$(OutDir)runtimes\win-x64\native\*" />
+      <_FlattenNativeAsset Include="$(OutDir)runtimes/$(_HostRuntimeIdentifier)/native/*" />
     </ItemGroup>
     <Copy SourceFiles="@(_FlattenNativeAsset)"
           DestinationFolder="$(OutDir)"
@@ -25,9 +38,9 @@
 
   <Target Name="FlattenPublishedNativeAssets"
           AfterTargets="Publish"
-          Condition="('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and '$(OS)' == 'Windows_NT' and Exists('$(PublishDir)runtimes\win-x64\native')">
+          Condition="('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and Exists('$(PublishDir)runtimes/$(_HostRuntimeIdentifier)/native')">
     <ItemGroup>
-      <_FlattenPublishedNativeAsset Include="$(PublishDir)runtimes\win-x64\native\*" />
+      <_FlattenPublishedNativeAsset Include="$(PublishDir)runtimes/$(_HostRuntimeIdentifier)/native/*" />
     </ItemGroup>
     <Copy SourceFiles="@(_FlattenPublishedNativeAsset)"
           DestinationFolder="$(PublishDir)"
@@ -35,66 +48,123 @@
   </Target>
 
   <!--
-    netcoredbg 是调试后端的运行时依赖：NetCoreDbgLocator 按 AppContext.BaseDirectory\netcoredbg\ 查找。
-    源在 third-party\netcoredbg（由 scripts\fetch-netcoredbg.ps1 获取，二进制不入库）；
-    缺失时只警告不报错，避免克隆仓库后必须先联网才能构建。只复制到两个真正需要调试的前端。
+    netcoredbg 是调试后端的运行时依赖：NetCoreDbgLocator 按 AppContext.BaseDirectory/netcoredbg/ 查找。
+    源在 third-party/netcoredbg/<rid>（由 scripts/fetch-netcoredbg.ps1 获取，二进制不入库）。
+    适配器是原生程序，一个包只能带本平台那一份，所以按 RID 选目录而不是「能拷几个拷几个」。
+
+    上游 3.2.0-1092 只有 win-x64 / linux-x64 / linux-arm64 / osx-arm64 四个构建；
+    其余 RID（osx-x64、linux-musl-*…）如实判为「没有适配器」，调试功能在界面上报缺失，
+    而不是把一个跑不起来的二进制塞进包里。缺失时只警告不报错，克隆仓库后不联网也能构建。
   -->
   <PropertyGroup>
-    <_NetCoreDbgSource>$(MSBuildThisFileDirectory)third-party\netcoredbg</_NetCoreDbgSource>
+    <_NetCoreDbgRoot>$(MSBuildThisFileDirectory)third-party/netcoredbg</_NetCoreDbgRoot>
     <_NeedsNetCoreDbg Condition="'$(MSBuildProjectName)' == 'LinqCode.Arc' or '$(MSBuildProjectName)' == 'LinqCode.App'">true</_NeedsNetCoreDbg>
+
+    <_NetCoreDbgRuntime Condition="'$(_HostRuntimeIdentifier)' == 'win-x64' or '$(_HostRuntimeIdentifier)' == 'linux-x64' or '$(_HostRuntimeIdentifier)' == 'linux-arm64' or '$(_HostRuntimeIdentifier)' == 'osx-arm64'">$(_HostRuntimeIdentifier)</_NetCoreDbgRuntime>
+
+    <_NetCoreDbgAdapter>netcoredbg</_NetCoreDbgAdapter>
+    <_NetCoreDbgAdapter Condition="$([System.String]::Copy('$(_NetCoreDbgRuntime)').StartsWith('win'))">netcoredbg.exe</_NetCoreDbgAdapter>
+
+    <_NetCoreDbgSource Condition="'$(_NetCoreDbgRuntime)' != '' and Exists('$(_NetCoreDbgRoot)/$(_NetCoreDbgRuntime)')">$(_NetCoreDbgRoot)/$(_NetCoreDbgRuntime)</_NetCoreDbgSource>
+    <!-- 兼容 2026-11 之前的扁平布局（只有 Windows 那一份），旧克隆不必重新下载。 -->
+    <_NetCoreDbgSource Condition="'$(_NetCoreDbgSource)' == '' and '$(_NetCoreDbgRuntime)' == 'win-x64' and Exists('$(_NetCoreDbgRoot)/netcoredbg.exe')">$(_NetCoreDbgRoot)</_NetCoreDbgSource>
   </PropertyGroup>
 
   <Target Name="CopyNetCoreDbg"
           AfterTargets="Build;Publish"
-          Condition="'$(_NeedsNetCoreDbg)' == 'true' and Exists('$(_NetCoreDbgSource)\netcoredbg.exe') and ('$(RuntimeIdentifier)' == '' or $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('win')))">
+          Condition="'$(_NeedsNetCoreDbg)' == 'true' and '$(_NetCoreDbgSource)' != ''">
     <ItemGroup>
-      <!-- 只复制运行时必需项：README/.gitignore 不随包，避免发布体积与合规文件里混入仓库说明。 -->
-      <_NetCoreDbgFile Include="$(_NetCoreDbgSource)\**\*.exe;$(_NetCoreDbgSource)\**\*.dll;$(_NetCoreDbgSource)\**\LICENSE" />
+      <!-- 新布局（third-party/netcoredbg/<rid>/）：目录里只有本平台的适配器，整目录照搬。 -->
+      <_NetCoreDbgFile Condition="'$(_NetCoreDbgSource)' != '$(_NetCoreDbgRoot)'"
+                       Include="$(_NetCoreDbgSource)/**/*"
+                       Exclude="$(_NetCoreDbgSource)/*.md;$(_NetCoreDbgSource)/.gitignore" />
+      <!--
+        兼容旧扁平布局（二进制直接放在 third-party/netcoredbg/ 根上）：只取根上的文件。
+        这里用 **/* 会把 win-x64/、linux-x64/ 等子目录一并套进包——等于把四个平台的适配器都塞给用户。
+      -->
+      <_NetCoreDbgFile Condition="'$(_NetCoreDbgSource)' == '$(_NetCoreDbgRoot)'"
+                       Include="$(_NetCoreDbgSource)/*"
+                       Exclude="$(_NetCoreDbgSource)/*.md;$(_NetCoreDbgSource)/.gitignore" />
+      <!-- LICENSE 只有仓库根这一份，随包保留（MIT 要求）。 -->
+      <_NetCoreDbgFile Include="$(_NetCoreDbgRoot)/LICENSE"
+                       Condition="'$(_NetCoreDbgSource)' != '$(_NetCoreDbgRoot)' and Exists('$(_NetCoreDbgRoot)/LICENSE')" />
     </ItemGroup>
     <Copy SourceFiles="@(_NetCoreDbgFile)"
-          DestinationFiles="@(_NetCoreDbgFile->'$(OutDir)netcoredbg\%(RecursiveDir)%(Filename)%(Extension)')"
+          DestinationFiles="@(_NetCoreDbgFile->'$(OutDir)netcoredbg/%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(_NetCoreDbgFile)"
-          DestinationFiles="@(_NetCoreDbgFile->'$(PublishDir)netcoredbg\%(RecursiveDir)%(Filename)%(Extension)')"
+          DestinationFiles="@(_NetCoreDbgFile->'$(PublishDir)netcoredbg/%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true"
           Condition="'$(PublishDir)' != ''" />
+    <!--
+      MSBuild 的 Copy 不保证保留 Unix 执行位（从 Windows 拷过来的二进制根本没有执行位），
+      没有它 Process.Start 会直接 Permission denied，而报错只会说「无法启动适配器」。
+    -->
+    <Exec Command="chmod 755 &quot;$(OutDir)netcoredbg/$(_NetCoreDbgAdapter)&quot;"
+          Condition="'$(OS)' != 'Windows_NT' and Exists('$(OutDir)netcoredbg/$(_NetCoreDbgAdapter)')"
+          StandardOutputImportance="low" />
+    <Exec Command="chmod 755 &quot;$(PublishDir)netcoredbg/$(_NetCoreDbgAdapter)&quot;"
+          Condition="'$(OS)' != 'Windows_NT' and '$(PublishDir)' != '' and Exists('$(PublishDir)netcoredbg/$(_NetCoreDbgAdapter)')"
+          StandardOutputImportance="low" />
   </Target>
 
   <Target Name="WarnMissingNetCoreDbg"
           AfterTargets="Build"
-          Condition="'$(_NeedsNetCoreDbg)' == 'true' and !Exists('$(_NetCoreDbgSource)\netcoredbg.exe') and ('$(RuntimeIdentifier)' == '' or $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('win')))">
-    <Warning Text="缺少 third-party\netcoredbg\netcoredbg.exe：Arc/WPF 的调试功能不可用。运行 scripts\fetch-netcoredbg.ps1 获取。" />
+          Condition="'$(_NeedsNetCoreDbg)' == 'true' and '$(_NetCoreDbgSource)' == ''">
+    <Warning Condition="'$(_NetCoreDbgRuntime)' == ''"
+             Text="netcoredbg 没有 $(_HostRuntimeIdentifier) 的官方构建（上游仅 win-x64 / linux-x64 / linux-arm64 / osx-arm64），该平台的调试功能不可用。" />
+    <Warning Condition="'$(_NetCoreDbgRuntime)' != ''"
+             Text="缺少 third-party/netcoredbg/$(_NetCoreDbgRuntime)：Arc/WPF 的调试功能不可用。运行 pwsh scripts/fetch-netcoredbg.ps1 -Runtime $(_NetCoreDbgRuntime) 获取。" />
   </Target>
 
   <!--
     runtimes 下只留必要的 RID 目录。NuGet 包会把整套 RID 都塞进来
     （linux-*/osx*/android/ios/browser-wasm/win-arm64/win-x86…），
-    除了 Windows 与「本次发布的目标 RID」，其余目录纯属死重——实测 Arc 输出里这些占了约 470 MB。
-    `$(RuntimeIdentifier)` 必须保留：Arc 跨平台发布（linux-x64 / osx-arm64…）时，
-    RID 限定的托管资产只能从 runtimes/<rid>/lib 解析。
+    除了「本次目标的 RID」与它所属的族目录，其余纯属死重——实测 Arc 输出里这些占了约 470 MB。
 
-    构建输出连 win-x64 一起删：FlattenNativeAssets 已把 win-x64 的原生库平铺到程序根目录，
-    而框架依赖的构建输出不生成 deps.json（见 RemoveDependencyManifests），宿主只探测根目录，
-    所以 runtimes\win-x64\native 只是同一批 121 MB 文件的第二份拷贝。
-    发布不删 win-x64：RID 无关的发布仍会生成 deps.json 按该路径解析原生库。
-    win 是 RID 限定的托管资产（Microsoft.Data.SqlClient 等），体积小，保留规避解析风险。
-    ponytail: 将来要发 arm64 安装包，把 win-arm64 加进下面的 Remove 排除名单即可。
+    保留两条的理由不同：
+    * runtimes/<rid>（有显式 -r 时）：RID 限定的托管资产只能从这里解析；
+    * runtimes/win 或 runtimes/unix：RID 无关的族目录，Microsoft.Data.SqlClient 等按此分包。
+      Windows 上一直保留 win；Linux/macOS 对应的就是 unix——漏掉它，跨平台包里 SqlClient 会缺托管实现。
+
+    构建输出连 runtimes/win-x64 也删（无 -r 的构建）：FlattenNativeAssets 已把该 RID 的原生库平铺到
+    程序根目录，而框架依赖的构建输出不生成 deps.json，宿主只探测根目录，那份 121 MB 只是第二份拷贝。
+    发布不删：RID 无关的发布仍会生成 deps.json 按该路径解析原生库。
     顺序不能反：先平铺再删源，否则根目录会缺原生库，界面直接起不来。
+
+    【为什么按 %(Filename) 判、而不是拼路径 Remove】$(OutDir) 自带结尾反斜杠，
+    而 Directory.GetDirectories 在 Unix 上返回正斜杠；拼出来的字符串与 Item 值不一致时
+    Remove 静默不生效，紧接着的 RemoveDir 会把本该保留的 win/unix 一起删掉——
+    界面能起，但 SqlClient 那类 RID 无关资产会整批消失。
   -->
   <Target Name="PruneForeignRuntimes"
-          AfterTargets="Build;Publish"
-          DependsOnTargets="FlattenNativeAssets;FlattenPublishedNativeAssets"
-          Condition="('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and '$(OS)' == 'Windows_NT'">
+          AfterTargets="Build"
+          DependsOnTargets="FlattenNativeAssets"
+          Condition="('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and Exists('$(OutDir)runtimes')">
     <ItemGroup>
       <!-- MSBuild 的 * 通配只列文件不列目录，这里直接问文件系统要子目录名。 -->
-      <_ForeignRuntime Include="$([System.IO.Directory]::GetDirectories('$(OutDir)runtimes'))"
-                       Condition="Exists('$(OutDir)runtimes')" />
-      <_ForeignRuntime Include="$([System.IO.Directory]::GetDirectories('$(PublishDir)runtimes'))"
-                       Condition="'$(PublishDir)' != '' and Exists('$(PublishDir)runtimes')" />
-      <_ForeignRuntime Remove="$(OutDir)runtimes\win;$(OutDir)runtimes\$(RuntimeIdentifier)" />
-      <_ForeignRuntime Remove="$(PublishDir)runtimes\win;$(PublishDir)runtimes\win-x64;$(PublishDir)runtimes\$(RuntimeIdentifier)" />
+      <_BuildRuntimeDir Include="$([System.IO.Directory]::GetDirectories('$(OutDir)runtimes'))" />
+      <_BuildRuntimeDir Remove="@(_BuildRuntimeDir)" Condition="'%(Filename)' == '$(_RuntimeFamilyDirectory)'" />
+      <_BuildRuntimeDir Remove="@(_BuildRuntimeDir)"
+                        Condition="'$(RuntimeIdentifier)' != '' and '%(Filename)' == '$(RuntimeIdentifier)'" />
     </ItemGroup>
-    <RemoveDir Directories="@(_ForeignRuntime)" />
+    <RemoveDir Directories="@(_BuildRuntimeDir)" />
+  </Target>
+
+  <Target Name="PrunePublishedRuntimes"
+          AfterTargets="Publish"
+          DependsOnTargets="FlattenPublishedNativeAssets"
+          Condition="('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and Exists('$(PublishDir)runtimes')">
+    <ItemGroup>
+      <_PublishedRuntimeDir Include="$([System.IO.Directory]::GetDirectories('$(PublishDir)runtimes'))" />
+      <_PublishedRuntimeDir Remove="@(_PublishedRuntimeDir)" Condition="'%(Filename)' == '$(_RuntimeFamilyDirectory)'" />
+      <_PublishedRuntimeDir Remove="@(_PublishedRuntimeDir)"
+                            Condition="'$(RuntimeIdentifier)' != '' and '%(Filename)' == '$(RuntimeIdentifier)'" />
+      <!-- 发布不带 -r 时也要留宿主 RID 的目录：deps.json 会按它找原生库。 -->
+      <_PublishedRuntimeDir Remove="@(_PublishedRuntimeDir)"
+                            Condition="'$(RuntimeIdentifier)' == '' and '%(Filename)' == '$(_HostRuntimeIdentifier)'" />
+    </ItemGroup>
+    <RemoveDir Directories="@(_PublishedRuntimeDir)" />
   </Target>
 
   <!-- 清理旧构建遗留的清单，避免关闭生成后仍被复制进发布包。自包含的清单是运行时必需品，不能删。 -->

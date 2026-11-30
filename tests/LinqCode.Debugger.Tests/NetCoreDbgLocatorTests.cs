@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using LinqCode.Abstractions.Debugging;
 using LinqCode.Debugger.Dap;
 using Xunit;
@@ -143,14 +144,135 @@ public sealed class NetCoreDbgLocatorTests : IDisposable
     }
 
     [Fact]
-    public void MissingMessagePointsAtFetchScriptAndShim()
+    public void MissingMessagePointsAtTheArtifactForThisPlatform()
     {
+        var artifact = NetCoreDbgArtifact.Current;
         var message = NetCoreDbgLocator.MissingAdapterMessage;
 
         Assert.Contains("fetch-netcoredbg.ps1", message, StringComparison.Ordinal);
-        Assert.Contains("dbgshim.dll", message, StringComparison.Ordinal);
         // 官方 zip 并不带 LICENSE，旧文案要求「保留 LICENSE」会让人以为解压错了。
         Assert.DoesNotContain("保留 LICENSE", message, StringComparison.Ordinal);
+
+        if (!artifact.IsSupported)
+        {
+            // Intel Mac：上游没有构建，文案必须说清「没有」而不是让用户去下另一个平台的包。
+            Assert.Contains(artifact.RuntimeIdentifier, message, StringComparison.Ordinal);
+            Assert.Contains("没有官方", message, StringComparison.Ordinal);
+            return;
+        }
+
+        // 文案里点到的文件名必须就是本平台产物里的名字，否则用户照做还是失败。
+        Assert.Contains(artifact.ShimFileName, message, StringComparison.Ordinal);
+        Assert.Contains(artifact.AdapterFileName, message, StringComparison.Ordinal);
+        Assert.Contains(artifact.ArchiveName, message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AdapterFileNameFollowsThePlatform()
+    {
+        Assert.Equal(NetCoreDbgArtifact.Current.AdapterFileName, NetCoreDbgLocator.AdapterFileName);
+        Assert.Equal(OperatingSystem.IsWindows(), NetCoreDbgLocator.AdapterFileName.EndsWith(".exe", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ArtifactTableMatchesUpstreamReleaseAssets()
+    {
+        // 这张表决定了「找什么文件、让用户下什么包」，写错就是往包里塞错平台的二进制。
+        var win = NetCoreDbgArtifact.For("win-x64");
+        Assert.Equal("netcoredbg.exe", win.AdapterFileName);
+        Assert.Equal("dbgshim.dll", win.ShimFileName);
+        Assert.Equal("netcoredbg-win64.zip", win.ArchiveName);
+
+        var linux = NetCoreDbgArtifact.For("linux-x64");
+        Assert.Equal("netcoredbg", linux.AdapterFileName);
+        Assert.Equal("libdbgshim.so", linux.ShimFileName);
+        Assert.Equal("netcoredbg-linux-amd64.tar.gz", linux.ArchiveName);
+
+        var linuxArm = NetCoreDbgArtifact.For("linux-arm64");
+        Assert.Equal("libdbgshim.so", linuxArm.ShimFileName);
+        Assert.Equal("netcoredbg-linux-arm64.tar.gz", linuxArm.ArchiveName);
+
+        var osx = NetCoreDbgArtifact.For("osx-arm64");
+        Assert.Equal("libdbgshim.dylib", osx.ShimFileName);
+        Assert.Equal("netcoredbg-osx-arm64.zip", osx.ArchiveName);
+
+        // 3.2.0-1092 没有 Intel Mac 构建：不能假装支持，也不能拿 arm64 顶替。
+        var osxIntel = NetCoreDbgArtifact.For("osx-x64");
+        Assert.False(osxIntel.IsSupported);
+        Assert.Equal(string.Empty, osxIntel.ArchiveName);
+
+        Assert.False(NetCoreDbgArtifact.For("linux-musl-x64").IsSupported);
+
+        // 官方没构建的 RID 也要按 RID 前缀回答文件名：旧实现按**宿主** OS 猜，
+        // 于是在 Windows 上问 linux-musl 会答「netcoredbg.exe / dbgshim.dll」，
+        // 一句给 Alpine 用户的提示会教他去下 Windows 的文件。
+        var musl = NetCoreDbgArtifact.For("linux-musl-x64");
+        Assert.Equal("netcoredbg", musl.AdapterFileName);
+        Assert.Equal("libdbgshim.so", musl.ShimFileName);
+
+        var winArm = NetCoreDbgArtifact.For("win-arm64");
+        Assert.Equal("netcoredbg.exe", winArm.AdapterFileName);
+        Assert.Equal("dbgshim.dll", winArm.ShimFileName);
+
+        // maccatalyst 与 osx 同属 Mach-O 家族：新增的 mac 系 RID 也要指对 dylib。
+        var catalyst = NetCoreDbgArtifact.For("maccatalyst-arm64");
+        Assert.Equal("netcoredbg", catalyst.AdapterFileName);
+        Assert.Equal("libdbgshim.dylib", catalyst.ShimFileName);
+    }
+
+    [Fact]
+    public void AdapterNotExecutableMessageTellsHowToFixIt()
+    {
+        var message = DebugMessages.AdapterNotExecutable("/opt/netcoredbg/netcoredbg", "Permission denied");
+
+        Assert.Contains("chmod +x", message, StringComparison.Ordinal);
+        Assert.Contains("/opt/netcoredbg/netcoredbg", message, StringComparison.Ordinal);
+        Assert.Contains("noexec", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ResolveRunnableOnlyMirrorsNonAsciiPathsOnWindows()
+    {
+        // 窄字符路径是 Windows API 的产物：Windows 必须镜像（上一个用例），
+        // Unix 上镜像纯属白复制 9 MB，还会让同一个适配器在磁盘上出现两份。
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var ascii = CreateAsciiRoot();
+        var sourceDirectory = Path.Combine(ascii, "学习demo", "netcoredbg");
+        Directory.CreateDirectory(sourceDirectory);
+        var source = Path.Combine(sourceDirectory, FileName);
+        File.WriteAllText(source, "adapter");
+        var cache = Path.Combine(ascii, "cache");
+
+        var runnable = NetCoreDbgLocator.ResolveRunnable(source, relocationRoot: cache);
+
+        Assert.Equal(Path.GetFullPath(source), runnable);
+        Assert.False(Directory.Exists(cache));
+    }
+
+    [Fact]
+    public void ResolveRunnableAddsMissingExecuteBitOnUnix()
+    {
+        // 从 Windows 拷过来、或 zip 解压丢了权限的安装：这里自愈，否则只在启动时报 Permission denied。
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var directory = Path.Combine(_root, "adapter");
+        Directory.CreateDirectory(directory);
+        var adapter = Path.Combine(directory, FileName);
+        File.WriteAllText(adapter, "adapter");
+        File.SetUnixFileMode(adapter, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+
+        var runnable = NetCoreDbgLocator.ResolveRunnable(adapter);
+
+        Assert.Equal(Path.GetFullPath(adapter), runnable);
+        var mode = File.GetUnixFileMode(adapter);
+        Assert.True(mode.HasFlag(UnixFileMode.UserExecute));
     }
 
     [Fact]
@@ -303,4 +425,40 @@ public sealed class NetCoreDbgLocatorTests : IDisposable
 
     private static string AdapterPath(string extension) =>
         Path.Combine(extension, ".debugger", "netcoredbg", FileName);
+
+    [Fact]
+    public void ResolveRunnableRejectsBinaryForAnotherPlatform()
+    {
+        // 探测必须真的挂在解析链上：只测 AdapterBinaryProbe 的话，少一行调用照样全绿。
+        var directory = Path.Combine(_root, "foreign");
+        Directory.CreateDirectory(directory);
+        var adapter = Path.Combine(directory, FileName);
+        File.WriteAllBytes(adapter, OperatingSystem.IsWindows() ? ElfHeader() : PeHeader());
+
+        var error = Assert.Throws<DebugSessionException>(() => NetCoreDbgLocator.ResolveRunnable(adapter));
+
+        Assert.Equal(DebugErrorCodes.AdapterStartFailed, error.Code);
+        // 文案必须说清「文件是哪个平台」：只说「无法启动」跟原来的 Exec format error 没区别。
+        Assert.Contains(OperatingSystem.IsWindows() ? "Linux" : "Windows", error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>最小 ELF 头：魔数 + 64 位小端 + e_machine = x86-64。</summary>
+    private static byte[] ElfHeader() =>
+    [
+        0x7F, (byte)'E', (byte)'L', (byte)'F', 2, 1,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0x3E, 0,
+    ];
+
+    /// <summary>最小 PE 头：'MZ' + e_lfanew 指向的 'PE\0\0'（机器类型置 0 也不影响平台判定）。</summary>
+    private static byte[] PeHeader()
+    {
+        var buffer = new byte[256];
+        buffer[0] = (byte)'M';
+        buffer[1] = (byte)'Z';
+        BinaryPrimitives.WriteInt32LittleEndian(buffer.AsSpan(0x3C), 0x80);
+        buffer[0x80] = (byte)'P';
+        buffer[0x81] = (byte)'E';
+        return buffer;
+    }
 }
