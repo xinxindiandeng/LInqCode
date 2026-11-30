@@ -116,22 +116,30 @@ public sealed class ErrorPipelineTests
         var sink = new CaptureSink();
         var reporter = CreateReporter(sink);
         var temp = Path.GetTempPath();
+        var separator = Path.DirectorySeparatorChar;
 
         reporter.Report(
-            new IOException($"无法写入 {temp}lp\\cache\\x.json"),
+            new IOException($"无法写入 {temp}lp{separator}cache{separator}x.json"),
             new ErrorContext { ComponentId = "File" });
 
         var report = Assert.Single(sink.Reports);
         Assert.Contains("%TEMP%", report.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain(temp.TrimEnd('\\'), report.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(
+            temp.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+            report.Message,
+            StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
     public void FingerprintTreatsMachinePathAndTokenAsTheSameFailure()
     {
-        var temp = Path.GetTempPath().TrimEnd('\\');
-        var withPath = new IOException($"无法写入 {temp}\\lp\\x.json");
-        var withToken = new IOException("无法写入 %TEMP%\\lp\\x.json");
+        // 分隔符必须按平台取。Windows 上写死 '\' 恰好没事，但在 Linux/macOS 上
+        // TrimEnd('\\') 一个字符也去不掉（临时目录是 "/tmp/"），消息里会留下
+        // "/\"，归一化后与 %TEMP% 的展开结果对不上——CI 上就是这么红的。
+        var separator = Path.DirectorySeparatorChar;
+        var temp = Path.GetTempPath().TrimEnd(separator, Path.AltDirectorySeparatorChar);
+        var withPath = new IOException($"无法写入 {temp}{separator}lp{separator}x.json");
+        var withToken = new IOException($"无法写入 %TEMP%{separator}lp{separator}x.json");
 
         var pathFingerprint = ErrorFingerprint.Compute(withPath, ErrorSource.Application, "File");
         var tokenFingerprint = ErrorFingerprint.Compute(withToken, ErrorSource.Application, "File");

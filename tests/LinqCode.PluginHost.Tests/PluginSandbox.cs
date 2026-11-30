@@ -30,6 +30,14 @@ internal sealed class PluginSandbox : IDisposable
 
     public string StateRoot { get; }
 
+    /// <summary>
+    /// 测试插件程序集的路径。
+    /// <para>
+    /// 配置目录名不能写死 <c>debug</c>：CI 用 <c>-c Release</c> 构建，写死会让 PluginHost
+    /// 的五十多条用例一起抛 <see cref="FileNotFoundException"/>。本地一直没暴露，是因为
+    /// 工作区里留着上一次 debug 构建的产物。
+    /// </para>
+    /// </summary>
     public static string TestPluginAssembly
     {
         get
@@ -38,20 +46,50 @@ internal sealed class PluginSandbox : IDisposable
                  directory is not null;
                  directory = directory.Parent)
             {
-                var candidate = Path.Combine(
-                    directory.FullName,
-                    "artifacts",
-                    "bin",
-                    "LinqCode.TestPlugins",
-                    "debug",
-                    "LinqCode.TestPlugins.dll");
+                var root = Path.Combine(directory.FullName, "artifacts", "bin", "LinqCode.TestPlugins");
+                if (!Directory.Exists(root))
+                {
+                    continue;
+                }
+
+                var candidate = Path.Combine(root, ConfigurationName, "LinqCode.TestPlugins.dll");
                 if (File.Exists(candidate))
                 {
                     return candidate;
                 }
+
+                // 兜底：配置名对不上时，任意配置下的同名产物都能用——测试只关心插件
+                // 程序集的存在，不关心它是哪次构建出来的。
+                var any = Directory
+                    .GetFiles(root, "LinqCode.TestPlugins.dll", SearchOption.AllDirectories)
+                    .FirstOrDefault();
+                if (any is not null)
+                {
+                    return any;
+                }
             }
 
             throw new FileNotFoundException("未找到测试插件程序集 LinqCode.TestPlugins.dll");
+        }
+    }
+
+    /// <summary>配置目录名（debug / release），从自身输出目录向上取。</summary>
+    public static string ConfigurationName
+    {
+        get
+        {
+            for (var directory = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
+                 directory is not null;
+                 directory = directory.Parent)
+            {
+                if (string.Equals(directory.Name, "debug", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(directory.Name, "release", StringComparison.OrdinalIgnoreCase))
+                {
+                    return directory.Name;
+                }
+            }
+
+            return "debug";
         }
     }
 
@@ -236,7 +274,7 @@ internal sealed class PluginSandbox : IDisposable
                 continue;
             }
 
-            var direct = Path.Combine(bin, "debug");
+            var direct = Path.Combine(bin, ConfigurationName);
             if (File.Exists(Path.Combine(direct, "LinqCode.TestProcessPlugin.dll")))
             {
                 return direct;
