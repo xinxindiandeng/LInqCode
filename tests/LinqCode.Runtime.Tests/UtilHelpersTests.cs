@@ -66,6 +66,40 @@ public sealed class UtilHelpersTests
         Assert.Contains("hello", chunk.Text, StringComparison.Ordinal);
     }
 
+    /// <summary>给了时限就要按时限返回，不能等命令自己跑完；超时后必须把子进程结束掉。</summary>
+    /// <remarks>
+    /// 不能用 <c>ping</c>/<c>timeout</c> 这类外部程序：门禁刻意把 <c>System32</c> 从 PATH 里去掉，
+    /// 它们在测试进程里根本不存在（实测子进程报「'ping' 不是内部或外部命令」，35 ms 就退出）。
+    /// 这里用 cmd 的内建忙等循环（20M 次约 19 秒）与 <c>sleep</c>，都不依赖外部可执行文件。
+    /// </remarks>
+    [Fact]
+    public void CmdWithTimeoutKillsTheCommandInsteadOfWaitingForever()
+    {
+        var slow = OperatingSystem.IsWindows()
+            ? "for /l %i in (1,1,20000000) do @rem"
+            : "sleep 15";
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var exception = Assert.Throws<TimeoutException>(() =>
+            Capture(() => Util.Cmd(slow, timeout: TimeSpan.FromMilliseconds(300))));
+        watch.Stop();
+
+        Assert.Contains("0.3 秒", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("进程树", exception.Message, StringComparison.Ordinal);
+        // 只断言「抛了」是不够的：等满 19 秒再抛也算绿。给启动 + Kill + 2 秒收尾留余量。
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(8), $"实际耗时 {watch.Elapsed}");
+    }
+
+    /// <summary>不传时限时保持参考实现的行为：一直等，不会因为新增参数而变成「默认超时」。</summary>
+    [Fact]
+    public void CmdWithoutTimeoutKeepsWaiting()
+    {
+        // echo 在 cmd /c 与 sh -c 下都可用，刚好还验证了「1 个实参」的调用形态没被新参数挤坏。
+        var lines = Util.Cmd("echo still-here");
+
+        Assert.Equal(["still-here"], lines);
+    }
+
     [Theory]
     [InlineData("javascript:alert(1)")]
     [InlineData("file:///C:/Windows/System32/calc.exe")]

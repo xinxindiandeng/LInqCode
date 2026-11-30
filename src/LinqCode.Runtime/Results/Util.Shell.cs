@@ -21,13 +21,15 @@ public static partial class Util
     /// 与参考实现同口径：命令输出直接可见，返回值只含标准输出
     /// （所以「只有错误输出的命令」返回空集合是正常的）。
     /// <para>
-    /// ponytail: 不设命令超时。取消查询会结束整个宿主进程，等价于强杀；
-    /// 若以后要支持「不杀宿主也能取消长命令」，这里得加 CancellationToken 与 Kill(entireProcessTree)。
+    /// 默认<b>不设</b>命令超时——参考实现也没有，取消查询会结束整个宿主进程，等价于强杀。
+    /// 但「卡住的命令」会把宿主线程一起挂死且无解，所以留一个显式开关：
+    /// 传 <paramref name="timeout"/> 时到点连进程树一起结束并抛 <see cref="TimeoutException"/>。
     /// </para>
     /// </remarks>
     public static IReadOnlyList<string> Cmd(
         string command,
         string? workingDirectory = null,
+        TimeSpan? timeout = null,
         [CallerLineNumber] int sourceLine = 0)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(command);
@@ -50,7 +52,7 @@ public static partial class Util
         // 两个流必须同时读：只读一个时另一路写满管道缓冲区，进程会卡在写、WaitForExit 永远不返回。
         var stdoutTask = process.StandardOutput.ReadToEndAsync();
         var stderrTask = process.StandardError.ReadToEndAsync();
-        process.WaitForExit();
+        WaitOrKill(process, command, timeout);
         var stdout = stdoutTask.GetAwaiter().GetResult();
         var stderr = stderrTask.GetAwaiter().GetResult();
 
@@ -83,5 +85,42 @@ public static partial class Util
         }
 
         Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+    }
+
+    /// <summary>等进程结束；给了时限就按时限等，超时连进程树一起结束。</summary>
+    /// <remarks>
+    /// 结束后还要再等一小段：<c>Kill</c> 只是发信号，子进程的管道句柄要等它真正退出才释放，
+    /// 不等就直接读 <c>stdoutTask</c> 会抛 <c>ObjectDisposedException</c>。
+    /// 结束失败（已退出 / 无权 / 平台不支持）不影响结论——结论是「超时了」，不是「杀成功了」。
+    /// </remarks>
+    private static void WaitOrKill(Process process, string command, TimeSpan? timeout)
+    {
+        if (timeout is not { } limit)
+        {
+            process.WaitForExit();
+            return;
+        }
+
+        var milliseconds = limit <= TimeSpan.Zero
+            ? 0
+            : (int)Math.Min(limit.TotalMilliseconds, int.MaxValue);
+        if (process.WaitForExit(milliseconds))
+        {
+            return;
+        }
+
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception
+                                       or NotSupportedException or AggregateException)
+        {
+            // 已经自己退出了，或者无权结束：都按「命令超时」处理。
+        }
+
+        process.WaitForExit(2000);
+        throw new TimeoutException(
+            $"命令在 {limit.TotalSeconds:0.###} 秒内没有结束，已结束其进程树：{command}");
     }
 }
