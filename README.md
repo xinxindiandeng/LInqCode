@@ -23,12 +23,15 @@ LINQPad 风格的 .NET 10 查询工作台：C#/SQL 脚本、结果可视化、�
 |---|---|---|
 | Windows | `LinqCode-<ver>-win-x64.zip` | WPF 前端（框架依赖） |
 | Windows | `LinqCode.Arc-<ver>-win-x64.zip` | Avalonia 前端（框架依赖） |
-| Linux | `LinqCode.Arc-<ver>-linux-x64.zip` / `linux-arm64` | Avalonia 前端（框架依赖） |
-| macOS | `LinqCode.Arc-<ver>-osx-x64.zip` / `osx-arm64` | Avalonia 前端（框架依赖，分别对应 Intel / Apple Silicon） |
+| Linux | `LinqCode.Arc-<ver>-linux-x64.tar.gz` / `linux-arm64` | Avalonia 前端（框架依赖）；用 tar 解压以保留执行位 |
+| macOS | `LinqCode.Arc-<ver>-osx-arm64.tar.gz` | Avalonia 前端（框架依赖，Apple Silicon） |
 
-Linux / macOS 包不含 `netcoredbg`（调试器适配器只有 Windows 构建产物），调试页会如实提示不可用；
-其余编辑、执行、结果、连接、AI 等功能与 Windows 版共用同一套内核。跨平台包只做静态门禁，
-功能冒烟在 Windows 包上执行。
+三个平台的包都自带对应的 netcoredbg 调试适配器（Windows 用 `netcoredbg.exe` + `dbgshim.dll`，
+Linux 用 `netcoredbg` + `libdbgshim.so`，macOS 用 `netcoredbg` + `libdbgshim.dylib`）。
+**Intel Mac（`osx-x64`）上游没有适配器构建**，该平台的调试功能会如实提示不可用，其余功能正常。
+Linux / macOS 包出 `.tar.gz` 而不是 zip：zip 不携带可信的 Unix 权限位，解压出来 apphost 是 0644
+就只会在启动时报 `Permission denied`。跨平台包只做静态门禁（含归档执行位校验），
+功能冒烟在目标平台本机执行 —— `pwsh scripts/package-arc.ps1 -Runtime linux-x64` 在 Linux 上会跑冒烟。
 
 ## 构建与测试
 
@@ -38,7 +41,23 @@ dotnet build LinqCode.sln -c Release -warnaserror
 dotnet test LinqCode.sln -c Release --no-build
 ```
 
-程序输出（含发布目录）不生成 `*.deps.json`，由 `Directory.Build.targets` 统一控制；**自包含发布例外** —— apphost 靠它才知道运行时随包自带，删了整包起不来。测试项目保留该文件供 VSTest 发现适配器。缺少清单时宿主按程序目录探测，因此构建会把 `runtimes/win-x64/native` 下的原生库平铺到输出根目录，编译查询时也会跳过其中的非托管 DLL。
+程序输出（含发布目录）不生成 `*.deps.json`，由 `Directory.Build.targets` 统一控制；**自包含发布例外** —— apphost 靠它才知道运行时随包自带，删了整包起不来。测试项目保留该文件供 VSTest 发现适配器。缺少清单时宿主按程序目录探测，因此构建会把**目标 RID**（显式 `-r`，否则宿主 RID）的 `runtimes/<rid>/native` 原生库平铺到输出根目录；`runtimes/` 下只保留该 RID 与它所属的族目录（Windows `win`、Unix `unix`）。
+
+调试适配器按 RID 分包，首次构建前按需获取（默认只取宿主平台，交叉发布再取目标平台）：
+
+```powershell
+pwsh scripts/fetch-netcoredbg.ps1                 # 只取宿主平台
+pwsh scripts/fetch-netcoredbg.ps1 -Runtime all    # win-x64 + linux-x64 + linux-arm64 + osx-arm64
+```
+
+### 持续集成（`.github/workflows/ci.yml`）
+
+| 任务 | 平台 | 覆盖 |
+|---|---|---|
+| 构建 + 全量测试 | `windows-latest` | 整套解决方案（含 WPF / Arc 界面测试），1688 例 |
+| 构建 + 测试 + 打包 | `ubuntu-latest`（linux-x64）、`macos-14`（osx-arm64） | 8 个跨平台测试工程（Core / Runtime / Debugger / AI / PluginHost / Modularity / Extensibility / Diagnostics）+ Arc 打包**静态**门禁 |
+
+CI **不跑** `--smoke` / `--shot`：两者都要图形会话，托管 runner 上没有。功能冒烟仍是发布前在目标平台执行的本地门禁；`scripts/release.ps1` 会把 `smokeChecked=false` 判为不可发布，这条底线没有被 CI 绕过。非 Windows 上的打包用 `-SkipSmoke`，静态门禁（体积、文件数、必需文件、包内适配器、`tar.gz` 的 0755）仍然全跑。
 
 ## 发布
 
@@ -54,9 +73,13 @@ pwsh scripts/release.ps1 -UpdateBaseUrl https://dl.example.com/lp   # 清单里�
 | 前端 | 单独命令 | 基线（框架依赖） |
 |---|---|---|
 | WPF（`LinqCode.App`） | `pwsh scripts/package-release.ps1` | 51.6 MB / 120 文件（门禁 ≤ 55 MB / 125，含 netcoredbg 适配器） |
-| Avalonia（`LinqCode.Arc`） | `pwsh scripts/package-arc.ps1` | 85.93 MB / 154 文件（门禁 ≤ 90 MB / 160） |
-| Avalonia 离线包 | `pwsh scripts/package-arc.ps1 -SelfContained` | 164.43 MB / 343 文件（门禁 ≤ 200 MB / 400） |
-| Arc Linux / macOS | `pwsh scripts/package-arc.ps1 -Runtime linux-x64`（`linux-arm64` / `osx-x64` / `osx-arm64` 同理） | 与 win-x64 同口径；只跑静态门禁，宿主按目标 RID 重新构建 |
+| Avalonia（`LinqCode.Arc`） | `pwsh scripts/package-arc.ps1` | 96.79 MB / 163 文件（门禁 ≤ 100 MB / 170） |
+| Avalonia 离线包 | `pwsh scripts/package-arc.ps1 -SelfContained` | 164.43 MB / 343 文件（门禁 ≤ 210 MB / 400） |
+| Arc Linux / macOS | `pwsh scripts/package-arc.ps1 -Runtime linux-x64`（`linux-arm64` / `osx-arm64` 同理） | linux-x64 90.7 MB / 160 文件、osx-arm64 96.5 MB / 161 文件（门禁 ≤ 110 MB / 180）；出 `.tar.gz`，宿主同 RID 时照跑冒烟 |
+
+Linux / macOS 包里的 netcoredbg 由 `Directory.Build.targets` 按目标 RID 从
+`third-party/netcoredbg/<rid>/` 取，交叉打包也能拿到正确平台的二进制（先跑
+`pwsh scripts/fetch-netcoredbg.ps1 -Runtime <rid>`）。`osx-x64` 没有上游构建，该包如实不含适配器。
 
 产物都在 `artifacts/`：`publish/<前端>/release_win-x64`（目录）、`portable/*.zip`（便携包与示例库包）、
 `update/manifest-<前端>-<通道>.json`（更新清单）、`symbols/<ver>/`（符号）、

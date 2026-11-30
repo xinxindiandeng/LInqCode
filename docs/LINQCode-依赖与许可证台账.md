@@ -43,7 +43,7 @@
 | `Mono.Cecil` | 读取查询程序集的 IL 与元数据（IL+Native 面板的 IL 行与方法令牌） | MIT | 随包 DLL | 保留 NOTICE；只读编译产物，不做反编译工具分发 | 采用 |
 | `ICSharpCode.Decompiler` (ILSpy) | 将查询程序集以 C# 1.0 语法反编译为 C# 栏（`LinqCode.Runtime`，只读） | MIT | 随包 DLL | 保留 NOTICE；仅反编译本机生成的查询产物 | 采用 |
 | `Iced` | x64 反汇编（由 `LinqCode.Host --inspect` 单独进程使用） | MIT | 仅随 Host | 保留 LICENSE；不跨进程暴露指令缓冲 | 采用（仅 Host） |
-| `netcoredbg` | 调试后端 | MIT | 独立目录随包 | 保留 LICENSE；版本锁定 | 采用（M5） |
+| `netcoredbg` | 调试后端 | MIT | 独立目录随包（按 RID 分包：win-x64 / linux-x64 / linux-arm64 / osx-arm64） | 保留 LICENSE；版本锁定 3.2.0-1092；压缩包 SHA-256 锚定在 `scripts/fetch-netcoredbg.ps1` | 采用（M5） |
 | `Microsoft.Win32.Registry` 等 BCL 包 | 平台能力 | MIT | 随包 | — | 采用 |
 
 ## 2. 开发/测试依赖（不随产品分发）

@@ -699,4 +699,4 @@ public interface IPlatformServices
 
 1. **SQLite 纳入 v1**：与 SQL Server 同为 M3 的 EF Core 静态驱动，成本低、可在无数据库环境演示。
 2. **AI v1 只做 5 个工具**：读脚本、写脚本、取错误、取 Schema、运行脚本；其余 23 个工具列 v2/Backlog（ADR-0004）。
-3. **跨平台由 Arc 承担**：Windows 用 WPF + Arc 双前端，macOS/Linux 由 Avalonia 前端 `LinqCode.Arc` 跨平台编译出包（ADR-0003）；跨平台包不附带 `netcoredbg`，调试页如实提示不可用。
+3. **跨平台由 Arc 承担**：Windows 用 WPF + Arc 双前端，macOS/Linux 由 Avalonia 前端 `LinqCode.Arc` 跨平台编译出包（ADR-0003）；调试适配器按目标 RID 分包（win-x64 / linux-x64 / linux-arm64 / osx-arm64），`osx-x64` 上游没有构建，该平台调试页如实提示不可用。

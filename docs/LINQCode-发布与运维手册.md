@@ -19,8 +19,8 @@
 | 安装包 | `artifacts/installer/LinqCodeSetup-<ver>-win-x64.msix`（备选 Inno） | 普通用户 |
 | 便携包（WPF） | `artifacts/portable/LinqCode-<ver>-win-x64.zip` | 免安装、U 盘、受限环境 |
 | 便携包（Arc） | `artifacts/portable/LinqCode.Arc-<ver>-win-x64.zip` | 同上（Avalonia 前端） |
-| 便携包（Arc · Linux） | `artifacts/portable/LinqCode.Arc-<ver>-linux-x64.zip` / `-linux-arm64` | Avalonia 前端框架依赖包；不含 `netcoredbg` |
-| 便携包（Arc · macOS） | `artifacts/portable/LinqCode.Arc-<ver>-osx-x64.zip` / `-osx-arm64` | 同上，分别对应 Intel / Apple Silicon |
+| 便携包（Arc · Linux） | `artifacts/portable/LinqCode.Arc-<ver>-linux-x64.tar.gz` / `-linux-arm64` | Avalonia 前端框架依赖包；自带 `netcoredbg`（`libdbgshim.so`）；用 tar 解压以保留执行位 |
+| 便携包（Arc · macOS） | `artifacts/portable/LinqCode.Arc-<ver>-osx-arm64.tar.gz` | 同上（Apple Silicon，`libdbgshim.dylib`）；`osx-x64` 上游无适配器，包内不含调试后端 |
 | 示例库包 | `artifacts/portable/LinqCode-<ver>-sample-library.zip` | 精简包按需启用示例库（两个前端共用同一份） |
 | 符号包 | `artifacts/symbols/<ver>/LinqCode.App`、`artifacts/symbols/<ver>/LinqCode.Arc` | 崩溃分析，不随用户包分发 |
 | 更新清单 | `artifacts/update/manifest-wpf-<channel>.json`、`manifest-arc-<channel>.json` | 自动更新；发布后上传到托管位置（第 4 节） |
@@ -46,8 +46,13 @@ pwsh scripts/release.ps1 -Channel beta -MinVersion 0.1.0            # 预览通�
 
 **构建口径**：
 
-- RID：Windows `win-x64`（WPF + Arc）；Arc 另支持 `linux-x64`、`linux-arm64`、`osx-x64`、`osx-arm64`（`pwsh scripts/package-arc.ps1 -Runtime <rid>`）。`win-arm64` 仅在有余量时验证，不作为门禁。
-- 跨平台包（Linux/macOS）只做静态门禁（体积、文件数、必需文件、更新清单），功能冒烟只在 Windows 包上执行；跨平台包不附带 `netcoredbg`。
+- RID：Windows `win-x64`（WPF + Arc）；Arc 另支持 `linux-x64`、`linux-arm64`、`osx-arm64`（`pwsh scripts/package-arc.ps1 -Runtime <rid>`），`osx-x64` 可发布但不含调试后端（上游无构建）。`win-arm64` 仅在有余量时验证，不作为门禁。
+- 调试适配器按目标 RID 分包：`Directory.Build.targets` 从 `third-party/netcoredbg/<rid>/` 取，交叉打包（Windows 上打 Linux 包）也拿正确平台的二进制。先跑 `pwsh scripts/fetch-netcoredbg.ps1 -Runtime <rid>` 或 `-Runtime all`。
+- **正式发布必须在目标平台执行**：功能冒烟跑的就是包里的 apphost，跨平台交叉打包只能给静态门禁，
+  `release.ps1` 会把 `smokeChecked=false` 直接判为不可发布（Linux/macOS 上跑同一条命令即可，平台匹配时会照跑冒烟）。
+- Linux/macOS 出 `.tar.gz` 而非 zip：zip 不携带可信的 Unix 权限位。`package-arc.ps1` 用
+  `System.Formats.Tar` 按白名单写 0755（apphost / 检查宿主 / netcoredbg），并用 `Test-UnixArchiveModes`
+  读回归档验证——这是 Unix 包唯一「产物存在也证明不了」的项。
 - 版本号：`Directory.Build.props` 的 `<Version>` 是唯一真相；打包脚本读它并显式传 `-p:Version=`，
   这样「标签 = 程序集版本 = 发布清单版本」三者一致（第 7 节检查单的要求）。
 - 运行时：**framework-dependent**（与参考 LINQPad9-Beta 一致）。依赖 .NET 10 Desktop Runtime；apphost 在缺失运行时时给出官方下载引导，WebView2 Runtime 缺失时结果区降级为纯文本。

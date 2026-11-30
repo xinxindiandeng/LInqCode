@@ -1320,7 +1320,7 @@ Dump(obj)
 ### M7 发布基线（本地全流程验收）
 
 - 跨平台由 Avalonia 前端（`LinqCode.Arc`）承担：Linux（x64/arm64）与 macOS（x64/arm64）按其 RID 编译并出框架依赖包；平台能力由 `Arc.Services/Platform/ArcPlatformServices.cs` 提供（BCL 实现，无 `LinqCode.Platform.*` 依赖）。
-- 单实例 / 更新 / 便携模式；Windows 之外的包不附带 `netcoredbg`（调试器适配器仅有 Windows 构建产物），调试页如实提示不可用。
+- 单实例 / 更新 / 便携模式；调试适配器 `netcoredbg` 按目标 RID 随包（win-x64 / linux-x64 / linux-arm64 / osx-arm64），`osx-x64` 上游无构建、调试页如实提示不可用。
 - 本地全流程回归：新建 → 编辑 → 运行 → 数据 → 调试 → 插件 → 导出；不含授权/订阅校验。
 - **验收**：干净机器按文档跑通全流程；跨平台包只做静态门禁（体积/文件数/必需文件/清单），功能冒烟在 Windows 包上执行。
 
