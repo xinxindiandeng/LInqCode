@@ -141,6 +141,23 @@ public sealed class QueryFileService : IQueryFileService
         {
             var normalized = Normalize(path);
             var list = LoadRecentFiles().ToList();
+
+            // 同一个文件可能以大小写不同的写法进来（粘贴路径、跨平台同步的配置）。
+            // 在区分大小写的文件系统上，「不存在的那种写法」会把真实条目顶掉，
+            // 之后 Prune 又因为 File.Exists 为 false 把它丢掉——整个条目就消失了
+            // （CI 的 linux-x64 上表现为 LoadRecentFiles 返回空集合）。
+            // 所以要插入的路径不在盘上、而列表里已有等价且在盘的那条时，沿用已有的写法。
+            if (!File.Exists(normalized))
+            {
+                var existing = list.FirstOrDefault(item =>
+                    File.Exists(item) &&
+                    string.Equals(Normalize(item), normalized, StringComparison.OrdinalIgnoreCase));
+                if (existing is not null)
+                {
+                    normalized = existing;
+                }
+            }
+
             list.RemoveAll(item => string.Equals(
                 Normalize(item),
                 normalized,
