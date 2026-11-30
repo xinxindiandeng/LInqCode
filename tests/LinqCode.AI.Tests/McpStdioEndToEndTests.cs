@@ -174,10 +174,13 @@ public sealed class McpStdioEndToEndTests
             NullLogger<AiMcpService>.Instance);
     }
 
-    /// <summary>产物目录是 <c>artifacts/bin/&lt;项目&gt;/&lt;配置&gt;/</c>，与 LinqCode.PluginHost.Tests 找辅助进程的方式一致。</summary>
+    /// <summary>
+    /// 产物目录是 <c>artifacts/bin/&lt;项目&gt;/&lt;配置&gt;/</c>，与 LinqCode.PluginHost.Tests 找辅助进程的方式一致。
+    /// Unix 上 apphost 没有 <c>.exe</c> 后缀，按平台取名字，否则 Linux / macOS 上必然找不到。
+    /// </summary>
     private static string FindFakeServer()
     {
-        const string fileName = "LinqCode.FakeMcpServer.exe";
+        var fileName = OperatingSystem.IsWindows() ? "LinqCode.FakeMcpServer.exe" : "LinqCode.FakeMcpServer";
         var current = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
         var configuration = current.Name;
         while (current is not null &&

@@ -202,16 +202,41 @@ public sealed class ExternalReferenceTests
         }
     }
 
+    /// <summary>
+    /// 找 <c>LinqCode.Host</c> 的构建产物；配置名按实际输出目录取，不写死 <c>debug</c>
+    /// （CI 用 <c>-c Release</c>，写死会让调用方静默跳过），Unix 上也没有 <c>.exe</c> 后缀。
+    /// </summary>
     private static string? FindHostPath()
     {
+        var helper = OperatingSystem.IsWindows() ? "LinqCode.Host.exe" : "LinqCode.Host";
         var candidate = Path.GetFullPath(Path.Combine(
             AppContext.BaseDirectory,
             "..",
             "..",
             "LinqCode.Host",
-            "debug",
-            "LinqCode.Host.exe"));
+            ConfigurationName,
+            helper));
         return File.Exists(candidate) ? candidate : null;
+    }
+
+    /// <summary>配置目录名（debug / release），从自身输出目录向上取。</summary>
+    private static string ConfigurationName
+    {
+        get
+        {
+            for (var directory = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
+                 directory is not null;
+                 directory = directory.Parent)
+            {
+                if (string.Equals(directory.Name, "debug", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(directory.Name, "release", StringComparison.OrdinalIgnoreCase))
+                {
+                    return directory.Name;
+                }
+            }
+
+            return "debug";
+        }
     }
 
     private sealed class CollectingSink : IResultSink

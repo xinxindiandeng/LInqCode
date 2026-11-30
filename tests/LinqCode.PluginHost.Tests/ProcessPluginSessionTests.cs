@@ -107,6 +107,13 @@ public sealed class ProcessPluginSessionTests
             options ?? new ProcessPluginOptions { AllowedExecutables = [executable] },
             reporter);
 
+    /// <summary>
+    /// 辅助进程的可执行文件名。Unix 上 apphost 没有 <c>.exe</c> 后缀，
+    /// 写死会让 Linux / macOS 上这条测试直接失败（找不到文件 → Assert 红）。
+    /// </summary>
+    private static string ProcessPluginFileName =>
+        OperatingSystem.IsWindows() ? "LinqCode.TestProcessPlugin.exe" : "LinqCode.TestProcessPlugin";
+
     private static string FindProcessPlugin()
     {
         var current = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
@@ -119,19 +126,19 @@ public sealed class ProcessPluginSessionTests
 
         Assert.NotNull(current);
         var bin = Path.Combine(current!.FullName, "bin");
-        var direct = Path.Combine(bin, "LinqCode.TestProcessPlugin", configuration, "LinqCode.TestProcessPlugin.exe");
+        var direct = Path.Combine(bin, "LinqCode.TestProcessPlugin", configuration, ProcessPluginFileName);
         if (File.Exists(direct))
         {
             return direct;
         }
 
         var discovered = Directory
-            .GetFiles(bin, "LinqCode.TestProcessPlugin.exe", SearchOption.AllDirectories)
+            .GetFiles(bin, ProcessPluginFileName, SearchOption.AllDirectories)
             .FirstOrDefault(path => path.Contains(
                 $"{Path.DirectorySeparatorChar}{configuration}{Path.DirectorySeparatorChar}",
                 StringComparison.OrdinalIgnoreCase))
             ?? Directory
-                .GetFiles(bin, "LinqCode.TestProcessPlugin.exe", SearchOption.AllDirectories)
+                .GetFiles(bin, ProcessPluginFileName, SearchOption.AllDirectories)
                 .FirstOrDefault();
         Assert.NotNull(discovered);
         return discovered!;
