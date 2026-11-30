@@ -1,0 +1,150 @@
+name: CI
+
+# 目的：把「跨平台只能在本地手动验」变成每次提交都验。
+#
+# * Windows：全量解决方案构建 + 全部测试（含 WPF / Arc 的界面测试）。
+# * Linux / macOS：构建并通过 `dotnet test` 逐个跑跨平台测试工程（WPF 与界面层的工程
+#   在非 Windows 上编译得了但跑不起来，见下方注释），再跑 Arc 打包的**静态**门禁。
+#
+# 刻意不跑 `--smoke` / `--shot`：两者都要图形会话，托管 runner 上没有。功能冒烟仍是
+# 发布前在目标平台执行的本地/自托管门禁（`scripts/release.ps1` 会把 smokeChecked=false
+# 判为不可发布，所以这条底线没有被 CI 绕过）。
+
+on:
+  push:
+    # ci-* 是探测分支：把工作区推到 ci-probe 就能拿一次真实的三平台结果，
+    # 不必先污染 main。
+    branches: [main, master, 'ci-*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+  # NuGet.config 的首源是 nuget.azure.cn（国内快，托管 runner 上可能超时）。
+  # 用环境变量而不是逐条命令传参，是因为 `dotnet test` / publish 的**隐式**还原
+  # 不吃命令行的 --ignore-failed-sources；漏一条就整条流水线红在下载上。
+  RestoreIgnoreFailedSources: 'true'
+
+jobs:
+  windows:
+    name: 构建 + 全量测试 (win-x64)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          # 与 global.json 的 10.0.403（rollForward=latestPatch）匹配，避免 runner 上
+          # 只有 10.0.1xx 时 SDK 解析失败。
+          dotnet-version: '10.0.404'
+          cache: true
+          cache-dependency-path: Directory.Packages.props
+
+      - name: 获取 netcoredbg
+        shell: pwsh
+        run: ./scripts/fetch-netcoredbg.ps1 -Runtime win-x64
+
+      # NuGet.config 里 nuget.azure.cn 排在前面，跑在国内机器上更快，但从托管 runner
+      # 访问可能超时；--ignore-failed-sources 让还原退回 nuget.org 而不是整条流水线红。
+      - name: 还原
+        run: dotnet restore LinqCode.sln --ignore-failed-sources
+
+      - name: 构建
+        run: dotnet build LinqCode.sln -c Release --no-restore
+
+      - name: 测试
+        run: >
+          dotnet test LinqCode.sln -c Release --no-build
+          --results-directory artifacts/test-results
+          --logger "trx;LogFileName=tests.trx"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trx-win-x64
+          path: artifacts/test-results
+          if-no-files-found: ignore
+
+  unix:
+    name: 构建 + 测试 + 打包 (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: macos-14
+            rid: osx-arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+          cache: true
+          cache-dependency-path: Directory.Packages.props
+
+      - name: 获取 netcoredbg
+        shell: pwsh
+        run: ./scripts/fetch-netcoredbg.ps1 -Runtime ${{ matrix.rid }}
+
+      # 进程隔离与外部引用的两条测试要跑**真实的** LinqCode.Host。它不在测试工程的
+      # 引用闭包里（测试工程只引 Core/Runtime 这些），逐个 `dotnet test` 不会顺带构建它；
+      # 缺了就找不到宿主，那两条测试会静默 return —— 静默跳过比红更难发现。
+      - name: 构建检查宿主
+        shell: bash
+        run: dotnet build src/LinqCode.Host/LinqCode.Host.csproj -c Release --nologo
+
+      # 逐个工程跑，而不是 `dotnet test LinqCode.sln`：
+      # WPF 工程（LinqCode.App / LinqCode.UI / 两者的测试）只能在 Windows 上运行，
+      # 界面层的 Arc.Tests 也需要图形会话。这里挑的是纯逻辑与协议层——
+      # 也正是跨平台路径最容易出问题的地方（路径分隔符、临时目录、执行位、进程启动）。
+      - name: 测试（跨平台子集）
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/test-results
+          for project in \
+            tests/LinqCode.Diagnostics.Tests \
+            tests/LinqCode.Extensibility.Tests \
+            tests/LinqCode.Modularity.Tests \
+            tests/LinqCode.PluginHost.Tests \
+            tests/LinqCode.Core.Tests \
+            tests/LinqCode.Runtime.Tests \
+            tests/LinqCode.AI.Tests \
+            tests/LinqCode.Debugger.Tests ; do
+            name="$(basename "$project")"
+            echo "::group::$name"
+            dotnet test "$project" -c Release --nologo -v q \
+              --results-directory artifacts/test-results \
+              --logger "trx;LogFileName=$name.trx"
+            echo "::endgroup::"
+          done
+
+      # -SkipSmoke：托管 runner 没有图形会话，冒烟会在窗口初始化阶段失败。
+      # 静态门禁仍然全覆盖：体积/文件数、缺 PDB/XML、主程序与检查宿主、包内适配器、
+      # tar.gz 里的 0755（Test-UnixArchiveModes 读回归档验，交叉打包时源文件没有模式）。
+      - name: 打包（静态门禁）
+        shell: pwsh
+        run: ./scripts/package-arc.ps1 -Configuration Release -Runtime ${{ matrix.rid }} -SkipSmoke
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portable-${{ matrix.rid }}
+          path: |
+            artifacts/portable/LinqCode.Arc-*
+            artifacts/release/LinqCode.Arc-${{ matrix.rid }}.json
+          if-no-files-found: ignore
