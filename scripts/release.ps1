@@ -17,7 +17,14 @@ that entry point:
 Exit code is non-zero if any front end fails a gate, so CI can use it directly.
 
 .PARAMETER App
-all (default), wpf or arc.
+all (default), wpf or arc. For a non-Windows -Runtime, 'all' silently means Avalonia only
+(WPF is Windows-only); -App wpf with such a RID is an error instead of a pretend release.
+
+.PARAMETER Runtime
+Target RID (default win-x64): win-x64 / linux-x64 / linux-arm64 / osx-arm64.
+A package must be released on its own platform: the functional smoke gate runs the payload
+itself, so cross-building here produces a static-gate-only result that this script refuses
+to call a release.
 
 .PARAMETER IncludeSampleLibrary
 Also embed the converted sample library in the WPF package (full mode). The library is
@@ -116,12 +123,23 @@ $baseParameters = @{
 if ($GitHubRepo) { $baseParameters['GitHubRepo'] = $GitHubRepo }
 if ($MinVersion) { $baseParameters['MinVersion'] = $MinVersion }
 
+# WPF 只有 Windows 目标：LinqCode.App 是 net10.0-windows + WPF 专用 API。
+# 非 win RID 时跳过它而不是让它失败——但显式 -App wpf 要报错，别让人以为发了 WPF 包。
+$isWindowsRuntime = $Runtime.StartsWith('win', [System.StringComparison]::OrdinalIgnoreCase)
 if ($App -in 'all', 'wpf') {
-    $wpfParameters = $baseParameters.Clone()
-    if ($IncludeSampleLibrary) { $wpfParameters['IncludeSampleLibrary'] = $true }
-    Invoke-Frontend -Label 'WPF front end (LinqCode.App)' -Script 'package-release.ps1' `
-        -DescriptorPath (Join-Path $artifactsRoot "release\LinqCode.App-$Runtime.json") `
-        -Parameters $wpfParameters
+    if (-not $isWindowsRuntime) {
+        if ($App -eq 'wpf') {
+            throw "The WPF front end only publishes Windows payloads; use -App arc for $Runtime."
+        }
+        Write-Host "Skipping WPF front end: $Runtime is not a Windows RID (Avalonia only)." -ForegroundColor Yellow
+    }
+    else {
+        $wpfParameters = $baseParameters.Clone()
+        if ($IncludeSampleLibrary) { $wpfParameters['IncludeSampleLibrary'] = $true }
+        Invoke-Frontend -Label 'WPF front end (LinqCode.App)' -Script 'package-release.ps1' `
+            -DescriptorPath (Join-Path $artifactsRoot "release\LinqCode.App-$Runtime.json") `
+            -Parameters $wpfParameters
+    }
 }
 
 if ($App -in 'all', 'arc') {
@@ -147,9 +165,12 @@ else {
 
 # 每个描述符自带 status；任何一处 failed，或脚本本身抛过异常，整体即失败。
 # smokeChecked=false 说明包是用 -SkipSmoke 产出的，静态门禁全绿也不能算发布。
+# 交叉打包（宿主 RID ≠ 目标 RID）同样落在这里：目标平台的包没在本机跑过功能冒烟，
+# 静态门禁再绿也只是「看着对」。正式发布请在目标平台执行（Linux/macOS 上跑同一条命令）。
 foreach ($descriptor in $descriptors) {
     if ($descriptor.PSObject.Properties['smokeChecked'] -and -not $descriptor.smokeChecked) {
-        $failures.Add("$($descriptor.app) : payload was packaged with -SkipSmoke, the functional gate never ran.")
+        $hostRuntime = if ($descriptor.PSObject.Properties['hostRuntime']) { $descriptor.hostRuntime } else { 'unknown' }
+        $failures.Add("$($descriptor.app) : functional smoke never ran (built on $hostRuntime for $($descriptor.runtime)); publish this RID on its own platform.")
     }
 }
 $failedApps = @($descriptors | Where-Object { $_.status -ne 'passed' })

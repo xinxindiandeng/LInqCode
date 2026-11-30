@@ -108,6 +108,150 @@ function New-PortableZip {
     }
 }
 
+function New-PortableTarGz {
+    <#
+    .SYNOPSIS
+    把发布目录打成 .tar.gz，并**显式写入权限位**（exec 的文件 0755，其余 0644）。
+    .DESCRIPTION
+    Unix 包不能用 zip：zip 里没有可信的权限位（Compress-Archive 完全不写 Unix 外部属性），
+    用户解压出来 apphost 与 netcoredbg 都是 0644，双击/命令行一跑就是 Permission denied。
+    在 Linux/macOS 上构建时可以把源文件的模式读出来；在 Windows 上交叉打包时源文件根本没有
+    模式可言——所以这里对「哪些文件必须可执行」用白名单显式指定，两种宿主产出的包一致。
+
+    用 System.Formats.Tar（.NET 8+ 自带）而不是调 tar 命令：Windows 的 bsdtar 不接受
+    --mode，写出来的条目权限是 000 或按 umask，等于没有；自己写条目才能保证 0755。
+
+    形参 $Executables 是相对发布根的路径（如 LinqCode.Arc、netcoredbg/netcoredbg）。
+    #>
+    param(
+        [Parameter(Mandatory)][string]$SourceDir,
+        [Parameter(Mandatory)][string]$ArchivePath,
+        [string[]]$Executables = @()
+    )
+
+    # 用类型字面量探测：它触发程序集按需加载；PSTypeName 只查「已加载」的，pwsh 7.6 里恒为 null
+    # （实测：同一句 $null = [System.Formats.Tar.TarWriter] 成功，PSTypeName 却返回空）。
+    $hasTar = $true
+    try { $null = [System.Formats.Tar.TarWriter] } catch { $hasTar = $false }
+    if (-not $hasTar) {
+        throw 'System.Formats.Tar is unavailable (PowerShell 5.1 on .NET Framework). Use pwsh 7+ to package Linux/macOS payloads.'
+    }
+
+    New-Item (Split-Path -Parent $ArchivePath) -ItemType Directory -Force | Out-Null
+    if (Test-Path $ArchivePath) { Remove-Item $ArchivePath -Force }
+
+    $root = (Resolve-Path -LiteralPath $SourceDir).Path.TrimEnd('\', '/')
+    $execSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($name in $Executables) { [void]$execSet.Add($name.Replace('\', '/')) }
+
+    # 493 = 0755，420 = 0644；UnixFileMode 是 flags 枚举，直接按数值构造最不容易写错。
+    $modeExec = [System.IO.UnixFileMode]493
+    $modePlain = [System.IO.UnixFileMode]420
+
+    $entries = @(Get-ChildItem -LiteralPath $root -Recurse -Force | Sort-Object FullName)
+    $stream = [System.IO.File]::Create($ArchivePath)
+    try {
+        $gzip = [System.IO.Compression.GZipStream]::new($stream, [System.IO.Compression.CompressionLevel]::Optimal)
+        try {
+            $writer = [System.Formats.Tar.TarWriter]::new($gzip, $false)
+            try {
+                foreach ($item in $entries) {
+                    $relative = $item.FullName.Substring($root.Length).TrimStart('\', '/').Replace('\', '/')
+                    if (-not $relative) { continue }
+
+                    if ($item.PSIsContainer) {
+                        $entry = [System.Formats.Tar.PaxTarEntry]::new(
+                            [System.Formats.Tar.TarEntryType]::Directory, $relative + '/')
+                        # 目录必须带 x 位，否则解压后进不去。
+                        $entry.Mode = $modeExec
+                    }
+                    else {
+                        $entry = [System.Formats.Tar.PaxTarEntry]::new(
+                            [System.Formats.Tar.TarEntryType]::RegularFile, $relative)
+                        $entry.Mode = if ($execSet.Contains($relative)) { $modeExec } else { $modePlain }
+                        $entry.DataStream = [System.IO.File]::OpenRead($item.FullName)
+                    }
+
+                    $entry.ModificationTime = $item.LastWriteTimeUtc
+                    $writer.WriteEntry($entry)
+                    if ($entry.DataStream) { $entry.DataStream.Dispose() }
+                }
+            }
+            finally { $writer.Dispose() }
+        }
+        finally { $gzip.Dispose() }
+    }
+    finally { $stream.Dispose() }
+
+    $item = Get-Item $ArchivePath
+    return [pscustomobject]@{
+        Kind   = 'portable-targz'
+        Path   = $item.FullName
+        Bytes  = $item.Length
+        Sha256 = Get-FileSha256 $item.FullName
+    }
+}
+
+function Get-TarGzEntryMode {
+    <#
+    .SYNOPSIS
+    读回 .tar.gz 的条目权限位（名字 → 八进制模式），用于给「包里的可执行位」上闸。
+    .DESCRIPTION
+    光看源目录不够：源目录在 Windows 上没有模式，真正决定用户能否运行的是**归档里**的模式。
+    所以门禁只查归档，不查目录。
+    #>
+    param([Parameter(Mandatory)][string]$ArchivePath)
+
+    $result = @{}
+    $stream = [System.IO.File]::OpenRead($ArchivePath)
+    try {
+        $gzip = [System.IO.Compression.GZipStream]::new($stream, [System.IO.Compression.CompressionMode]::Decompress)
+        try {
+            # 构造签名只有 (Stream, bool leaveOpen)：.NET 10 里带 TarEntryFormat 的重载已被移除。
+            $reader = [System.Formats.Tar.TarReader]::new($gzip, $false)
+            try {
+                while ($null -ne ($entry = $reader.GetNextEntry())) {
+                    # 读取后必须把数据流读空，否则下一条目解析会错位。
+                    if ($entry.DataStream) { $entry.DataStream.CopyTo([System.IO.Stream]::Null) }
+                    $result[$entry.Name.TrimEnd('/')] = [int]$entry.Mode
+                }
+            }
+            finally { $reader.Dispose() }
+        }
+        finally { $gzip.Dispose() }
+    }
+    finally { $stream.Dispose() }
+
+    return $result
+}
+
+function Test-UnixArchiveModes {
+    <#
+    .SYNOPSIS
+    断言归档里指定的几个文件带执行位（0o111）。
+    .DESCRIPTION
+    只查「必须可执行」的那几个：apphost、检查宿主、调试适配器。少一个执行位，
+    用户看到的都是同一句「无法启动」。
+    #>
+    param(
+        [Parameter(Mandatory)][string]$ArchivePath,
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Required,
+        [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[string]]$Errors
+    )
+
+    $modes = Get-TarGzEntryMode -ArchivePath $ArchivePath
+    foreach ($name in $Required) {
+        $key = $name.Replace('\', '/')
+        if (-not $modes.ContainsKey($key)) {
+            $Errors.Add("Unix archive is missing $key")
+            continue
+        }
+        if (($modes[$key] -band 0x49) -ne 0x49) {
+            $Errors.Add(("Unix archive entry $key has mode {0} (expected 0755, needs the executable bit)" -f [Convert]::ToString($modes[$key], 8)))
+        }
+    }
+}
+
 function New-SymbolBundle {
     <#
     .SYNOPSIS
