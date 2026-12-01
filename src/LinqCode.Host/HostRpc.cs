@@ -23,6 +23,7 @@ internal sealed class HostRpc : IHostRpc
     private readonly string _compileCacheRoot;
     private readonly TaskCompletionSource _shutdown = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private IResultSink? _callback;
+    private IControlCommandHost? _commandHost;
     private CancellationTokenSource? _currentQuery;
     private int _busy;
 
@@ -41,8 +42,13 @@ internal sealed class HostRpc : IHostRpc
     public Task ShutdownRequested => _shutdown.Task;
 
     // IResultSink 属于传输无关的抽象层，不能为 RPC 分析器引入 StreamJsonRpc 依赖。
+    // 命令执行者同理：它由界面实现，宿主只持有代理。
 #pragma warning disable StreamJsonRpc0003
-    public void Attach(JsonRpc rpc) => _callback = rpc.Attach<IResultSink>();
+    public void Attach(JsonRpc rpc)
+    {
+        _callback = rpc.Attach<IResultSink>();
+        _commandHost = rpc.Attach<IControlCommandHost>();
+    }
 #pragma warning restore StreamJsonRpc0003
 
     public Task<HelloResponse> HelloAsync(HelloRequest request, CancellationToken cancellationToken)
@@ -80,6 +86,10 @@ internal sealed class HostRpc : IHostRpc
 
         try
         {
+            // 反向通道：脚本里的 Focus / Eval 要落到界面的结果区上，
+            // 中间只隔着这一层 RPC 代理。按 queryId 登记，查询结束就撤。
+            ScriptSessions.AttachHost(request.QueryId, _commandHost);
+
             var query = new CompiledQuery(
                 request.QueryId,
                 assemblyPath,
@@ -128,6 +138,7 @@ internal sealed class HostRpc : IHostRpc
         }
         finally
         {
+            ScriptSessions.AttachHost(request.QueryId, null);
             _currentQuery = null;
             channel.Writer.TryComplete();
             Volatile.Write(ref _busy, 0);

@@ -19,7 +19,7 @@ using System.Text.Json;
 
 namespace LinqCode.UI.Results;
 
-public partial class ResultsView : UserControl
+public partial class ResultsView : UserControl, LinqCode.Abstractions.Results.IControlCommandHost
 {
     // WebView2 对 NavigateToString 的硬限制是 2 MB；留出余量后改用虚拟主机加载落盘页面。
     private const int NavigateToStringLimit = 1_500_000;

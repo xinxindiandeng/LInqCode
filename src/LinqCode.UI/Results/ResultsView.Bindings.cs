@@ -102,6 +102,14 @@ public partial class ResultsView
         }
 
         _viewModel = DataContext as QueryTabViewModel;
+        if (_viewModel is not null)
+        {
+            // 反向通道：脚本发来的 Focus / Eval 落到本视图的 WebView 上（不是别的页签的）。
+            // 与 ControlInput 对称，只是方向相反；页面卸载时不撤 —— 撤了会让「刚跑完的查询」
+            // 在用户切页签回来后连最后一条 Eval 都执行不了。
+            _viewModel.CommandHost = this;
+        }
+
         if (_viewModel is not null && IsLoaded)
         {
             // 未加载时不订阅：页签卸载后视图可能先于 DataContext 释放，

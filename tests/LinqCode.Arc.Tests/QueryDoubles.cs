@@ -122,6 +122,11 @@ internal sealed class StubSession(Func<IResultSink, Task> execute) : IQuerySessi
         LinqCode.Abstractions.Results.ControlEvent controlEvent,
         CancellationToken cancellationToken) => Task.FromResult(false);
 
+    /// <summary>替身不接反向命令：Arc 的控件目前只有静态渲染，没有结果区脚本。</summary>
+    public void AttachCommandHost(IControlCommandHost? host)
+    {
+    }
+
     public async Task<QueryExecutionSummary> ExecuteAsync(
         string queryId,
         CompiledQuery query,

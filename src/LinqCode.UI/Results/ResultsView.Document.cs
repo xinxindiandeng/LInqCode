@@ -248,7 +248,7 @@ public partial class ResultsView
         builder.Append("</div>")
             .Append(ChartInteractionScript)
             .Append(ControlBridgeScript)
-            .Append("</body></html>");
+            .Append(ControlCommandScript.Helpers)            .Append("</body></html>");
         return builder.ToString();
     }
 

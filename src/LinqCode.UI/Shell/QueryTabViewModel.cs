@@ -79,6 +79,17 @@ public sealed partial class QueryTabViewModel : ObservableObject
     /// </remarks>
     public Func<LinqCode.Abstractions.Results.ControlEvent, Task<bool>>? ControlInput { get; set; }
 
+    /// <summary>
+    /// 脚本发来的反向命令（聚焦 / 求值 / 清空）由谁执行；由结果区在绑定数据上下文时挂上。
+    /// </summary>
+    /// <remarks>
+    /// 与 <see cref="ControlInput"/> 正好相反方向：那个是「界面 → 脚本」，这个是「脚本 → 界面」。
+    /// 两者都做成属性而不是构造函数参数，是因为它们由不同的人挂：
+    /// 输入回调由执行协调器在每次执行前挂（它知道当前会话），
+    /// 命令执行者由结果区自己挂（它才知道怎么在自己的 WebView 上执行）。
+    /// </remarks>
+    public LinqCode.Abstractions.Results.IControlCommandHost? CommandHost { get; set; }
+
     public static IReadOnlyList<string> LanguageOptions { get; } =
         ["C# Program", "C# Statement(s)", "C# Expression", "SQL"];
 

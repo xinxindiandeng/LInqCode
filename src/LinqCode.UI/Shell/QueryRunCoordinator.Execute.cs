@@ -94,6 +94,10 @@ internal sealed partial class QueryRunCoordinator : IDisposable
         tab.ControlInput = controlEvent =>
             session.SendInputAsync(tab.QueryId, controlEvent, CancellationToken.None);
 
+        // 反向通道：脚本里的 Focus / Eval 要落到本页签的结果区上。
+        // 页面还没创建时 CommandHost 为 null，此时命令会明确失败（见 ScriptSessions.RunCommandAsync）。
+        session.AttachCommandHost(tab.CommandHost);
+
         var summary = await _session.ExecuteAsync(
                 tab.QueryId,
                 query,
