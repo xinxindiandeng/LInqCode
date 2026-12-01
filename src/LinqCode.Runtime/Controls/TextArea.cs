@@ -110,9 +110,10 @@ public class TextArea : Control
     }
 
     /// <summary>全选文本。</summary>
-    /// <exception cref="NotSupportedException">缺少「脚本 → 结果区」的反向通道。</exception>
-    public void SelectAll() =>
-        throw new NotSupportedException("SelectAll() 需要「脚本 → 结果区」的反向通道，当前版本只支持事件回传。");
+    /// <remarks>与 <see cref="Control.Focus"/> 同一条反向通道（结果区执行 <c>el.select()</c>）。</remarks>
+    public void SelectAll() => LinqCode.Runtime.Controls.ControlInterop.SendOrDefault(
+        new ControlCommand(ControlCommandKind.SelectAll, RequireRenderedId("TextArea.SelectAll()")),
+        "TextArea.SelectAll()");
 
     /// <summary>按内容重算高度。</summary>
     /// <remarks>浏览器会自动处理；这里什么都不用做，保留方法是为了让旧脚本编译通过。</remarks>

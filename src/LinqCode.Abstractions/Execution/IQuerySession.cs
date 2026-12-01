@@ -44,4 +44,20 @@ public interface IQuerySession : IAsyncDisposable
     /// <param name="cancellationToken">取消标记。</param>
     /// <returns>宿主是否找到并投递给了对应控件。</returns>
     Task<bool> SendInputAsync(string queryId, ControlEvent controlEvent, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// 告诉会话「脚本发来的命令由谁执行」（<c>HtmlElement.Eval</c> / <c>Control.Focus</c> 的反方向）。
+    /// </summary>
+    /// <remarks>
+    /// 【为什么与 <see cref="SendInputAsync"/> 不对称】事件回传是「界面主动推、宿主要能拒绝」，
+    /// 所以做成一次带返回值的调用；命令是「脚本主动要、界面只是执行器」，
+    /// 界面没有拒绝的余地，只能在执行时失败。把执行器注册进去，
+    /// 脚本侧发起命令时就无须知道当前是进程内还是跨进程。
+    /// <para>
+    /// 【为什么放在会话上而不是结果通道上】进程内与跨进程都要注册执行器，
+    /// 而这两条路唯一的共同点就是它们都实现这个接口。挂在别处就得各写一遍。
+    /// </para>
+    /// </remarks>
+    /// <param name="host">命令执行者；传 <see langword="null"/> 表示撤销（脚本侧命令会失败）。</param>
+    void AttachCommandHost(IControlCommandHost? host);
 }

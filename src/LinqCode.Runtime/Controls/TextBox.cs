@@ -88,10 +88,13 @@ public class TextBox : Control
     }
 
     /// <summary>全选文本。</summary>
-    /// <remarks>需要「脚本 → 浏览器」的反向通道，与 <see cref="Control.Focus"/> 同一类，本轮未通。</remarks>
-    /// <exception cref="NotSupportedException">缺少反向通道。</exception>
-    public void SelectAll() =>
-        throw new NotSupportedException("SelectAll() 需要「脚本 → 结果区」的反向通道，当前版本只支持事件回传。");
+    /// <remarks>
+    /// 与 <see cref="Control.Focus"/> 同一条反向通道：交给结果区执行 <c>el.select()</c>。
+    /// 全选失败（没人接管结果区）不抛 —— 选区没了不影响脚本继续跑。
+    /// </remarks>
+    public void SelectAll() => LinqCode.Runtime.Controls.ControlInterop.SendOrDefault(
+        new ControlCommand(ControlCommandKind.SelectAll, RequireRenderedId("TextBox.SelectAll()")),
+        "TextBox.SelectAll()");
 
     /// <inheritdoc />
     internal override bool IsInteractive => true;

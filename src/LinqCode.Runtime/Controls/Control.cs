@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using LinqCode.Abstractions.Results;
 using LinqCode.Core.Results;
+using LinqCode.Runtime.Controls;
 using LINQPad.Controls.Core;
 
 namespace LINQPad.Controls;
@@ -11,10 +12,12 @@ namespace LINQPad.Controls;
 /// 被 Dump 时整棵渲染成 HTML 注入结果区。
 /// </summary>
 /// <remarks>
-/// 【这一层是「静态渲染」，不是「交互控件」】参考实现里 <c>Click</c> / <c>GotFocus</c> /
-/// <c>TextInput</c> 这些事件由 WebView 的 JS 桥回传，脚本线程要能被挂起等待宿主回报。
-/// 本仓库还没有那条通道，所以本批控件只会渲染、不会触发事件 ——
-/// 事件成员先按原形状声明（脚本才能编译），真正会被触发的只有等通道建好之后的子类。
+/// <para>
+/// 【两个方向各有一条通道】事件回传（浏览器 → 宿主 → 脚本）由结果区脚本的
+/// <c>data-lp-ctl</c> 属性 + <c>ScriptDispatcher</c> 串行队列完成；
+/// 反向命令（脚本 → 宿主 → 浏览器）由 <c>ControlInterop</c> 发 <c>ControlCommand</c>、
+/// 结果区翻译成一段 JS 后求值。两个方向都是「一问一答」，但一个由用户操作发起、一个由脚本发起。
+/// </para>
 /// <para>
 /// 【为什么实现 <see cref="IHtmlContent"/>】结果管道里「自带 HTML」的分派点只有
 /// <c>ObjectNodeBuilder</c> 那一处；实现这个接口，控件就自动获得「Dump 出来是画面而不是
@@ -88,11 +91,11 @@ public partial class Control : IHtmlContent
     /// <summary>脚本自己挂在控件上的数据（参考实现的 <c>Tag</c>）。</summary>
     public object? Tag { get; set; }
 
-    /// <summary>底层元素：元素名、<c>id</c>、内联样式都在这里。</summary>
+    /// <summary>底层元素：元素名、<c>id</c>、内联样式，以及向浏览器求值的那一族成员。</summary>
     /// <remarks>
-    /// 读写 DOM 的那几个成员（<c>Eval</c> / <c>Run</c> / <c>InvokeScript</c>）需要 JS 桥，
-    /// 本批一律抛 <see cref="NotSupportedException"/>；<c>Name</c> / <c>ID</c> /
-    /// <c>InnerHtml</c> / <c>StyleAttribute</c> 这些纯数据成员照常可用。
+    /// <c>Name</c> / <c>ID</c> / <c>InnerHtml</c> / <c>StyleAttribute</c> 这些纯数据在本对象上保存，
+    /// 渲染时进 HTML；<c>Eval</c> / <c>Run</c> / <c>InvokeScript</c> 走反向命令交给结果区执行。
+    /// 控件还没渲染时后者会明确失败 —— 页面上没有元素，JS 无从谈起。
     /// </remarks>
     public Core.HtmlElement HtmlElement { get; }
 
@@ -136,50 +139,52 @@ public partial class Control : IHtmlContent
 
     /// <summary>把焦点移到该控件上。</summary>
     /// <remarks>
-    /// 这一条要求的是<b>反向通道</b>（脚本 → 宿主 → 浏览器执行 <c>element.focus()</c>），
-    /// 与事件回传（浏览器 → 宿主 → 脚本）方向相反、机制也不同：本仓库目前只建了后者。
-    /// 详见结果区文档里的「为什么 Focus 还没通」。
+    /// 【需要先渲染】聚焦的前提是页面上真有这个元素。控件没被 Dump 过时
+    /// <see cref="EnsureRenderedId"/> 不会分配 id（它只在渲染路径上分配），
+    /// 此时发命令等于让浏览器找一个不存在的元素 —— 失败原因要写清楚，
+    /// 否则脚本作者只会看到「焦点没动」。
+    /// <para>
+    /// 【JS 报错不抛，通道断了才抛】焦点没移过去不影响脚本继续跑（参考实现里这个成员也是发出去不等回执），
+    /// 结果区拒绝执行只留一条调试输出；但结果区<b>完全不回应</b>会抛 <see cref="TimeoutException"/> ——
+    /// 那说明通道断了，继续往下跑只会看到一个已经失效的结果区。
+    /// </para>
     /// </remarks>
-    /// <exception cref="NotSupportedException">缺少「脚本 → 宿主」通道。</exception>
+    /// <exception cref="InvalidOperationException">控件尚未渲染到结果区。</exception>
     public void Focus() =>
-        throw new NotSupportedException("Focus() 需要「脚本 → 结果区」的反向通道，当前版本只支持事件回传。");
+        ControlInterop.SendOrDefault(
+            new ControlCommand(ControlCommandKind.Focus, RequireRenderedId("Control.Focus()")),
+            "Control.Focus()");
 
-    /// <summary>点击。本批没有事件通道，声明它是为了让旧脚本能编译。</summary>
-    public event EventHandler? Click;
+    /// <summary>
+    /// 取渲染时分配的 id；控件还没渲染时报错并说明原因，同时补一次会话登记。
+    /// </summary>
+    /// <remarks>
+    /// 【为什么做成一个方法】<c>Focus</c> / <c>SelectAll</c> / 将来的 <c>ScrollIntoView</c>
+    /// 都要先回答同一个问题：这个控件在页面上叫什么。写三遍就会长成三种口径
+    /// （比如某处退回 <c>HtmlElement.ID</c>、某处不退回），而这类差别只在「给静态控件手动设了 id」
+    /// 这种少见写法上才暴露出来。
+    /// </remarks>
+    /// <param name="memberName">调用者名字，只用于异常消息。</param>
+    /// <exception cref="InvalidOperationException">控件尚未渲染、也没有可用的 id。</exception>
+    internal string RequireRenderedId(string memberName)
+    {
+        // 交互控件的 id 在渲染时缓存进 _renderedId；静态控件（Div / Span）不参与事件回传，
+        // 它们只有在脚本自己设过 ID 或配置了 CssChildRules 时才有 id —— 两条一起看，
+        // 否则「给 Div 设了 ID 再 Focus」会被误判成「还没渲染」。
+        var id = _renderedId is { Length: > 0 } rendered ? rendered : HtmlElement.ID;
+        if (string.IsNullOrEmpty(id))
+        {
+            throw new InvalidOperationException(
+                $"{memberName}: 控件还没有渲染到结果区（或被 Dump 之前调用了它），"
+                + "此时页面上没有可操作的元素。静态控件请先显式设置 HtmlElement.ID。");
+        }
 
-    /// <summary>获得焦点。本批不会触发。</summary>
-    public event EventHandler? GotFocus;
+        // 渲染之后再调是常见写法（脚本先 Dump 一排控件，随后聚焦 / 全选第一个）：
+        // 这里补一次登记，让「已经渲染过的控件」也能被命令找到。
+        AttachToSession();
+        return id;
+    }
 
-    /// <summary>失去焦点。本批不会触发。</summary>
-    public event EventHandler? LostFocus;
-
-    /// <summary>元素即将渲染。本批不会触发。</summary>
-    public event EventHandler? Rendering;
-
-    /// <summary>元素渲染完成。本批不会触发。</summary>
-    public event EventHandler? Ready;
-
-    /// <summary>参考实现里把未捕获异常送到该事件；本批不会触发。</summary>
-    public event ThreadExceptionEventHandler? UnhandledException;
-
-    /// <summary>触发 <see cref="Click"/>（供将来接入事件通道的派生类调用）。</summary>
-    protected void OnClick() => Click?.Invoke(this, EventArgs.Empty);
-
-    /// <summary>触发 <see cref="GotFocus"/>。</summary>
-    protected void OnGotFocus() => GotFocus?.Invoke(this, EventArgs.Empty);
-
-    /// <summary>触发 <see cref="LostFocus"/>。</summary>
-    protected void OnLostFocus() => LostFocus?.Invoke(this, EventArgs.Empty);
-
-    /// <summary>触发 <see cref="Ready"/>（元素在结果区渲染完成时）。</summary>
-    protected void OnReady() => Ready?.Invoke(this, EventArgs.Empty);
-
-    /// <summary>触发 <see cref="UnhandledException"/>。</summary>
-    /// <param name="exception">要上报的异常。</param>
-    protected void OnUnhandledException(Exception exception) =>
-        UnhandledException?.Invoke(this, new ThreadExceptionEventArgs(exception));
-
-    /// <summary>元素名（<c>div</c> / <c>span</c> / …）。</summary>
     protected string TagName => HtmlElement.Name;
 
     /// <summary>子控件。派生类按需用更具体的集合类型暴露出去。</summary>
@@ -212,10 +217,6 @@ public partial class Control : IHtmlContent
     /// </remarks>
     internal virtual bool IsInteractive => false;
 
-    /// <summary>是否绑了任意处理器（保活判断用；派生类覆写时要把自己的事件也算进去）。</summary>
-    internal virtual bool HasHandlers =>
-        Click is not null || GotFocus is not null || LostFocus is not null || Ready is not null;
-
     /// <summary>渲染 id：首次渲染时分配并写回 <see cref="Core.HtmlElement.ID"/>，之后复用。</summary>
     /// <remarks>
     /// 【为什么不在构造时分配】id 一旦分配就跟着控件走，而「同一个控件被 Dump 两次」
@@ -242,40 +243,6 @@ public partial class Control : IHtmlContent
 
         _renderedId = HtmlElement.ID;
         return _renderedId;
-    }
-
-    /// <summary>
-    /// 把一条来自结果区的事件应用到本控件：先同步状态，再触发处理器。
-    /// </summary>
-    /// <remarks>
-    /// 【顺序不能反】处理器里读 <c>textBox.Text</c> 必须读到<b>新</b>值 ——
-    /// 参考实现里浏览器早就把值改了，脚本读到的是用户刚输入的内容。
-    /// 先触发再同步，脚本作者会看到「输入框显示 abc、Text 还是空」，
-    /// 而这种错只在真点一下时才出现，单测发现不了。
-    /// </remarks>
-    /// <param name="controlEvent">事件载荷。</param>
-    internal virtual void ApplyEvent(ControlEvent controlEvent)
-    {
-        ArgumentNullException.ThrowIfNull(controlEvent);
-        switch (controlEvent.Kind)
-        {
-            case ControlEventKind.Click:
-                OnClick();
-                break;
-            case ControlEventKind.Focus:
-                OnGotFocus();
-                break;
-            case ControlEventKind.Blur:
-                OnLostFocus();
-                break;
-            case ControlEventKind.Ready:
-                _isReady = true;
-                OnReady();
-                break;
-            default:
-                // 文本 / 勾选 / 选中 / 数值这几类只有具体控件认得，基类不做猜测。
-                break;
-        }
     }
 
     /// <summary>把自己登记到当前查询的事件调度器（没有查询在跑时什么都不做）。</summary>

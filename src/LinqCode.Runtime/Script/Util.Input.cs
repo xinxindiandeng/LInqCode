@@ -90,9 +90,14 @@ public static partial class Util
     public static void StopRunning() => LinqCode.Runtime.Results.ResultsWriter.Current?.Dispatcher.RequestStop();
 
     /// <summary>清空结果区。</summary>
-    /// <exception cref="NotSupportedException">需要「脚本 → 结果区」的反向通道。</exception>
+    /// <remarks>
+    /// 【为什么不抛】参考实现里这是「发一条指令给结果区」的成员，清不掉（结果区正在重建、
+    /// 前端不支持）也不该让查询失败 —— 脚本作者用它只是想让输出干净一点。
+    /// </remarks>
     public static void ClearResults() =>
-        throw new NotSupportedException("ClearResults() 需要「脚本 → 结果区」的反向通道，当前版本只支持事件回传。");
+        LinqCode.Runtime.Controls.ControlInterop.SendOrDefault(
+            new ControlCommand(ControlCommandKind.ClearResults),
+            "Util.ClearResults()");
 
     /// <summary>渲染一个输入框并阻塞等回车。</summary>
     private static string Prompt(string? prompt, string? defaultValue, IEnumerable<string>? suggestions, bool secret)

@@ -152,12 +152,14 @@ public sealed class ControlsRenderingTests
     }
 
     [Fact]
-    public void HyperlinkRendersHrefAndRejectsTheCallbackForm()
+    public void HyperlinkRendersHrefAndAcceptsTheCallbackForm()
     {
         Assert.Contains("href=\"https://example.com\"", new Hyperlink("站点", "https://example.com").ToHtml(), StringComparison.Ordinal);
 
-        // onClick 形态需要事件通道：宁可构造就失败，也不要渲染一个点了没反应的链接。
-        Assert.Throws<NotSupportedException>(() => new Hyperlink("点我", _ => { }));
+        // onClick 形态现在走事件回传通道，构造不再抛；点击能不能回来由交互测试覆盖。
+        var link = new Hyperlink("点我", _ => { });
+        Assert.Equal("点我", link.Text);
+        Assert.Empty(link.HRef);
     }
 
     [Fact]

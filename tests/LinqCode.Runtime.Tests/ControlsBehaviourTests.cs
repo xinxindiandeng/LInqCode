@@ -174,12 +174,13 @@ public sealed class ControlsBehaviourTests
     }
 
     [Fact]
-    public void FocusAndDomInteropFailLoudlyInsteadOfSilently()
+    public void DomInteropOnAnUnrenderedElementFailsLoudly()
     {
-        // 静默返回 null 会让脚本以为「元素是空的」；这里要求它们明确报「需要通道」。
+        // 焦点与求值都要求页面上真有这个元素：没渲染过就没有 id，
+        // 静默当成「元素是空的」会让脚本拿着假结果继续算下去。
         var span = new Span("甲");
 
-        Assert.Throws<NotSupportedException>(() => span.Focus());
-        Assert.Throws<NotSupportedException>(() => span.HtmlElement.Eval("1 + 1"));
+        Assert.Throws<InvalidOperationException>(() => span.Focus());
+        Assert.Throws<InvalidOperationException>(() => span.HtmlElement.Eval("1 + 1"));
     }
 }

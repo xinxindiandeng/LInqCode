@@ -235,4 +235,38 @@ public sealed class InteractiveControlsTests
         Assert.Contains($"data-lp-ctl=\"{buttonId}\"", html, StringComparison.Ordinal);
         Assert.True(dispatcher.Post(new ControlEvent(buttonId, ControlEventKind.Click)));
     }
+
+    [Fact]
+    public void HyperlinkWithCallbackBecomesClickable()
+    {
+        using var dispatcher = new ScriptDispatcher("q1");
+        Hyperlink? clicked = null;
+        var link = new Hyperlink("点我", l => clicked = l);
+
+        string html;
+        using (dispatcher.Use())
+        {
+            html = link.ToHtml();
+        }
+
+        // 没有处理器时不输出 data-lp-ctl（否则每次点击都发一条没人收的消息）；
+        // 带回调时必须有，否则点了不会回来。
+        var id = link.HtmlElement.ID;
+        Assert.NotNull(id);
+        Assert.Contains($"data-lp-ctl=\"{id}\"", html, StringComparison.Ordinal);
+        Assert.Contains("cursor:pointer", html, StringComparison.Ordinal);
+
+        Assert.True(dispatcher.Post(new ControlEvent(id, ControlEventKind.Click)));
+        dispatcher.Drain();
+        Assert.Same(link, clicked);
+    }
+
+    [Fact]
+    public void PlainHyperlinkDoesNotAdvertiseItselfAsAControl()
+    {
+        var html = new Hyperlink("外链", "https://example.com").ToHtml();
+
+        Assert.Contains("href=\"https://example.com\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-lp-ctl", html, StringComparison.Ordinal);
+    }
 }

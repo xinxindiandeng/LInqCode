@@ -19,6 +19,9 @@ public static class ScriptSessions
 {
     private static readonly ConcurrentDictionary<string, ScriptDispatcher> Registry = new(StringComparer.Ordinal);
 
+    private static readonly ConcurrentDictionary<string, Abstractions.Results.IControlCommandHost> Hosts =
+        new(StringComparer.Ordinal);
+
     /// <summary>登记一个查询的调度器（同 id 重复登记时以最新的为准）。</summary>
     /// <param name="dispatcher">要登记的调度器。</param>
     public static void Register(ScriptDispatcher dispatcher)
@@ -52,4 +55,63 @@ public static class ScriptSessions
 
     /// <summary>当前登记的查询标识（诊断与测试用）。</summary>
     public static IReadOnlyCollection<string> Ids => [.. Registry.Keys];
+
+    /// <summary>
+    /// 登记某个查询的命令执行者（反向通道的出口）。
+    /// </summary>
+    /// <remarks>
+    /// 【为什么按 queryId 而不是全局单例】同一个前端可能同时挂着多个结果区，
+    /// 而脚本发来的命令只该落在它自己那一块上。按 id 登记，
+    /// 「命令发错了窗口」就变成一次查表失败（返回失败），而不是悄悄聚焦到别的页签上。
+    /// <para>
+    /// 【谁调用】进程内由 <c>LocalQuerySession</c> 直接登记；跨进程由宿主收到
+    /// <c>ExecuteQuery</c> 时把 RPC 转发器登记进来 —— 两条路都在「查询开始」那一点上做，
+    /// 所以脚本侧只管按 id 查，不必知道自己跑在哪个进程里。
+    /// </para>
+    /// </remarks>
+    /// <param name="queryId">查询标识。</param>
+    /// <param name="host">执行者；<see langword="null"/> 等价于撤销。</param>
+    public static void AttachHost(string? queryId, Abstractions.Results.IControlCommandHost? host)
+    {
+        if (string.IsNullOrEmpty(queryId))
+        {
+            return;
+        }
+
+        if (host is null)
+        {
+            Hosts.TryRemove(queryId, out _);
+            return;
+        }
+
+        Hosts[queryId] = host;
+    }
+
+    /// <summary>
+    /// 把一条脚本命令送到对应的前端；没有前端接管时返回失败结果。
+    /// </summary>
+    /// <remarks>
+    /// 【为什么返回失败而不抛】调用点有两种完全不同的期望：<c>Run</c> / <c>Focus</c> 这类
+    /// 不需要结果的命令，失败就是「什么也没发生」，抛出去等于让脚本因为一次焦点移动而崩；
+    /// <c>Eval</c> 这类要结果的命令必须报错，但那个判断该由调用点做（它知道自己要什么），
+    /// 而不是在这里一刀切。
+    /// </remarks>
+    /// <param name="queryId">查询标识。</param>
+    /// <param name="command">命令内容。</param>
+    /// <param name="cancellationToken">取消标记。</param>
+    public static Task<Abstractions.Results.ControlCommandResult> RunCommandAsync(
+        string? queryId,
+        Abstractions.Results.ControlCommand command,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        if (string.IsNullOrEmpty(queryId) || !Hosts.TryGetValue(queryId, out var host))
+        {
+            return Task.FromResult(Abstractions.Results.ControlCommandResult.Failed(
+                "没有结果区接管命令通道（脚本可能不在查询中运行，或前端不支持执行脚本）。"));
+        }
+
+        return host.RunCommandAsync(queryId, command, cancellationToken);
+    }
 }

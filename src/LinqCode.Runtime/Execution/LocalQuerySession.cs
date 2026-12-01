@@ -13,6 +13,9 @@ public sealed class LocalQuerySession : IQuerySession
     private readonly SqlQueryRunner? _sqlRunner;
     private readonly IQueryConnectionFactory? _connectionFactory;
 
+    /// <summary>反向通道的执行者（结果区）；界面线程写、脚本线程读。</summary>
+    private volatile IControlCommandHost? _commandHost;
+
     public LocalQuerySession(
         ExecutionOptions options,
         FormatOptions? formatOptions = null,
@@ -41,6 +44,13 @@ public sealed class LocalQuerySession : IQuerySession
     public Task<bool> SendInputAsync(string queryId, ControlEvent controlEvent, CancellationToken cancellationToken) =>
         Task.FromResult(Controls.ScriptSessions.Dispatch(queryId, controlEvent));
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// 进程内没有 RPC 要绕：执行者直接就是界面那一侧的对象，脚本发命令时由
+    /// <see cref="Controls.ScriptSessions"/> 按查询标识查出来直接调用。
+    /// </remarks>
+    public void AttachCommandHost(IControlCommandHost? host) => _commandHost = host;
+
     public async Task<QueryExecutionSummary> ExecuteAsync(
         string queryId,
         CompiledQuery query,
@@ -59,6 +69,9 @@ public sealed class LocalQuerySession : IQuerySession
         QueryRunResult result;
         try
         {
+            // 反向通道的执行者在查询期间有效：脚本里的 Focus / Eval 都靠这张表找到结果区。
+            // 注销放在 finally：查询结束（含取消、含保活结束）后页面上的入口就该失效。
+            Controls.ScriptSessions.AttachHost(queryId, _commandHost);
             result = await QueryExecutor.RunAsync(
                     query,
                     queryId,
@@ -70,6 +83,7 @@ public sealed class LocalQuerySession : IQuerySession
         }
         finally
         {
+            Controls.ScriptSessions.AttachHost(queryId, null);
             channel.Writer.TryComplete();
             await pump.ConfigureAwait(false);
             IsRunning = false;
