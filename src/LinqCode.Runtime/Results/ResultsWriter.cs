@@ -22,6 +22,7 @@ public sealed class ResultsWriter
     {
         QueryId = queryId;
         _emit = emit;
+        Dispatcher = new Controls.ScriptDispatcher(queryId, WriteException);
         FormatOptions = formatOptions ?? FormatOptions.Default;
         Limits = new BuildOptions
         {
@@ -38,6 +39,15 @@ public sealed class ResultsWriter
     }
 
     public string QueryId { get; }
+
+    /// <summary>
+    /// 本查询的结果区事件调度器：控件渲染时登记到这里，交互事件也从这里回到脚本。
+    /// </summary>
+    /// <remarks>
+    /// 挂在 writer 上而不是另起一个 <c>AsyncLocal</c>：两者生命周期完全一致
+    /// （一个查询一个 writer），分开维护只会多一个「忘了同步」的机会。
+    /// </remarks>
+    public Controls.ScriptDispatcher Dispatcher { get; }
 
     public FormatOptions FormatOptions { get; }
 
@@ -193,6 +203,21 @@ public sealed class ResultsWriter
 
     private void WriteScalar(string text, string? title, int? sourceLine, string? slot) =>
         WriteText(text, title, sourceLine, slot);
+
+    /// <summary>控件事件处理器抛出的异常：显示成普通错误块，会话继续。</summary>
+    /// <remarks>
+    /// 复用 <c>Error.QueryFailed</c> 这个资源键而不是新造一个：
+    /// 缺资源的键在界面上会显示成空白，而「处理器崩了」恰恰是最需要看清原因的时刻。
+    /// </remarks>
+    private void WriteException(Exception exception)
+    {
+        WriteError(new ErrorPayload(
+            "HOST.CONTROL_HANDLER_FAILED",
+            "Error.QueryFailed",
+            "控件事件处理器抛出异常：" + exception.Message,
+            exception.ToString(),
+            exception.GetType().FullName));
+    }
 
     private void Emit(ResultChunk chunk)
     {

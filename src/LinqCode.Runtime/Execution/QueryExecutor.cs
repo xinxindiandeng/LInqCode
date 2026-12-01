@@ -5,6 +5,7 @@ using System.Runtime.Loader;
 using LinqCode.Abstractions.Execution;
 using LinqCode.Abstractions.Results;
 using LinqCode.Diagnostics.Redaction;
+using LinqCode.Runtime.Controls;
 using LinqCode.Runtime.Results;
 
 namespace LinqCode.Runtime.Execution;
@@ -81,6 +82,8 @@ public static partial class QueryExecutor
         AssemblyLoadContext? loadContext = null;
 
         ResultsWriter.Current = writer;
+        ScriptDispatcher.Current = writer.Dispatcher;
+        ScriptSessions.Register(writer.Dispatcher);
         Console.SetOut(new ConsoleTextWriter(writer));
         Console.SetError(new ConsoleTextWriter(writer));
         using var databaseScope = Database.Use(connectionFactory);
@@ -103,6 +106,11 @@ public static partial class QueryExecutor
             {
                 writer.WriteObject(value);
             }
+
+            // 交互保活：结果区里还有活着的处理器（或脚本显式 KeepRunning）时，
+            // 查询不结束 —— 控件事件要靠这条仍在运行的会话回到脚本。
+            // 这里的 await 会一直挂到用户按停止、或所有处理器都被 Detach。
+            await WaitForInteractionAsync(writer, cancellationToken).ConfigureAwait(false);
 
             stopwatch.Stop();
             return new QueryRunResult(
@@ -150,7 +158,40 @@ public static partial class QueryExecutor
             Console.SetOut(previousOut);
             Console.SetError(previousError);
             ResultsWriter.Current = previousWriter;
+            ScriptDispatcher.Current = null;
+            ScriptSessions.Unregister(queryId);
+            writer.Dispatcher.Dispose();
             loadContext?.Unload();
         }
+    }
+
+    /// <summary>
+    /// 脚本跑完之后，如果结果区还有活着的交互控件，就在这里等 —— 等到取消或全部收线。
+    /// </summary>
+    /// <remarks>
+    /// 【为什么不返回让宿主持有会话】事件处理器是脚本程序集里的 lambda，
+    /// <c>RunCoreAsync</c> 一返回就会 <c>Unload</c> 掉那个 <c>AssemblyLoadContext</c>，
+    /// 之后再调用处理器会抛 <see cref="ObjectDisposedException"/>（或直接崩进程）。
+    /// 把「等」放在这里，程序集的生命周期与「还能不能点」自然对齐，不需要额外的引用计数。
+    /// <para>
+    /// 【代价】等待期间 <c>ConsoleGate</c> 仍被本查询持有（它就是这段 try 的外层），
+    /// 因此同一进程内不会有第二个查询并发起跑。这与「一次只跑一个查询」的现状一致，
+    /// 但确实是一处刻意保留的串行化，写在这里以免以后被当成 bug 改坏。
+    /// </para>
+    /// </remarks>
+    private static async Task WaitForInteractionAsync(ResultsWriter writer, CancellationToken cancellationToken)
+    {
+        var dispatcher = writer.Dispatcher;
+        if (!dispatcher.WantsKeepAlive)
+        {
+            return;
+        }
+
+        await dispatcher.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        // WaitAsync 对「被取消」是静默返回的（正常收尾与用户取消共用一个出口）。
+        // 用户取消必须在这里显式抛出去，否则查询会从「取消」变成「完成」——
+        // 界面上就是「点了停止、状态却是绿的」。
+        cancellationToken.ThrowIfCancellationRequested();
     }
 }

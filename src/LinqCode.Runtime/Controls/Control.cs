@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text;
+using LinqCode.Abstractions.Results;
 using LinqCode.Core.Results;
 using LINQPad.Controls.Core;
 
@@ -41,6 +43,8 @@ public partial class Control : IHtmlContent
 
     private readonly ControlCollection _children;
     private readonly StyleCollection _styles;
+    private string? _renderedId;
+    private volatile bool _isReady;
 
     /// <summary>用元素名与子控件构造。</summary>
     /// <param name="htmlElementName">HTML 元素名（<c>div</c> / <c>span</c> / …）。</param>
@@ -111,12 +115,15 @@ public partial class Control : IHtmlContent
 
     /// <summary>是否已被结果区渲染。</summary>
     /// <remarks>
-    /// 本批恒为 <see langword="false"/>：没有渲染回执通道。等 JS 桥建好后由宿主回报。
+    /// 与 <see cref="IsReady"/> 同义：本仓库没有「开始渲染」与「渲染完成」之间的可观测差别
+    /// （结果区是 WebView 一次性加载整页），所以两个成员读同一个标记。
+    /// 标记由结果区回报的 <see cref="ControlEventKind.Ready"/> 翻转 ——
+    /// 没绑 <see cref="Ready"/> 处理器的控件不会收到回报，这里会一直是 <see langword="false"/>。
     /// </remarks>
-    public bool IsRendered => false;
+    public bool IsRendered => _isReady;
 
-    /// <summary>是否已被结果区渲染完成（同上，本批恒为 <see langword="false"/>）。</summary>
-    public bool IsReady => false;
+    /// <summary>是否已被结果区渲染完成（同 <see cref="IsRendered"/>）。</summary>
+    public bool IsReady => _isReady;
 
     /// <summary>是否可用；<see langword="false"/> 时渲染成 <c>aria-disabled</c> + 半透明。</summary>
     public bool Enabled { get; set; } = true;
@@ -128,9 +135,14 @@ public partial class Control : IHtmlContent
     public int? TabIndex { get; set; }
 
     /// <summary>把焦点移到该控件上。</summary>
-    /// <exception cref="NotSupportedException">需要 JS 桥，本批未实现。</exception>
+    /// <remarks>
+    /// 这一条要求的是<b>反向通道</b>（脚本 → 宿主 → 浏览器执行 <c>element.focus()</c>），
+    /// 与事件回传（浏览器 → 宿主 → 脚本）方向相反、机制也不同：本仓库目前只建了后者。
+    /// 详见结果区文档里的「为什么 Focus 还没通」。
+    /// </remarks>
+    /// <exception cref="NotSupportedException">缺少「脚本 → 宿主」通道。</exception>
     public void Focus() =>
-        throw new NotSupportedException("Focus() 需要结果区脚本通道（JS 桥），当前版本只支持静态渲染。");
+        throw new NotSupportedException("Focus() 需要「脚本 → 结果区」的反向通道，当前版本只支持事件回传。");
 
     /// <summary>点击。本批没有事件通道，声明它是为了让旧脚本能编译。</summary>
     public event EventHandler? Click;
@@ -185,8 +197,94 @@ public partial class Control : IHtmlContent
     {
         var builder = new StringBuilder(128);
         EmitChildRules(builder);
+        AttachToSession();
         RenderElement(builder);
         return builder.ToString();
+    }
+
+    /// <summary>
+    /// 本控件是不是「需要把事件送回脚本」的那一类（<c>Button</c> / <c>TextBox</c> / …）。
+    /// </summary>
+    /// <remarks>
+    /// 静态控件（<c>Div</c> / <c>Span</c> / <c>Table</c>）恒为 <see langword="false"/>：
+    /// 它们也要有 <c>id</c>（<c>CssChildRules</c> 要用），但那个 <c>id</c> 不参与事件回传，
+    /// 渲染时不必写 <c>data-lp-ctl</c>，也就不会在页面上留一堆没人收的消息。
+    /// </remarks>
+    internal virtual bool IsInteractive => false;
+
+    /// <summary>是否绑了任意处理器（保活判断用；派生类覆写时要把自己的事件也算进去）。</summary>
+    internal virtual bool HasHandlers =>
+        Click is not null || GotFocus is not null || LostFocus is not null || Ready is not null;
+
+    /// <summary>渲染 id：首次渲染时分配并写回 <see cref="Core.HtmlElement.ID"/>，之后复用。</summary>
+    /// <remarks>
+    /// 【为什么不在构造时分配】id 一旦分配就跟着控件走，而「同一个控件被 Dump 两次」
+    /// 必须得到同一个 id —— 否则页面上会有两块元素、只有后一块能收到事件，
+    /// 前一块点了没反应且看不出原因。分配后缓存在字段里就是为了这个。
+    /// </remarks>
+    /// <returns>交互控件的渲染 id；静态控件返回 <see langword="null"/>。</returns>
+    internal string? EnsureRenderedId()
+    {
+        if (!IsInteractive)
+        {
+            return null;
+        }
+
+        if (_renderedId is { } existing)
+        {
+            return existing;
+        }
+
+        if (string.IsNullOrEmpty(HtmlElement.ID))
+        {
+            HtmlElement.ID = "lpctl-" + Interlocked.Increment(ref _idSeed).ToString(CultureInfo.InvariantCulture);
+        }
+
+        _renderedId = HtmlElement.ID;
+        return _renderedId;
+    }
+
+    /// <summary>
+    /// 把一条来自结果区的事件应用到本控件：先同步状态，再触发处理器。
+    /// </summary>
+    /// <remarks>
+    /// 【顺序不能反】处理器里读 <c>textBox.Text</c> 必须读到<b>新</b>值 ——
+    /// 参考实现里浏览器早就把值改了，脚本读到的是用户刚输入的内容。
+    /// 先触发再同步，脚本作者会看到「输入框显示 abc、Text 还是空」，
+    /// 而这种错只在真点一下时才出现，单测发现不了。
+    /// </remarks>
+    /// <param name="controlEvent">事件载荷。</param>
+    internal virtual void ApplyEvent(ControlEvent controlEvent)
+    {
+        ArgumentNullException.ThrowIfNull(controlEvent);
+        switch (controlEvent.Kind)
+        {
+            case ControlEventKind.Click:
+                OnClick();
+                break;
+            case ControlEventKind.Focus:
+                OnGotFocus();
+                break;
+            case ControlEventKind.Blur:
+                OnLostFocus();
+                break;
+            case ControlEventKind.Ready:
+                _isReady = true;
+                OnReady();
+                break;
+            default:
+                // 文本 / 勾选 / 选中 / 数值这几类只有具体控件认得，基类不做猜测。
+                break;
+        }
+    }
+
+    /// <summary>把自己登记到当前查询的事件调度器（没有查询在跑时什么都不做）。</summary>
+    private void AttachToSession()
+    {
+        // 优先用当前查询的 writer；没有查询在跑时退回异步流上的调度器（局部渲染 / 测试）。
+        var dispatcher = LinqCode.Runtime.Results.ResultsWriter.Current?.Dispatcher
+            ?? LinqCode.Runtime.Controls.ScriptDispatcher.Current;
+        dispatcher?.Attach(this);
     }
 
     /// <summary>同一控件的纯文本形态（剪贴板兜底、WebView 不可用时使用）。</summary>

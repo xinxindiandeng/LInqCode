@@ -69,7 +69,13 @@ public partial class Control
     /// 之所以做成 <c>internal</c> 而不是 <c>protected</c>：受保护成员只允许通过「本类或其派生类」
     /// 的实例访问，<c>Table</c> 要渲染的是同级的 <c>TableRow</c>，走 <c>protected</c> 会编译不过。
     /// </remarks>
-    internal void RenderInto(StringBuilder builder) => RenderElement(builder);
+    internal void RenderInto(StringBuilder builder)
+    {
+        // 子控件不走 ToHtml，所以「渲染过就登记」这条钩子必须在这里也挂一次，
+        // 否则只有最外层那个控件能收到事件，嵌在 Div 里的按钮永远点不动。
+        AttachToSession();
+        RenderElement(builder);
+    }
 
     /// <summary>追加一个经过 HTML 转义的属性。</summary>
     protected static void AppendAttribute(StringBuilder builder, string name, string value) =>
@@ -111,9 +117,19 @@ public partial class Control
 
     protected void AppendCommonAttributes(StringBuilder builder)
     {
+        // 交互控件的 id 在这里现场分配：必须早于 id 属性的输出，
+        // 才能保证「页面上那个 id」与「事件回传时报的 id」是同一个。
+        var renderedId = EnsureRenderedId();
+
         if (HtmlElement.ID is { Length: > 0 } id)
         {
             AppendAttribute(builder, "id", id);
+        }
+
+        if (renderedId is not null)
+        {
+            // 结果区脚本只认带这个属性的元素；没有它，点一下什么都不会发生（也不会报错）。
+            AppendAttribute(builder, "data-lp-ctl", renderedId);
         }
 
         var cssClass = BuildCssClass();
@@ -136,12 +152,51 @@ public partial class Control
         if (!Enabled)
         {
             AppendAttribute(builder, "aria-disabled", "true");
+
+            // 原生表单元素（button / input / select / textarea）认这个属性，
+            // 非表单元素（div / span）忽略它 —— 多输出一个无害的属性，
+            // 好过在每个派生类里各判一次「我是不是表单元素」。
+            AppendAttribute(builder, "disabled", "disabled");
+        }
+
+        AppendElementAttributes(builder);
+    }
+
+    /// <summary>把 <see cref="Core.HtmlElement"/> 上的自定义属性写进开始标签。</summary>
+    /// <remarks>
+    /// 跳过 id / class / style：这三项由 <see cref="AppendCommonAttributes"/> 按结构化入口生成，
+    /// 再输出一遍会出现两个同名属性，浏览器取第一个 —— 表现为「脚本设的样式不生效」。
+    /// </remarks>
+    private void AppendElementAttributes(StringBuilder builder)
+    {
+        foreach (var attribute in HtmlElement.Attributes)
+        {
+            if (IsManagedAttribute(attribute.Key))
+            {
+                continue;
+            }
+
+            AppendAttribute(builder, attribute.Key, attribute.Value);
         }
     }
+
+    private static bool IsManagedAttribute(string name) =>
+        name.Equals("id", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("class", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("style", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("disabled", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("aria-disabled", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("tabindex", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("data-lp-ctl", StringComparison.OrdinalIgnoreCase);
 
     private string BuildCssClass()
     {
         var parts = new List<string>(4) { "lp-control" };
+        if (AdditionalCssClass is { Length: > 0 } additional)
+        {
+            parts.Add(additional);
+        }
+
         if (!string.IsNullOrWhiteSpace(CssClass))
         {
             parts.Add(CssClass);
@@ -154,6 +209,15 @@ public partial class Control
 
         return string.Join(' ', parts);
     }
+
+    /// <summary>
+    /// 派生类自带的 CSS 类名（<c>lp-checkbox</c> / <c>lp-textbox</c> …）。
+    /// </summary>
+    /// <remarks>
+    /// 与 <see cref="CssClass"/> 分开的原因：「脚本设的类名」和「控件自己的类名」是两个来源，
+    /// 合成一个字段的话，脚本赋一次值就把控件的样式甩掉了。
+    /// </remarks>
+    protected virtual string? AdditionalCssClass => null;
 
     private string BuildStyle()
     {

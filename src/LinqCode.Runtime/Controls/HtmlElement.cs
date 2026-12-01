@@ -66,6 +66,16 @@ public sealed class HtmlElement
         return _attributes.TryGetValue(name, out var value) ? value : null;
     }
 
+    /// <summary>
+    /// 属性表快照（渲染时逐个写进开始标签）。
+    /// </summary>
+    /// <remarks>
+    /// 【为什么必须渲染】脚本里 <c>control.HtmlElement["data-x"] = "1"</c> 是公开文档里的写法，
+    /// 不输出等于「设了没反应」—— 这类静默失败在脚本侧完全看不出来。
+    /// <c>id</c> / <c>class</c> / <c>style</c> 由 <c>Control</c> 自己管，渲染时会跳过这里的同名项。
+    /// </remarks>
+    internal IReadOnlyDictionary<string, string> Attributes => _attributes;
+
     /// <summary>设一个属性；值为空等价于移除（避免渲染出 <c>href=""</c> 这种半截属性）。</summary>
     public void SetAttribute(string name, string value)
     {
