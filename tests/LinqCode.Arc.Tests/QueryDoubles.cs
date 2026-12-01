@@ -116,6 +116,12 @@ internal sealed class StubSession(Func<IResultSink, Task> execute) : IQuerySessi
 
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
+    /// <inheritdoc />
+    public Task<bool> SendInputAsync(
+        string queryId,
+        LinqCode.Abstractions.Results.ControlEvent controlEvent,
+        CancellationToken cancellationToken) => Task.FromResult(false);
+
     public async Task<QueryExecutionSummary> ExecuteAsync(
         string queryId,
         CompiledQuery query,

@@ -6,6 +6,7 @@ using LinqCode.Abstractions.Results;
 using LinqCode.Protocol;
 using LinqCode.Protocol.Messages;
 using LinqCode.Protocol.Rpc;
+using LinqCode.Runtime.Controls;
 using LinqCode.Runtime.Execution;
 using Microsoft.Extensions.Logging;
 using StreamJsonRpc;
@@ -169,6 +170,15 @@ internal sealed class HostRpc : IHostRpc
         }
 
         return Task.CompletedTask;
+    }
+
+    public Task<SendInputResponse> SendInputAsync(SendInputRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        // 认不认领由脚本侧说了算：控件没登记（会话已结束、或脚本没 Dump 过它）就是 false。
+        var handled = ScriptSessions.Dispatch(request.QueryId, request.Event);
+        return Task.FromResult(new SendInputResponse(handled));
     }
 
     public Task<PingResponse> PingAsync(CancellationToken cancellationToken) =>

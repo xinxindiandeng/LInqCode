@@ -15,6 +15,11 @@ public partial interface IHostRpc
 
     Task CancelAsync(CancelQueryRequest request, CancellationToken cancellationToken);
 
+    /// <summary>把一条结果区控件事件送到正在运行的那个查询。</summary>
+    /// <param name="request">事件载荷。</param>
+    /// <param name="cancellationToken">取消标记。</param>
+    Task<SendInputResponse> SendInputAsync(SendInputRequest request, CancellationToken cancellationToken);
+
     Task<PingResponse> PingAsync(CancellationToken cancellationToken);
 
     Task ShutdownAsync(string reason, CancellationToken cancellationToken);

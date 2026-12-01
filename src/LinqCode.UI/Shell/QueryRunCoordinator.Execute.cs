@@ -89,6 +89,11 @@ internal sealed partial class QueryRunCoordinator : IDisposable
         _session ??= _services.SessionFactory.Create(_services.ExecutionOptions);
         await _session.StartAsync(cancellationToken).ConfigureAwait(true);
 
+        // 结果区的控件事件走这条回调回到脚本。用局部变量捕获，避免 _session 之后被换掉时闭包指向旧值。
+        var session = _session;
+        tab.ControlInput = controlEvent =>
+            session.SendInputAsync(tab.QueryId, controlEvent, CancellationToken.None);
+
         var summary = await _session.ExecuteAsync(
                 tab.QueryId,
                 query,

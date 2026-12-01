@@ -70,6 +70,15 @@ public sealed partial class QueryTabViewModel : ObservableObject
 
     public string QueryId { get; }
 
+    /// <summary>
+    /// 结果区里的控件交互往哪儿送；由执行协调器在每次执行前挂上。
+    /// </summary>
+    /// <remarks>
+    /// 做成回调而不是「持有会话」：页签视图只认识「有个地方能送事件」，
+    /// 不认识 <c>IQuerySession</c> 与它的进程/管道细节 —— 那层替换或新增实现时这里不用改。
+    /// </remarks>
+    public Func<LinqCode.Abstractions.Results.ControlEvent, Task<bool>>? ControlInput { get; set; }
+
     public static IReadOnlyList<string> LanguageOptions { get; } =
         ["C# Program", "C# Statement(s)", "C# Expression", "SQL"];
 

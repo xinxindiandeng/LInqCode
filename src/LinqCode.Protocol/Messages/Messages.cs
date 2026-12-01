@@ -1,4 +1,5 @@
 using LinqCode.Abstractions.Execution;
+using LinqCode.Abstractions.Results;
 
 namespace LinqCode.Protocol.Messages;
 
@@ -45,3 +46,18 @@ public sealed record ExecuteQueryResponse(
 public sealed record CancelQueryRequest(string QueryId);
 
 public sealed record PingResponse(long ProcessId, DateTimeOffset UtcNow);
+
+/// <summary>
+/// 结果区里发生的一次控件交互（客户端 → 宿主）。
+/// </summary>
+/// <remarks>
+/// 【为什么载荷里带 <c>QueryId</c>】宿主进程可能刚跑完上一个查询、下一个已经起来；
+/// 只靠「当前在跑的那个」会把事件投给错的脚本 —— 表现为「点了一下，另一个查询的结果变了」。
+/// </remarks>
+/// <param name="QueryId">事件属于哪个查询。</param>
+/// <param name="Event">控件标识与当前值。</param>
+public sealed record SendInputRequest(string QueryId, ControlEvent Event);
+
+/// <summary>宿主是否认领了这条事件（控件没登记过时为 <see langword="false"/>）。</summary>
+/// <param name="Handled">有没有找到对应的控件。</param>
+public sealed record SendInputResponse(bool Handled);

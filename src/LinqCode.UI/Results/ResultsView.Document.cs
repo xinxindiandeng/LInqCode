@@ -149,6 +149,13 @@ public partial class ResultsView
             pre.lp-console{white-space:pre-wrap;margin:0 0 8px 0;color:var(--lp-console);font-family:Consolas,monospace;font-size:12px;}
             .lp-empty{color:var(--lp-muted);text-align:center;margin-top:28px;}
             .lp-chart{margin:0 0 14px 0;max-width:760px;}
+            .lp-control{margin:2px 0;}
+            .lp-checkbox{display:inline-flex;align-items:center;gap:4px;}
+            .lp-textbox,.lp-textarea,.lp-select{border:1px solid var(--lp-border);background:var(--lp-bg);
+              color:var(--lp-fg);border-radius:3px;padding:2px 6px;font:inherit;}
+            .lp-textarea{font-family:Consolas,monospace;font-size:12px;vertical-align:top;}
+            .lp-range{border:none;background:transparent;}
+            .lp-dead{opacity:.55;pointer-events:none;}
             .lp-chart svg{display:block;max-width:100%;height:auto;}
             </style></head><body><div class="linqcode-results">
             """);
@@ -240,6 +247,7 @@ public partial class ResultsView
 
         builder.Append("</div>")
             .Append(ChartInteractionScript)
+            .Append(ControlBridgeScript)
             .Append("</body></html>");
         return builder.ToString();
     }

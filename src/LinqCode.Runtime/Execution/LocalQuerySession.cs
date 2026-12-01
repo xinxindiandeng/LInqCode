@@ -37,6 +37,10 @@ public sealed class LocalQuerySession : IQuerySession
 
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
+    /// <inheritdoc />
+    public Task<bool> SendInputAsync(string queryId, ControlEvent controlEvent, CancellationToken cancellationToken) =>
+        Task.FromResult(Controls.ScriptSessions.Dispatch(queryId, controlEvent));
+
     public async Task<QueryExecutionSummary> ExecuteAsync(
         string queryId,
         CompiledQuery query,

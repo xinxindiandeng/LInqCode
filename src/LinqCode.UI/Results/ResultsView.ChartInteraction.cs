@@ -92,6 +92,13 @@ public partial class ResultsView
     {
         try
         {
+            // 结果页上同时跑着两套交互（图表 / 控件），靠消息里的 kind 分流。
+            if (ControlEvent.TryParse(e.WebMessageAsJson) is { } controlEvent)
+            {
+                await DispatchControlEventAsync(controlEvent).ConfigureAwait(true);
+                return;
+            }
+
             var outcome = HandleChartMessage(e.WebMessageAsJson, ChartsInResults(), _chartStates, ThemeManager.IsDark);
             if (outcome is null)
             {
