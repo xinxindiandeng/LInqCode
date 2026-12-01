@@ -24,6 +24,9 @@ public partial class ArcDocument
     /// <summary>用户断点行号（1 基），始终升序；编辑器边栏与 F9 都改这个集合。</summary>
     public ObservableCollection<int> Breakpoints { get; } = new();
 
+    /// <summary>被「禁用全部断点」挂起的行号：仍显示在边栏/面板里，但不下发给调试器。</summary>
+    public ObservableCollection<int> DisabledBreakpoints { get; } = new();
+
     /// <summary>当前调试会话验证通过的断点行号；边栏据此画实心点。</summary>
     /// <remarks>由会话侧整体替换（见 <see cref="BulkObservableCollection{T}.ReplaceAll"/>），编辑器订阅的集合实例不变。</remarks>
     public BulkObservableCollection<int> VerifiedBreakpoints { get; } = new();
@@ -93,6 +96,12 @@ public partial class ArcDocument
             return;
         }
 
+        // 已禁用的断点不在启用集合里：再点一次应当删掉它，而不是加出一个重复断点。
+        if (DisabledBreakpoints.Remove(line))
+        {
+            return;
+        }
+
         if (!Breakpoints.Remove(line))
         {
             // 保持升序，调试面板与边栏的视觉顺序才稳定。
@@ -107,6 +116,54 @@ public partial class ArcDocument
     }
 
     public void RemoveBreakpoint(int line) => Breakpoints.Remove(line);
+
+    /// <summary>禁用全部：启用的行号整体移到禁用集合，调试器收到的断点集合随之变空。</summary>
+    public void DisableAllBreakpoints()
+    {
+        if (Breakpoints.Count == 0)
+        {
+            return;
+        }
+
+        DisabledBreakpoints.Clear();
+        foreach (var line in Breakpoints.ToArray())
+        {
+            DisabledBreakpoints.Add(line);
+        }
+
+        Breakpoints.Clear();
+    }
+
+    /// <summary>启用全部：禁用集合按升序放回启用集合。</summary>
+    public void EnableAllBreakpoints()
+    {
+        if (DisabledBreakpoints.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var line in DisabledBreakpoints.OrderBy(line => line).ToArray())
+        {
+            var index = 0;
+            while (index < Breakpoints.Count && Breakpoints[index] < line)
+            {
+                index++;
+            }
+
+            Breakpoints.Insert(index, line);
+        }
+
+        DisabledBreakpoints.Clear();
+    }
+
+    /// <summary>清除全部：启用的与禁用的都删掉。</summary>
+    public void ClearAllBreakpoints()
+    {
+        DisabledBreakpoints.Clear();
+        Breakpoints.Clear();
+        // 边栏的实心点来自验证集合，断点都没了它也不该留着。
+        VerifiedBreakpoints.ClearAll();
+    }
 
     private void OnBreakpointsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {

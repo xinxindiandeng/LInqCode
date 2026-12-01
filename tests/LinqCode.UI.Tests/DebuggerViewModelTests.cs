@@ -194,6 +194,39 @@ public sealed class DebuggerViewModelTests
     }
 
     [Fact]
+    public async Task RunToLineIgnoringBreakpointsSuspendsAndRestoresBreakpoints()
+    {
+        var session = new FakeDebugSession();
+        var tab = CreateTab();
+        tab.Breakpoints.Add(3);
+        tab.Breakpoints.Add(8);
+        var debugger = new DebuggerViewModel(Local, new FakeFactory(session));
+
+        await debugger.StartAsync(
+            tab,
+            Options(),
+            [new BreakpointSpec(3), new BreakpointSpec(8)],
+            CancellationToken.None);
+        session.RaiseStopped(1);
+
+        await debugger.RunToLineIgnoringBreakpointsAsync(7);
+
+        // 运行期间：启用集合清空，行号挂到禁用集合，调试器不会在这些行命中。
+        Assert.Empty(tab.Breakpoints);
+        Assert.Equal(new[] { 3, 8 }, tab.DisabledBreakpoints);
+        Assert.Equal(new[] { 7 }, session.RunToLines);
+        Assert.True(debugger.RestoreBreakpointsAfterStop);
+
+        session.RaiseStopped(7);
+
+        // 首次停下后立即恢复：断点回到启用集合、禁用集合清空。
+        Assert.False(debugger.RestoreBreakpointsAfterStop);
+        Assert.Equal(new[] { 3, 8 }, tab.Breakpoints);
+        Assert.Empty(tab.DisabledBreakpoints);
+        debugger.Dispose();
+    }
+
+    [Fact]
     public async Task SetNextStatementStaysDisabledForAdaptersWithoutGotoTargets()
     {
         // netcoredbg 的真实行为：initialize 不声明 supportsGotoTargetsRequest。

@@ -17,6 +17,32 @@ namespace LinqCode.UI.Tests;
 public sealed class QueryToolbarTests
 {
     [Fact]
+    public void BreakpointBatchCommandsMoveRowsBetweenEnabledAndDisabled()
+    {
+        var tab = new QueryTabViewModel(
+            QueryDocument.Parse("<Query Kind=\"Statements\" />\n\n1 + 1"),
+            filePath: null,
+            Local);
+        tab.Breakpoints.Add(2);
+        tab.Breakpoints.Add(5);
+
+        tab.DisableAllBreakpoints();
+        Assert.Empty(tab.Breakpoints);
+        Assert.Equal(new[] { 2, 5 }, tab.DisabledBreakpoints);
+
+        // 禁用后新加的断点仍是启用的；恢复时旧行号按升序插回去。
+        tab.Breakpoints.Add(9);
+        tab.EnableAllBreakpoints();
+        Assert.Equal(new[] { 2, 5, 9 }, tab.Breakpoints);
+        Assert.Empty(tab.DisabledBreakpoints);
+
+        tab.DisableAllBreakpoints();
+        tab.ClearAllBreakpoints();
+        Assert.Empty(tab.Breakpoints);
+        Assert.Empty(tab.DisabledBreakpoints);
+    }
+
+    [Fact]
     public async Task SwitchingLanguageRecomputesExpressionTree()
     {
         var tab = new QueryTabViewModel(

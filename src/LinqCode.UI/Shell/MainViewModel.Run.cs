@@ -69,20 +69,66 @@ public partial class MainViewModel
     /// 已暂停时在会话里插一个临时断点再继续。两条路都不产生用户可见的断点。
     /// </para>
     /// </summary>
-    public async Task RunToCursorAsync(int line)
+    /// <param name="ignoreBreakpoints">
+    /// 忽略已有断点：先把用户断点整批挂起（移入禁用集合），停下或结束后自动恢复。
+    /// </param>
+    public async Task RunToCursorAsync(int line, bool ignoreBreakpoints = false)
     {
-        if (line < 1 || SelectedTab is null || IsRunning)
+        if (line < 1 || SelectedTab is not { } tab || IsRunning)
         {
             return;
         }
 
         if (Debugger.IsActive)
         {
-            await Debugger.RunToLineAsync(line).ConfigureAwait(true);
+            if (ignoreBreakpoints)
+            {
+                await Debugger.RunToLineIgnoringBreakpointsAsync(line).ConfigureAwait(true);
+            }
+            else
+            {
+                await Debugger.RunToLineAsync(line).ConfigureAwait(true);
+            }
+
             return;
         }
 
+        if (!ignoreBreakpoints)
+        {
+            await _debug.StartAsync(line).ConfigureAwait(true);
+            return;
+        }
+
+        tab.DisableAllBreakpoints();
+        Debugger.RestoreBreakpointsAfterStop = true;
         await _debug.StartAsync(line).ConfigureAwait(true);
+        if (!Debugger.IsActive)
+        {
+            // 启动失败（如 SQL 查询不支持调试）：立刻恢复，别让断点一直挂着。
+            Debugger.RestoreBreakpointsAfterStop = false;
+            tab.EnableAllBreakpoints();
+        }
+    }
+
+    /// <summary>运行到光标（忽略断点）：光标行取自状态栏跟踪的当前行。</summary>
+    public Task RunToCursorNoBreakpointsAsync() => RunToCursorAsync(_caretLine, ignoreBreakpoints: true);
+
+    /// <summary>启用全部断点：禁用集合按升序放回，调试器随之重新下发。</summary>
+    public void EnableAllBreakpoints() => SelectedTab?.EnableAllBreakpoints();
+
+    /// <summary>禁用全部断点：启用的行号整体移入禁用集合，不下发给调试器。</summary>
+    public void DisableAllBreakpoints() => SelectedTab?.DisableAllBreakpoints();
+
+    /// <summary>清除全部断点：启用与禁用的都删掉。</summary>
+    public void ClearAllBreakpoints()
+    {
+        if (SelectedTab is not { } tab)
+        {
+            return;
+        }
+
+        tab.ClearAllBreakpoints();
+        tab.VerifiedBreakpoints.ClearAll();
     }
 
     private async Task RunOrContinueAsync()

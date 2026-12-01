@@ -104,6 +104,13 @@ public partial class CodeEditor
         typeof(CodeEditor),
         new PropertyMetadata(null, OnBreakpointsChanged));
 
+    /// <summary>被「禁用全部断点」挂起的行号：边栏画成灰色空心圈，点击可删除。</summary>
+    public static readonly DependencyProperty DisabledBreakpointsProperty = DependencyProperty.Register(
+        nameof(DisabledBreakpoints),
+        typeof(ObservableCollection<int>),
+        typeof(CodeEditor),
+        new PropertyMetadata(null, OnBreakpointsChanged));
+
     public static readonly DependencyProperty VerifiedBreakpointsProperty = DependencyProperty.Register(
         nameof(VerifiedBreakpoints),
         typeof(ObservableCollection<int>),

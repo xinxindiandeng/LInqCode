@@ -1,4 +1,4 @@
-﻿<Window x:Class="LinqCode.Arc.Dialogs.TableDataWindow"
+<Window x:Class="LinqCode.Arc.Dialogs.TableDataWindow"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="using:LinqCode.Arc.Localization"
@@ -76,7 +76,15 @@
                       SelectionMode="Single"
                       RowHeight="26"
                       HorizontalGridLinesBrush="{DynamicResource BorderBrush}"
-                      Background="{DynamicResource WindowBackgroundBrush}" />
+                      Background="{DynamicResource WindowBackgroundBrush}">
+                <DataGrid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="{loc:Loc Grid.InsertNull}" Click="OnInsertNullClick" />
+                        <MenuItem Header="{loc:Loc Grid.InsertNewLine}" Click="OnInsertNewLineClick" />
+                        <MenuItem Header="{loc:Loc Grid.InsertGuid}" Click="OnInsertGuidClick" />
+                    </ContextMenu>
+                </DataGrid.ContextMenu>
+            </DataGrid>
             <TextBlock x:Name="EmptyText"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"

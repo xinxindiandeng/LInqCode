@@ -110,6 +110,7 @@ public sealed partial class ArcDebugController
 
         await session.DisposeAsync().ConfigureAwait(true);
 
+        RestoreSuspendedBreakpoints(document);
         ResetDocumentState(document);
         ExecutionLine = 0;
         _valueTracker.Clear();
@@ -182,6 +183,7 @@ public sealed partial class ArcDebugController
                     : $"异常中断：{e.Description}");
         }
 
+        RestoreSuspendedBreakpoints(_document);
         await RefreshFramesAsync().ConfigureAwait(true);
     }));
 
@@ -196,6 +198,7 @@ public sealed partial class ArcDebugController
         _valueTracker.Clear();
         ClearPausedState();
         UpdateState(DebugState.Terminated);
+        RestoreSuspendedBreakpoints(document);
 
         if (session is not null && !_starting)
         {

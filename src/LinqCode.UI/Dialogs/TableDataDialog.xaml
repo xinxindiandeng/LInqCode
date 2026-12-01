@@ -136,7 +136,15 @@
                       SelectionUnit="FullRow"
                       Background="{StaticResource WindowBackgroundBrush}"
                       Foreground="{StaticResource ForegroundBrush}"
-                      BorderThickness="0" />
+                      BorderThickness="0">
+                <DataGrid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="{loc:Loc Key=Grid.InsertNull}" Click="OnInsertNullClick" />
+                        <MenuItem Header="{loc:Loc Key=Grid.InsertNewLine}" Click="OnInsertNewLineClick" />
+                        <MenuItem Header="{loc:Loc Key=Grid.InsertGuid}" Click="OnInsertGuidClick" />
+                    </ContextMenu>
+                </DataGrid.ContextMenu>
+            </DataGrid>
             <TextBlock x:Name="EmptyText"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"

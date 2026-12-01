@@ -823,7 +823,8 @@
                   <Grid ColumnDefinitions="Auto,Auto,*,Auto" Margin="0,1">
                     <!-- 断点标记：验证通过的实心红点，未验证的空心圈（替代 ● / ○ 字符，字形不随字体漂）。 -->
                     <Ellipse Width="8" Height="8" Margin="2,0" VerticalAlignment="Center"
-                             Classes.hit="{Binding Verified}">
+                             Classes.hit="{Binding Verified}"
+                             Classes.disabled="{Binding IsDisabled}">
                       <Ellipse.Styles>
                         <Style Selector="Ellipse">
                           <Setter Property="Fill" Value="Transparent" />
@@ -833,6 +834,9 @@
                         <Style Selector="Ellipse.hit">
                           <Setter Property="Fill" Value="{DynamicResource ErrorBrush}" />
                           <Setter Property="Stroke" Value="Transparent" />
+                        </Style>
+                        <Style Selector="Ellipse.disabled">
+                          <Setter Property="Opacity" Value="0.4" />
                         </Style>
                       </Ellipse.Styles>
                     </Ellipse>

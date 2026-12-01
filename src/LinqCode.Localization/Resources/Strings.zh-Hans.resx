@@ -927,6 +927,18 @@
   <data name="Grid.PageOfTotal" xml:space="preserve">
     <value>第 {0}–{1} 行，共 {2} 行</value>
   </data>
+  <data name="Grid.InsertNull" xml:space="preserve">
+    <value>插入 NULL</value>
+  </data>
+  <data name="Grid.InsertNewLine" xml:space="preserve">
+    <value>插入换行</value>
+  </data>
+  <data name="Grid.InsertGuid" xml:space="preserve">
+    <value>插入 GUID</value>
+  </data>
+  <data name="Grid.InsertNullNotAllowed" xml:space="preserve">
+    <value>该列不允许 NULL。</value>
+  </data>
   <data name="Grid.PageRange" xml:space="preserve">
     <value>第 {0}–{1} 行</value>
   </data>
@@ -2079,6 +2091,9 @@
   <data name="Menu.Edit.Uncomment" xml:space="preserve">
     <value>取消注释选中行</value>
   </data>
+  <data name="Menu.Edit.Bracify" xml:space="preserve">
+    <value>花括号包裹选中行</value>
+  </data>
   <data name="Menu.Edit.SelectAll" xml:space="preserve">
     <value>全选</value>
   </data>
@@ -2273,6 +2288,21 @@
   </data>
   <data name="Menu.Debug.RunToCursor.Tip" xml:space="preserve">
     <value>当前调试器不支持运行到光标处。</value>
+  </data>
+  <data name="Menu.Debug.EnableAllBreakpoints" xml:space="preserve">
+    <value>启用全部断点</value>
+  </data>
+  <data name="Menu.Debug.DisableAllBreakpoints" xml:space="preserve">
+    <value>禁用全部断点</value>
+  </data>
+  <data name="Menu.Debug.ClearAllBreakpoints" xml:space="preserve">
+    <value>清除全部断点</value>
+  </data>
+  <data name="Menu.Debug.RunToCursorNoBreakpoints" xml:space="preserve">
+    <value>运行到光标处（忽略断点）</value>
+  </data>
+  <data name="Menu.Debug.RunToCursorNoBreakpoints.Tip" xml:space="preserve">
+    <value>本次运行先挂起全部断点，直接运行到光标所在行；首次停下或会话结束时自动恢复断点。</value>
   </data>
   <data name="Menu.Debug.SetNextStatement" xml:space="preserve">
     <value>设置下一语句</value>

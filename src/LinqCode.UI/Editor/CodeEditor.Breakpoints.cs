@@ -22,7 +22,7 @@ public partial class CodeEditor
     private void SyncBreakpoints()
     {
         IEnumerable<int> lines = (IEnumerable<int>?)Breakpoints ?? Array.Empty<int>();
-        _breakpointMargin.SetBreakpoints(lines, VerifiedBreakpoints);
+        _breakpointMargin.SetBreakpoints(lines, VerifiedBreakpoints, DisabledBreakpoints);
     }
 
     private void OnBreakpointLineClicked(object? sender, int line)
@@ -33,7 +33,18 @@ public partial class CodeEditor
 
     public void ToggleBreakpoint(int line)
     {
-        if (line < 1 || line > EditorBox.Document.LineCount || Breakpoints is not { } breakpoints)
+        if (line < 1 || line > EditorBox.Document.LineCount)
+        {
+            return;
+        }
+
+        // 已禁用的断点不在启用集合里：再点一次应当删掉它，而不是加出一个重复断点。
+        if (DisabledBreakpoints is { } disabled && disabled.Remove(line))
+        {
+            return;
+        }
+
+        if (Breakpoints is not { } breakpoints)
         {
             return;
         }

@@ -153,7 +153,10 @@ public partial class ArcDocument
     /// 运行到光标（Ctrl+F10）：未启动时启动调试并直接跑到该行，已暂停时从当前位置跑过去。
     /// 两条路都只在适配器里短暂存在一个临时断点，不会出现在断点列表里。
     /// </summary>
-    public async Task RunToCursorAsync(int line)
+    /// <param name="ignoreBreakpoints">
+    /// 忽略已有断点：先把用户断点整批挂起（移入禁用集合），停下或结束后自动恢复。
+    /// </param>
+    public async Task RunToCursorAsync(int line, bool ignoreBreakpoints = false)
     {
         if (line < 1 || IsRunning)
         {
@@ -162,11 +165,33 @@ public partial class ArcDocument
 
         if (Debug.IsActive)
         {
-            await Debug.RunToLineAsync(line).ConfigureAwait(true);
+            if (ignoreBreakpoints)
+            {
+                await Debug.RunToLineIgnoringBreakpointsAsync(line).ConfigureAwait(true);
+            }
+            else
+            {
+                await Debug.RunToLineAsync(line).ConfigureAwait(true);
+            }
+
             return;
         }
 
+        if (!ignoreBreakpoints)
+        {
+            await StartDebugAsync(line).ConfigureAwait(true);
+            return;
+        }
+
+        DisableAllBreakpoints();
+        Debug.RestoreBreakpointsAfterStop = true;
         await StartDebugAsync(line).ConfigureAwait(true);
+        if (!Debug.IsActive)
+        {
+            // 启动失败（SQL 查询、适配器缺失等）：立刻恢复，别让断点一直挂着。
+            Debug.RestoreBreakpointsAfterStop = false;
+            EnableAllBreakpoints();
+        }
     }
 
     /// <summary>结束当前调试会话（没有会话时是空操作）。</summary>

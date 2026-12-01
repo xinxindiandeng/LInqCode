@@ -100,6 +100,7 @@ internal sealed class TabDocumentCoordinator
         // 新标签页跟随全局"显示结果面板"设置：隐藏状态下运行完不该突然弹出来。
         tab.ResultsPanelEnabled = _host.ShowResultsPanel;
         tab.Breakpoints.CollectionChanged += (_, _) => _host.OnBreakpointsChanged(tab);
+        tab.DisabledBreakpoints.CollectionChanged += (_, _) => _host.OnBreakpointsChanged(tab);
         _host.Tabs.Add(tab);
         _tabsByQueryId[tab.QueryId] = tab;
         _host.SelectedTab = tab;

@@ -228,6 +228,7 @@ public sealed partial class ArcDocument : ObservableObject
         // 调试器与输出区同一层级：断点/执行行是编辑器上的标记，调用栈/变量是输出面板的「调试」页。
         Debug = new ArcDebugController(debugFactory, _post);
         Breakpoints.CollectionChanged += OnBreakpointsCollectionChanged;
+        DisabledBreakpoints.CollectionChanged += OnBreakpointsCollectionChanged;
         Debug.PropertyChanged += OnDebugPropertyChanged;
 
         RunCommand = new RelayCommand(RunAsync, () => !IsRunning && !Debug.IsActive);

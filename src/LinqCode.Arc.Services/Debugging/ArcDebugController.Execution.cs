@@ -101,6 +101,20 @@ public sealed partial class ArcDebugController
     }
 
     /// <summary>
+    /// 运行到光标并忽略现有断点：先把用户断点挂起，停下后由 <see cref="RestoreSuspendedBreakpoints"/> 恢复。
+    /// </summary>
+    public async Task RunToLineIgnoringBreakpointsAsync(int line)
+    {
+        if (_session is { } session && CanRunToLine && line > 0)
+        {
+            RestoreBreakpointsAfterStop = true;
+            _document?.DisableAllBreakpoints();
+            ExecutionLine = 0;
+            await session.RunToLineAsync(line, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>
     /// 设置下一语句：把指令指针移到指定行，不执行中间代码（与 WPF 版同一语义）。
     /// <para>适配器不支持时把原因写进调试输出，不抛异常——那是常态，不是会话故障。</para>
     /// </summary>

@@ -42,6 +42,7 @@ public partial class CodeEditor
             or (ModifierKeys.Alt | ModifierKeys.Shift),
         Key.L => Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift),
         Key.U => Keyboard.Modifiers == ModifierKeys.Control,
+        Key.B => Keyboard.Modifiers == ModifierKeys.Control,
         Key.Up or Key.Down => Keyboard.Modifiers == ModifierKeys.Alt,
         _ => false,
     };
@@ -70,6 +71,9 @@ public partial class CodeEditor
                 break;
             case Key.U when Keyboard.Modifiers == ModifierKeys.Control:
                 RemoveLastCursor();
+                break;
+            case Key.B when Keyboard.Modifiers == ModifierKeys.Control:
+                BracifySelection();
                 break;
             case Key.Up when Keyboard.Modifiers == ModifierKeys.Alt:
                 MoveSelectedLines(-1);

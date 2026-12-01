@@ -118,6 +118,8 @@ public sealed partial class DebuggerViewModel
         }
 
         ResetTabState(tab);
+        // 会话已作废：此时恢复断点只会更新界面状态，不会往死掉的会话里重发。
+        RestoreSuspendedBreakpoints(tab);
         ExecutionLine = 0;
         _valueTracker.Clear();
         UpdateState(DebugState.Terminated);
@@ -183,6 +185,7 @@ public sealed partial class DebuggerViewModel
                     : _localizer.Format("Debug.Exception.Stopped", e.Description));
         }
 
+        RestoreSuspendedBreakpoints(_tab);
         await RefreshFramesAsync();
     }));
 
@@ -193,6 +196,8 @@ public sealed partial class DebuggerViewModel
         _session = null;
         _tab = null;
         ResetTabState(tab);
+        // 会话已作废：此时恢复断点只会更新界面状态，不会往死掉的会话里重发。
+        RestoreSuspendedBreakpoints(tab);
         ExecutionLine = 0;
         _valueTracker.Clear();
         ClearPausedState();

@@ -178,6 +178,13 @@ public partial class CodeEditor
             EditorBox.SelectionStart,
             EditorBox.SelectionLength));
 
+    /// <summary>把选中行包进花括号（Ctrl+B）。</summary>
+    public void BracifySelection() =>
+        ApplyOperation(EditorTextOperations.Bracify(
+            EditorBox.Text,
+            EditorBox.SelectionStart,
+            EditorBox.SelectionLength));
+
     public void MoveSelectedLines(int direction) =>
         ApplyOperation(EditorTextOperations.MoveLines(
             EditorBox.Text,

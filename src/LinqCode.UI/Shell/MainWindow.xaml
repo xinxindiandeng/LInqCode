@@ -529,6 +529,7 @@
                                                AutoCloseBrackets="{Binding DataContext.AutoCloseBrackets, RelativeSource={RelativeSource AncestorType=Window}}"
                                                EditorFontSize="{Binding DataContext.EditorFontSize, RelativeSource={RelativeSource AncestorType=Window}}"
                                                Breakpoints="{Binding Breakpoints}"
+                                               DisabledBreakpoints="{Binding DisabledBreakpoints}"
                                                VerifiedBreakpoints="{Binding VerifiedBreakpoints}"
                                                ExecutionLine="{Binding ExecutionLine, Mode=OneWay}"
                                                NavigationLine="{Binding NavigationLine, Mode=OneWay}"

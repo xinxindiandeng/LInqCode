@@ -95,7 +95,56 @@ public sealed partial class QueryTabViewModel
 
     public ObservableCollection<int> Breakpoints { get; } = new();
 
+    /// <summary>被「禁用全部断点」挂起的行号：仍显示在边栏/面板里，但不下发给调试器。</summary>
+    public ObservableCollection<int> DisabledBreakpoints { get; } = new();
+
     public BulkObservableCollection<int> VerifiedBreakpoints { get; } = new();
+
+    /// <summary>禁用全部：启用的行号整体移到禁用集合，调试器收到的断点集合随之变空。</summary>
+    public void DisableAllBreakpoints()
+    {
+        if (Breakpoints.Count == 0)
+        {
+            return;
+        }
+
+        DisabledBreakpoints.Clear();
+        foreach (var line in Breakpoints.ToArray())
+        {
+            DisabledBreakpoints.Add(line);
+        }
+
+        Breakpoints.Clear();
+    }
+
+    /// <summary>启用全部：禁用集合按升序放回启用集合。</summary>
+    public void EnableAllBreakpoints()
+    {
+        if (DisabledBreakpoints.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var line in DisabledBreakpoints.OrderBy(line => line).ToArray())
+        {
+            var index = 0;
+            while (index < Breakpoints.Count && Breakpoints[index] < line)
+            {
+                index++;
+            }
+
+            Breakpoints.Insert(index, line);
+        }
+
+        DisabledBreakpoints.Clear();
+    }
+
+    /// <summary>清除全部：启用的与禁用的都删掉。</summary>
+    public void ClearAllBreakpoints()
+    {
+        DisabledBreakpoints.Clear();
+        Breakpoints.Clear();
+    }
 
     public void AddChunk(ResultChunk chunk)
     {

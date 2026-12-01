@@ -235,6 +235,12 @@ public partial class CodeEditor : UserControl
         set => SetValue(BreakpointsProperty, value);
     }
 
+    public ObservableCollection<int>? DisabledBreakpoints
+    {
+        get => (ObservableCollection<int>?)GetValue(DisabledBreakpointsProperty);
+        set => SetValue(DisabledBreakpointsProperty, value);
+    }
+
     public ObservableCollection<int>? VerifiedBreakpoints
     {
         get => (ObservableCollection<int>?)GetValue(VerifiedBreakpointsProperty);

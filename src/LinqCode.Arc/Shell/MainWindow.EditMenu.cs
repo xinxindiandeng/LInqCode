@@ -98,6 +98,8 @@ public partial class MainWindow
 
     private void OnCommentClick(object? sender, RoutedEventArgs e) => ActiveDocumentPane()?.CommentLines();
 
+    private void OnBracifyClick(object? sender, RoutedEventArgs e) => ActiveDocumentPane()?.BracifyLines();
+
     private void OnUncommentClick(object? sender, RoutedEventArgs e) => ActiveDocumentPane()?.UncommentLines();
 
     private void OnExecuteSelectionClick(object? sender, RoutedEventArgs e) =>

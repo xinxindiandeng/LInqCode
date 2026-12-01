@@ -36,14 +36,15 @@ public sealed class ArcDebugFrame
     public override string ToString() => Line > 0 ? $"{Name}  :{Line}" : Name;
 }
 
-/// <summary>调试面板的断点行：实心/空心区分适配器是否验证通过。</summary>
+/// <summary>调试面板的断点行：实心/空心区分适配器是否验证通过，禁用断点用半透明呈现。</summary>
 public sealed class ArcBreakpointItem
 {
-    public ArcBreakpointItem(int line, bool verified, string? message)
+    public ArcBreakpointItem(int line, bool verified, string? message, bool enabled = true)
     {
         Line = line;
         Verified = verified;
         Message = message;
+        Enabled = enabled;
     }
 
     public int Line { get; }
@@ -52,7 +53,12 @@ public sealed class ArcBreakpointItem
 
     public string? Message { get; }
 
-    public string Display => Verified ? $"● {Line}" : $"○ {Line}";
+    /// <summary>被「禁用全部断点」挂起的行为 false：仍列出来，但不下发给调试器。</summary>
+    public bool Enabled { get; }
+
+    public bool IsDisabled => !Enabled;
+
+    public string Display => !Enabled ? $"⊘ {Line}" : Verified ? $"● {Line}" : $"○ {Line}";
 
     public string? ToolTip => Message;
 }

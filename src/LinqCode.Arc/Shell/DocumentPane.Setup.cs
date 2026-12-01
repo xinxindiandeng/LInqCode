@@ -33,6 +33,7 @@ public partial class DocumentPane
         {
             _document.PropertyChanged -= OnDocumentPropertyChanged;
             _document.Breakpoints.CollectionChanged -= OnBreakpointsChanged;
+            _document.DisabledBreakpoints.CollectionChanged -= OnBreakpointsChanged;
             _document.VerifiedBreakpoints.CollectionChanged -= OnBreakpointsChanged;
         }
 
@@ -52,6 +53,7 @@ public partial class DocumentPane
         {
             _document.PropertyChanged += OnDocumentPropertyChanged;
             _document.Breakpoints.CollectionChanged += OnBreakpointsChanged;
+            _document.DisabledBreakpoints.CollectionChanged += OnBreakpointsChanged;
             _document.VerifiedBreakpoints.CollectionChanged += OnBreakpointsChanged;
             SyncTextFromDocument();
         }
@@ -157,6 +159,7 @@ public partial class DocumentPane
     private void UpdateBreakpointMargin() =>
         _breakpointMargin.SetBreakpoints(
             _document?.Breakpoints ?? Enumerable.Empty<int>(),
-            _document?.VerifiedBreakpoints);
+            _document?.VerifiedBreakpoints,
+            _document?.DisabledBreakpoints);
 
 }

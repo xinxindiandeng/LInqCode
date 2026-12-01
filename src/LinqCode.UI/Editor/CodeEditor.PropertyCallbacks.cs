@@ -170,6 +170,12 @@ public partial class CodeEditor
             verified.CollectionChanged += OnBreakpointsCollectionChanged;
         }
 
+        if (DisabledBreakpoints is INotifyCollectionChanged disabled)
+        {
+            disabled.CollectionChanged -= OnBreakpointsCollectionChanged;
+            disabled.CollectionChanged += OnBreakpointsCollectionChanged;
+        }
+
         SyncBreakpoints();
         ApplyExecutionLine(ExecutionLine);
         ScheduleDiagnostics();
@@ -186,6 +192,11 @@ public partial class CodeEditor
         if (VerifiedBreakpoints is INotifyCollectionChanged verified)
         {
             verified.CollectionChanged -= OnBreakpointsCollectionChanged;
+        }
+
+        if (DisabledBreakpoints is INotifyCollectionChanged disabled)
+        {
+            disabled.CollectionChanged -= OnBreakpointsCollectionChanged;
         }
 
         _foldingTimer.Stop();

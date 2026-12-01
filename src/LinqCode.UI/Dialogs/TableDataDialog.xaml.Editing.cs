@@ -62,6 +62,49 @@ public partial class TableDataDialog : Window
         UpdateChrome();
     }
 
+    // 单元格快捷值：NULL / 换行 / GUID。与参考实现一样直接写进当前单元格，行标记为已修改。
+    private void OnInsertNullClick(object sender, RoutedEventArgs e) => FillCurrentCell(InsertKind.Null);
+
+    private void OnInsertNewLineClick(object sender, RoutedEventArgs e) => FillCurrentCell(InsertKind.NewLine);
+
+    private void OnInsertGuidClick(object sender, RoutedEventArgs e) => FillCurrentCell(InsertKind.Guid);
+
+    private enum InsertKind
+    {
+        Null,
+        NewLine,
+        Guid,
+    }
+
+    private void FillCurrentCell(InsertKind kind)
+    {
+        if (_table is null || _busy || _schema?.IsEditable != true || Grid.SelectedItem is not DataRowView view)
+        {
+            return;
+        }
+
+        var index = Grid.CurrentCell.Column is { } column ? Grid.Columns.IndexOf(column) : -1;
+        if (index < 0 || index >= _schema.Columns.Count)
+        {
+            return;
+        }
+
+        if (kind == InsertKind.Null)
+        {
+            if (!_schema.Columns[index].IsNullable)
+            {
+                SetStatus(_localizer["Grid.InsertNullNotAllowed"], error: true);
+                return;
+            }
+
+            view.Row[index] = DBNull.Value;
+            return;
+        }
+
+        var text = view.Row[index] is DBNull ? string.Empty : view.Row[index]?.ToString() ?? string.Empty;
+        view.Row[index] = kind == InsertKind.NewLine ? text + "\n" : Guid.NewGuid().ToString();
+    }
+
     private async void OnSaveClick(object sender, RoutedEventArgs e)
     {
         if (_table is null || _schema is null || _busy)

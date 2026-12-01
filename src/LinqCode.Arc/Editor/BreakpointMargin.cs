@@ -13,6 +13,7 @@ public sealed class BreakpointMargin : AbstractMargin
     private const double MarginWidth = 16;
     private readonly HashSet<int> _lines = new();
     private readonly HashSet<int> _verified = new();
+    private readonly HashSet<int> _disabled = new();
 
     // 空心圆（未验证断点）的描边要跟着主题换色，不能把浅色主题的红色写死在构造期。
     private Pen? _outlinePen;
@@ -26,7 +27,7 @@ public sealed class BreakpointMargin : AbstractMargin
         Width = MarginWidth;
     }
 
-    public void SetBreakpoints(IEnumerable<int> lines, IEnumerable<int>? verified = null)
+    public void SetBreakpoints(IEnumerable<int> lines, IEnumerable<int>? verified = null, IEnumerable<int>? disabled = null)
     {
         _lines.Clear();
         foreach (var line in lines)
@@ -40,6 +41,16 @@ public sealed class BreakpointMargin : AbstractMargin
             foreach (var line in verified)
             {
                 _verified.Add(line);
+            }
+        }
+
+        _disabled.Clear();
+        if (disabled is not null)
+        {
+            foreach (var line in disabled)
+            {
+                _lines.Add(line);
+                _disabled.Add(line);
             }
         }
 
@@ -104,7 +115,15 @@ public sealed class BreakpointMargin : AbstractMargin
             var center = new Point(
                 MarginWidth / 2,
                 visualLine.VisualTop - textView.VerticalOffset + (visualLine.Height / 2));
-            if (_verified.Contains(lineNumber))
+            if (_disabled.Contains(lineNumber))
+            {
+                // 禁用断点：半透明空心圈，与未验证的实红空心圈区分。
+                using (context.PushOpacity(0.4))
+                {
+                    context.DrawEllipse(null, outlinePen, center, 4, 4);
+                }
+            }
+            else if (_verified.Contains(lineNumber))
             {
                 context.DrawEllipse(fill, null, center, 4.5, 4.5);
             }

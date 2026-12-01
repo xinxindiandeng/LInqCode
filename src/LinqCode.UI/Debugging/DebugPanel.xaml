@@ -374,6 +374,9 @@
                                                     <DataTrigger Binding="{Binding Verified}" Value="True">
                                                         <Setter Property="Fill" Value="{DynamicResource BreakpointBrush}" />
                                                     </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Enabled}" Value="False">
+                                                        <Setter Property="Opacity" Value="0.4" />
+                                                    </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </Ellipse.Style>

@@ -244,6 +244,10 @@ public partial class MainWindow
                 e.Handled = true;
                 ActiveDocumentPane()?.DuplicateSelectedLines();
                 break;
+            case Key.B:
+                e.Handled = true;
+                ActiveDocumentPane()?.BracifyLines();
+                break;
             case Key.L when e.KeyModifiers.HasFlag(KeyModifiers.Shift):
                 e.Handled = true;
                 ActiveDocumentPane()?.AddAllOccurrences();

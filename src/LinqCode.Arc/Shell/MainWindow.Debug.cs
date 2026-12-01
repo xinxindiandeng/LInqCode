@@ -94,6 +94,18 @@ public partial class MainWindow
 
     private void OnRunToCursorClick(object? sender, RoutedEventArgs e) => RunToCursor();
 
+    private void OnRunToCursorNoBreakpointsClick(object? sender, RoutedEventArgs e) =>
+        RunToCursor(ignoreBreakpoints: true);
+
+    private void OnEnableAllBreakpointsClick(object? sender, RoutedEventArgs e) =>
+        _shell?.Documents.SelectedDocument?.EnableAllBreakpoints();
+
+    private void OnDisableAllBreakpointsClick(object? sender, RoutedEventArgs e) =>
+        _shell?.Documents.SelectedDocument?.DisableAllBreakpoints();
+
+    private void OnClearAllBreakpointsClick(object? sender, RoutedEventArgs e) =>
+        _shell?.Documents.SelectedDocument?.ClearAllBreakpoints();
+
     private void OnSetNextStatementClick(object? sender, RoutedEventArgs e) => SetNextStatement();
 
     /// <summary>
@@ -123,7 +135,7 @@ public partial class MainWindow
     /// 运行到光标：光标行只在界面层能拿到（编辑器实例在这里），
     /// 启动/继续的决策留给文档层，界面只负责把行号递过去。
     /// </summary>
-    private void RunToCursor()
+    private void RunToCursor(bool ignoreBreakpoints = false)
     {
         if (_shell?.Documents.SelectedDocument is not { } document)
         {
@@ -131,7 +143,7 @@ public partial class MainWindow
         }
 
         var line = ActiveDocumentPane()?.CaretLine ?? 1;
-        _ = document.RunToCursorAsync(line);
+        _ = document.RunToCursorAsync(line, ignoreBreakpoints);
     }
 
 }

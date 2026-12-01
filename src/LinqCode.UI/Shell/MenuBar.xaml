@@ -82,6 +82,7 @@
                         <MenuItem Header="{loc:Loc Key=Menu.Edit.ToggleComment}" Tag="ToggleComment" Click="OnEditorActionClicked" InputGestureText="Ctrl+/" />
                         <MenuItem Header="{loc:Loc Key=Menu.Edit.Comment}" Tag="Comment" Click="OnEditorActionClicked" />
                         <MenuItem Header="{loc:Loc Key=Menu.Edit.Uncomment}" Tag="Uncomment" Click="OnEditorActionClicked" />
+                        <MenuItem Header="{loc:Loc Key=Menu.Edit.Bracify}" Tag="Bracify" Click="OnEditorActionClicked" InputGestureText="Ctrl+B" />
                     </MenuItem>
                     <MenuItem Header="{loc:Loc Key=Menu.Edit.MultiCursor}">
                         <MenuItem Header="{loc:Loc Key=Menu.Edit.AddNextOccurrence}" Tag="AddNextOccurrence" Click="OnEditorActionClicked" InputGestureText="Alt+D" />
@@ -364,11 +365,18 @@
                               IsChecked="{Binding Debugger.BreakOnUnhandled, Mode=TwoWay}" />
                     <Separator />
                     <MenuItem Header="{loc:Loc Key=Menu.Debug.ToggleBreakpoint}" Tag="ToggleBreakpoint" Click="OnEditorActionClicked" InputGestureText="F9" />
+                    <MenuItem Header="{loc:Loc Key=Menu.Debug.EnableAllBreakpoints}" Click="OnEnableAllBreakpointsClick" />
+                    <MenuItem Header="{loc:Loc Key=Menu.Debug.DisableAllBreakpoints}" Click="OnDisableAllBreakpointsClick" />
+                    <MenuItem Header="{loc:Loc Key=Menu.Debug.ClearAllBreakpoints}" Click="OnClearAllBreakpointsClick" />
                     <MenuItem Header="{loc:Loc Key=Menu.Debug.RunWithoutDebugging}" Command="{Binding RunCommand}" InputGestureText="Ctrl+F5" />
                     <MenuItem Header="{loc:Loc Key=Menu.Debug.RunToCursor}"
                               Command="{Binding RunToCursorCommand}"
                               InputGestureText="Ctrl+F10"
                               ToolTip="{loc:Loc Key=Menu.Debug.RunToCursor.Tip}"
+                              ToolTipService.ShowOnDisabled="True" />
+                    <MenuItem Header="{loc:Loc Key=Menu.Debug.RunToCursorNoBreakpoints}"
+                              Click="OnRunToCursorNoBreakpointsClick"
+                              ToolTip="{loc:Loc Key=Menu.Debug.RunToCursorNoBreakpoints.Tip}"
                               ToolTipService.ShowOnDisabled="True" />
                     <MenuItem Header="{loc:Loc Key=Menu.Debug.SetNextStatement}"
                               Command="{Binding SetNextStatementCommand}"

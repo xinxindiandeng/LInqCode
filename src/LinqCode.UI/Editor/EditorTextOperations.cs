@@ -161,6 +161,32 @@ public static class EditorTextOperations
         return Replace(text, start, regionEnd, replacementText, newStart, selected.Length);
     }
 
+    /// <summary>
+    /// 把选中的整行包进一对花括号（参考实现的 Bracify）：块内整体右移 4 空格，花括号与块首行同缩进。
+    /// </summary>
+    public static TextOperationResult Bracify(string text, int selectionStart, int selectionLength)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var (first, last, start, end) = ResolveLineRange(text, selectionStart, selectionLength);
+        var lines = EnumerateLines(text, first, last);
+        var newline = DetectNewLine(text);
+
+        // 花括号对齐到块里最浅的那一层缩进；空行不参与，避免把整块往左带。
+        var indent = lines
+            .Where(line => !string.IsNullOrWhiteSpace(line.Content))
+            .Select(line => line.Content.Length - line.Content.TrimStart().Length)
+            .DefaultIfEmpty(0)
+            .Min();
+        var pad = new string(' ', indent);
+        var inner = string.Join(
+            newline,
+            lines.Select(line => string.IsNullOrWhiteSpace(line.Content) ? string.Empty : "    " + line.Content));
+
+        var replacement = pad + "{" + newline + inner + newline + pad + "}";
+        var result = Replace(text, start, end, replacement, start + pad.Length + 1 + newline.Length, inner.Length);
+        return result;
+    }
+
     private static TextOperationResult Replace(
         string text,
         int start,

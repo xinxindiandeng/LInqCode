@@ -60,6 +60,49 @@ public partial class TableDataWindow : Window
         UpdateChrome();
     }
 
+    // 单元格快捷值：NULL / 换行 / GUID。与 WPF 端同语义，直接写当前单元格。
+    private void OnInsertNullClick(object? sender, RoutedEventArgs e) => FillCurrentCell(InsertKind.Null);
+
+    private void OnInsertNewLineClick(object? sender, RoutedEventArgs e) => FillCurrentCell(InsertKind.NewLine);
+
+    private void OnInsertGuidClick(object? sender, RoutedEventArgs e) => FillCurrentCell(InsertKind.Guid);
+
+    private enum InsertKind
+    {
+        Null,
+        NewLine,
+        Guid,
+    }
+
+    private void FillCurrentCell(InsertKind kind)
+    {
+        if (_busy || _schema?.IsEditable != true || RowsGrid.SelectedItem is not TableRowModel row)
+        {
+            return;
+        }
+
+        var index = RowsGrid.CurrentColumn is { } column ? RowsGrid.Columns.IndexOf(column) : -1;
+        if (index < 0 || index >= _schema.Columns.Count || index >= row.Count)
+        {
+            return;
+        }
+
+        if (kind == InsertKind.Null)
+        {
+            if (!_schema.Columns[index].IsNullable)
+            {
+                SetStatus(L["Grid.InsertNullNotAllowed"], error: true);
+                return;
+            }
+
+            row[index] = null;
+            return;
+        }
+
+        var text = row[index] is null or DBNull ? string.Empty : row[index]?.ToString() ?? string.Empty;
+        row[index] = kind == InsertKind.NewLine ? text + "\n" : Guid.NewGuid().ToString();
+    }
+
     private async void OnSaveClick(object? sender, RoutedEventArgs e)
     {
         if (_schema is null || _busy || !_schema.IsEditable)

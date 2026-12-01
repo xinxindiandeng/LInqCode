@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -96,6 +97,52 @@ public partial class DocumentPane
             EditorBox.Select(blockStart + nextText.Length + newline.Length, block.Length);
         }
 
+        EditorBox.Focus();
+    }
+
+    /// <summary>把选中行包进花括号（Ctrl+B）：块内右移 4 空格，花括号与块最浅缩进对齐。</summary>
+    public void BracifyLines()
+    {
+        var document = EditorBox.Document;
+        var (first, last) = SelectedLineRange();
+        var start = document.GetLineByNumber(first).Offset;
+        var end = document.GetLineByNumber(last).EndOffset;
+        var newline = DetectNewLine();
+
+        var indent = int.MaxValue;
+        for (var number = first; number <= last; number++)
+        {
+            var content = document.GetText(document.GetLineByNumber(number).Offset, document.GetLineByNumber(number).Length);
+            if (!string.IsNullOrWhiteSpace(content))
+            {
+                indent = Math.Min(indent, content.Length - content.TrimStart().Length);
+            }
+        }
+
+        if (indent == int.MaxValue)
+        {
+            indent = 0;
+        }
+
+        var pad = new string(' ', indent);
+        var inner = new StringBuilder();
+        for (var number = first; number <= last; number++)
+        {
+            var content = document.GetText(document.GetLineByNumber(number).Offset, document.GetLineByNumber(number).Length);
+            inner.Append(string.IsNullOrWhiteSpace(content) ? string.Empty : "    " + content);
+            if (number < last)
+            {
+                inner.Append(newline);
+            }
+        }
+
+        var replacement = pad + "{" + newline + inner + newline + pad + "}";
+        using (document.RunUpdate())
+        {
+            document.Replace(start, end - start, replacement);
+        }
+
+        EditorBox.Select(start + pad.Length + 1 + newline.Length, inner.Length);
         EditorBox.Focus();
     }
 

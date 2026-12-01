@@ -33,6 +33,7 @@ public partial class MenuBar : UserControl
             ["Comment"] = editor => editor.CommentSelection(),
             ["Uncomment"] = editor => editor.UncommentSelection(),
             ["DuplicateLine"] = editor => editor.DuplicateSelectedLines(),
+            ["Bracify"] = editor => editor.BracifySelection(),
             ["MoveLineUp"] = editor => editor.MoveSelectedLines(-1),
             ["MoveLineDown"] = editor => editor.MoveSelectedLines(1),
             ["ToggleBreakpoint"] = editor => editor.ToggleBreakpointAtCaret(),
@@ -73,6 +74,23 @@ public partial class MenuBar : UserControl
     /// <summary>跳到执行点：导航行在视图模型里，这里只转发一次。</summary>
     private void OnJumpToExecutionPointClicked(object sender, RoutedEventArgs e) =>
         (DataContext as MainViewModel)?.JumpToExecutionPointCommand.Execute(null);
+
+    private void OnEnableAllBreakpointsClick(object sender, RoutedEventArgs e) =>
+        (DataContext as MainViewModel)?.EnableAllBreakpoints();
+
+    private void OnDisableAllBreakpointsClick(object sender, RoutedEventArgs e) =>
+        (DataContext as MainViewModel)?.DisableAllBreakpoints();
+
+    private void OnClearAllBreakpointsClick(object sender, RoutedEventArgs e) =>
+        (DataContext as MainViewModel)?.ClearAllBreakpoints();
+
+    private void OnRunToCursorNoBreakpointsClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel viewModel)
+        {
+            _ = viewModel.RunToCursorNoBreakpointsAsync();
+        }
+    }
 
     /// <summary>编辑器在窗口的标签页模板里，菜单栏只能经宿主窗口取当前实例。</summary>
     private Editor.CodeEditor? ActiveEditor() =>

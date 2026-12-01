@@ -12,11 +12,12 @@ namespace LinqCode.UI.Debugging;
 
 public sealed class DebugBreakpointItem
 {
-    public DebugBreakpointItem(int line, bool verified, string? message)
+    public DebugBreakpointItem(int line, bool verified, string? message, bool enabled = true)
     {
         Line = line;
         Verified = verified;
         Message = message;
+        Enabled = enabled;
     }
 
     public int Line { get; }
@@ -25,7 +26,10 @@ public sealed class DebugBreakpointItem
 
     public string? Message { get; }
 
-    public string Display => Verified ? $"● {Line}" : $"○ {Line}";
+    /// <summary>false 表示被「禁用全部断点」挂起：仍列出但不参与调试。</summary>
+    public bool Enabled { get; }
+
+    public string Display => Enabled ? Verified ? $"● {Line}" : $"○ {Line}" : $"⊘ {Line}";
 
     public string? ToolTip => Message;
 }

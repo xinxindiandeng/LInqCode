@@ -48,6 +48,27 @@ public sealed class EditorTextOperationsTests
     }
 
     [Fact]
+    public void BracifyWrapsSelectedLinesAndKeepsIndentation()
+    {
+        const string text = "    a;\n    b;";
+
+        var result = EditorTextOperations.Bracify(text, 0, text.Length);
+
+        Assert.Equal("    {\n        a;\n        b;\n    }", result.Text);
+        Assert.Equal("        a;\n        b;", result.Text.Substring(result.SelectionStart, result.SelectionLength));
+    }
+
+    [Fact]
+    public void BracifyWorksOnCaretLineWhenNothingIsSelected()
+    {
+        const string text = "x;\ny;";
+
+        var result = EditorTextOperations.Bracify(text, 3, 0);
+
+        Assert.Equal("x;\n{\n    y;\n}", result.Text);
+    }
+
+    [Fact]
     public void DuplicateLinesInsertsCopyBelowAndKeepsNewLineStyle()
     {
         const string text = "a\r\nb\r\nc";

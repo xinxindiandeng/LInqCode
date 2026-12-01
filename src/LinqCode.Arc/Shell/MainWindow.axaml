@@ -146,6 +146,7 @@
               <MenuItem Header="{loc:Loc Menu.Edit.ToggleComment}" Click="OnToggleCommentClick" InputGesture="Ctrl+Oem2" />
               <MenuItem Header="{loc:Loc Menu.Edit.Comment}" Click="OnCommentClick" />
               <MenuItem Header="{loc:Loc Menu.Edit.Uncomment}" Click="OnUncommentClick" />
+              <MenuItem Header="{loc:Loc Menu.Edit.Bracify}" Click="OnBracifyClick" InputGesture="Ctrl+B" />
             </MenuItem>
             <MenuItem Header="{loc:Loc Menu.Edit.MultiCursor}">
               <MenuItem Header="{loc:Loc Menu.Edit.AddNextOccurrence}" Click="OnAddNextOccurrenceClick" InputGesture="Alt+D" />
@@ -429,6 +430,9 @@
                       IsChecked="{Binding Documents.SelectedDocument.Debug.BreakOnUnhandled, Mode=TwoWay}" />
             <Separator />
             <MenuItem Header="{loc:Loc Menu.Debug.ToggleBreakpoint}" Click="OnToggleBreakpointClick" InputGesture="F9" />
+            <MenuItem Header="{loc:Loc Menu.Debug.EnableAllBreakpoints}" Click="OnEnableAllBreakpointsClick" />
+            <MenuItem Header="{loc:Loc Menu.Debug.DisableAllBreakpoints}" Click="OnDisableAllBreakpointsClick" />
+            <MenuItem Header="{loc:Loc Menu.Debug.ClearAllBreakpoints}" Click="OnClearAllBreakpointsClick" />
             <MenuItem Header="{loc:Loc Menu.Debug.RunWithoutDebugging}"
                       Command="{Binding Documents.SelectedDocument.RunCommand}"
                       InputGesture="Ctrl+F5" />
@@ -436,6 +440,9 @@
                       Click="OnRunToCursorClick"
                       InputGesture="Ctrl+F10"
                       ToolTip.Tip="{loc:Loc Menu.Debug.RunToCursor.Tip}" />
+            <MenuItem Header="{loc:Loc Menu.Debug.RunToCursorNoBreakpoints}"
+                      Click="OnRunToCursorNoBreakpointsClick"
+                      ToolTip.Tip="{loc:Loc Menu.Debug.RunToCursorNoBreakpoints.Tip}" />
             <MenuItem Header="{loc:Loc Menu.Debug.SetNextStatement}"
                       Click="OnSetNextStatementClick"
                       IsEnabled="{Binding Documents.SelectedDocument.Debug.CanSetNextStatement}"

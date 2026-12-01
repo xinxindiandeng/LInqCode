@@ -927,6 +927,18 @@
   <data name="Grid.PageOfTotal" xml:space="preserve">
     <value>{0}–{1} of {2}</value>
   </data>
+  <data name="Grid.InsertNull" xml:space="preserve">
+    <value>Insert NULL</value>
+  </data>
+  <data name="Grid.InsertNewLine" xml:space="preserve">
+    <value>Insert New Line</value>
+  </data>
+  <data name="Grid.InsertGuid" xml:space="preserve">
+    <value>Insert GUID</value>
+  </data>
+  <data name="Grid.InsertNullNotAllowed" xml:space="preserve">
+    <value>This column does not allow NULL.</value>
+  </data>
   <data name="Grid.PageRange" xml:space="preserve">
     <value>{0}–{1}</value>
   </data>
@@ -2079,6 +2091,9 @@
   <data name="Menu.Edit.Uncomment" xml:space="preserve">
     <value>Uncomment Selection</value>
   </data>
+  <data name="Menu.Edit.Bracify" xml:space="preserve">
+    <value>Bracify line(s)</value>
+  </data>
   <data name="Menu.Edit.SelectAll" xml:space="preserve">
     <value>Select All</value>
   </data>
@@ -2273,6 +2288,21 @@
   </data>
   <data name="Menu.Debug.RunToCursor.Tip" xml:space="preserve">
     <value>Run to cursor is not supported by the current debugger.</value>
+  </data>
+  <data name="Menu.Debug.EnableAllBreakpoints" xml:space="preserve">
+    <value>Enable All Breakpoints</value>
+  </data>
+  <data name="Menu.Debug.DisableAllBreakpoints" xml:space="preserve">
+    <value>Disable All Breakpoints</value>
+  </data>
+  <data name="Menu.Debug.ClearAllBreakpoints" xml:space="preserve">
+    <value>Clear All Breakpoints</value>
+  </data>
+  <data name="Menu.Debug.RunToCursorNoBreakpoints" xml:space="preserve">
+    <value>Run to Cursor (no breakpoints)</value>
+  </data>
+  <data name="Menu.Debug.RunToCursorNoBreakpoints.Tip" xml:space="preserve">
+    <value>Suspend all breakpoints for this run and stop at the cursor line; breakpoints are restored at the first stop or when the session ends.</value>
   </data>
   <data name="Menu.Debug.SetNextStatement" xml:space="preserve">
     <value>Set Next Statement</value>
