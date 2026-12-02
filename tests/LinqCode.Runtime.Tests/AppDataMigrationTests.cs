@@ -115,6 +115,32 @@ public sealed class AppDataMigrationTests
         }
     }
 
+    /// <summary>
+    /// 修复完成后写标记，之后启动不再全树扫描：Host 每次查询启动都调用这里，常驻递归枚举是纯浪费。
+    /// </summary>
+    [Fact]
+    public void SkipsRescanWhenMarkerExists()
+    {
+        Directory.CreateDirectory(Target);
+        try
+        {
+            // 第一次调用完成扫描并写标记。
+            AppDataMigration.RepairStoredConnectionPaths(_root, null);
+
+            var file = Path.Combine(Target, "connections.json");
+            var stalePrefix = Source.Replace("\\", "\\\\", StringComparison.Ordinal) + "\\\\";
+            File.WriteAllText(file, $"{{\"connectionString\":\"Data Source={stalePrefix}samples\\\\sample.db\"}}");
+
+            AppDataMigration.RepairStoredConnectionPaths(_root, null);
+
+            Assert.Contains(stalePrefix, File.ReadAllText(file));
+        }
+        finally
+        {
+            DeleteRoot();
+        }
+    }
+
     private void DeleteRoot()
     {
         if (Directory.Exists(_root))

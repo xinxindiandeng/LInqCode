@@ -356,6 +356,52 @@ public sealed class NuGetTests : IDisposable
         Assert.True(cache.TryGet(package, out _));
     }
 
+    /// <summary>
+    /// 缓存回收：超过 30 天没动过的包删掉，新包保留，否则缓存只增不减。
+    /// </summary>
+    [Fact]
+    public void PruneDeletesStalePackages()
+    {
+        var cache = new NuGetCache(Path.Combine(_dir, "cache"));
+        var stale = new PackageRef("Stale.Pkg", "1.0.0");
+        var fresh = new PackageRef("Fresh.Pkg", "1.0.0");
+        cache.Put(stale, CreatePackage("Stale.Pkg", "1.0.0", ("lib/net10.0/stale.dll", "old")));
+        cache.Put(fresh, CreatePackage("Fresh.Pkg", "1.0.0", ("lib/net10.0/fresh.dll", "new")));
+
+        var marker = Path.Combine(cache.GetPackageDirectory(stale), ".lp-complete");
+        File.SetLastWriteTimeUtc(marker, DateTime.UtcNow - TimeSpan.FromDays(31));
+
+        Assert.Equal(1, cache.Prune(TimeSpan.FromDays(30), long.MaxValue, 0));
+
+        Assert.False(cache.TryGet(stale, out _));
+        Assert.True(cache.TryGet(fresh, out _));
+    }
+
+    /// <summary>
+    /// 容量回收：超过容量时从最旧的开始删，最近安装的 <c>keepRecent</c> 个不动。
+    /// </summary>
+    [Fact]
+    public void PruneDropsOldestBeyondCapacity()
+    {
+        var cache = new NuGetCache(Path.Combine(_dir, "cache"));
+        var older = new PackageRef("Older.Pkg", "1.0.0");
+        var newer = new PackageRef("Newer.Pkg", "1.0.0");
+        cache.Put(older, CreatePackage("Older.Pkg", "1.0.0", ("lib/net10.0/older.dll", "old")));
+        cache.Put(newer, CreatePackage("Newer.Pkg", "1.0.0", ("lib/net10.0/newer.dll", "new")));
+
+        File.SetLastWriteTimeUtc(
+            Path.Combine(cache.GetPackageDirectory(older), ".lp-complete"),
+            DateTime.UtcNow - TimeSpan.FromHours(2));
+        File.SetLastWriteTimeUtc(
+            Path.Combine(cache.GetPackageDirectory(newer), ".lp-complete"),
+            DateTime.UtcNow - TimeSpan.FromMinutes(1));
+
+        Assert.Equal(1, cache.Prune(TimeSpan.FromDays(30), maxBytes: 1, keepRecent: 1));
+
+        Assert.False(cache.TryGet(older, out _));
+        Assert.True(cache.TryGet(newer, out _));
+    }
+
     private string CreatePackage(string id, string version, params (string Path, string Content)[] entries)
     {
         var path = Path.Combine(_dir, id + "." + version + ".nupkg");

@@ -112,6 +112,24 @@ public sealed class ProtocolTests
     }
 
     [Fact]
+    public void HelloRequestCarriesPipeToken()
+    {
+        var options = RpcConnection.CreateJsonOptions();
+        var request = new HelloRequest(
+            ProtocolConstants.CurrentVersion,
+            "0.1.0",
+            Array.Empty<string>(),
+            "a1b2c3");
+
+        var restored = JsonSerializer.Deserialize<HelloRequest>(
+            JsonSerializer.Serialize(request, options),
+            options);
+
+        Assert.NotNull(restored);
+        Assert.Equal("a1b2c3", restored.Token);
+    }
+
+    [Fact]
     public void HelloResponseSerializesRejectionReason()
     {
         var options = RpcConnection.CreateJsonOptions();

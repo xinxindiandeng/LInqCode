@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Data.Common;
 using System.Diagnostics;
 using System.IO.Pipes;
+using System.Security.Cryptography;
 using LinqCode.Abstractions.Connections;
 using LinqCode.Abstractions.Errors;
 using LinqCode.Abstractions.Execution;
@@ -49,8 +50,10 @@ public sealed partial class ProcessQuerySession : IQuerySession
             }
 
             var pipeName = ProtocolConstants.PipePrefix + SessionId;
+            // 管道名可被同用户的进程枚举，抢在 GUI 之前连上就能顶替客户端；口令在 Hello 里校验。
+            var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             _pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
-            _process = StartHostProcess(hostPath, pipeName);
+            _process = StartHostProcess(hostPath, pipeName, token);
 
             try
             {
@@ -61,7 +64,11 @@ public sealed partial class ProcessQuerySession : IQuerySession
                 _rpc.StartListening();
 
                 var hello = await _host.HelloAsync(
-                        new HelloRequest(ProtocolConstants.CurrentVersion, "0.1.0", Array.Empty<string>()),
+                        new HelloRequest(
+                            ProtocolConstants.CurrentVersion,
+                            "0.1.0",
+                            Array.Empty<string>(),
+                            token),
                         cancellationToken)
                     .ConfigureAwait(false);
 
@@ -85,7 +92,7 @@ public sealed partial class ProcessQuerySession : IQuerySession
         }
     }
 
-    private Process StartHostProcess(string hostPath, string pipeName)
+    private Process StartHostProcess(string hostPath, string pipeName, string token)
     {
         var startInfo = new ProcessStartInfo
         {
@@ -98,6 +105,8 @@ public sealed partial class ProcessQuerySession : IQuerySession
         };
         startInfo.ArgumentList.Add("--pipe");
         startInfo.ArgumentList.Add(pipeName);
+        startInfo.ArgumentList.Add("--token");
+        startInfo.ArgumentList.Add(token);
         if (!string.IsNullOrWhiteSpace(_options.CompileCacheRoot))
         {
             startInfo.ArgumentList.Add("--compile-root");

@@ -21,6 +21,7 @@ internal sealed class HostRpc : IHostRpc
     private readonly ILogger<HostRpc> _logger;
     private readonly IQueryConnectionFactory? _connectionFactory;
     private readonly string _compileCacheRoot;
+    private readonly string? _expectedToken;
     private readonly TaskCompletionSource _shutdown = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private IResultSink? _callback;
     private IControlCommandHost? _commandHost;
@@ -30,10 +31,12 @@ internal sealed class HostRpc : IHostRpc
     public HostRpc(
         ILogger<HostRpc> logger,
         IQueryConnectionFactory? connectionFactory = null,
-        string? compileCacheRoot = null)
+        string? compileCacheRoot = null,
+        string? expectedToken = null)
     {
         _logger = logger;
         _connectionFactory = connectionFactory;
+        _expectedToken = expectedToken;
         var root = string.IsNullOrWhiteSpace(compileCacheRoot) ? DefaultCompileCacheRoot : compileCacheRoot;
         _compileCacheRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar)
             + Path.DirectorySeparatorChar;
@@ -53,12 +56,25 @@ internal sealed class HostRpc : IHostRpc
 
     public Task<HelloResponse> HelloAsync(HelloRequest request, CancellationToken cancellationToken)
     {
-        var accepted = request.ProtocolVersion == ProtocolConstants.CurrentVersion;
-        _logger.LogInformation("握手请求 版本={Version} 接受={Accepted}", request.ProtocolVersion, accepted);
+        var versionAccepted = request.ProtocolVersion == ProtocolConstants.CurrentVersion;
+        // 管道名可被同用户进程枚举；口令只告诉本宿主真正的父进程，抢连者拿不到 Hello 通行证。
+        var tokenAccepted = _expectedToken is null
+            || string.Equals(request.Token, _expectedToken, StringComparison.Ordinal);
+        var accepted = versionAccepted && tokenAccepted;
+        _logger.LogInformation(
+            "握手请求 版本={Version} 令牌匹配={TokenAccepted} 接受={Accepted}",
+            request.ProtocolVersion,
+            tokenAccepted,
+            accepted);
+        var reason = accepted
+            ? null
+            : !versionAccepted
+                ? $"协议版本不匹配：客户端 {request.ProtocolVersion}，宿主 {ProtocolConstants.CurrentVersion}"
+                : "握手令牌不匹配";
         return Task.FromResult(new HelloResponse(
             ProtocolConstants.CurrentVersion,
             accepted,
-            accepted ? null : $"协议版本不匹配：客户端 {request.ProtocolVersion}，宿主 {ProtocolConstants.CurrentVersion}",
+            reason,
             "0.1.0"));
     }
 

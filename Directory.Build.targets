@@ -101,6 +101,13 @@
       <_NetCoreDbgFile Condition="'$(_NetCoreDbgSource)' == '$(_NetCoreDbgRoot)'"
                        Include="$(_NetCoreDbgSource)/*"
                        Exclude="$(_NetCoreDbgSource)/*.md;$(_NetCoreDbgSource)/.gitignore" />
+      <!--
+        MSBuild 的 * 通配连目录一起列成 item，而 Copy 一个目录等于递归复制整棵子树。
+        旧扁平布局下根上还躺着 win-x64/、linux-x64/… 时，不清掉这些目录项就会把别的平台也打进包。
+      -->
+      <_NetCoreDbgLegacyDir Condition="'$(_NetCoreDbgSource)' == '$(_NetCoreDbgRoot)'"
+                            Include="$([System.IO.Directory]::GetDirectories('$(_NetCoreDbgRoot)'))" />
+      <_NetCoreDbgFile Remove="@(_NetCoreDbgLegacyDir)" />
       <!-- LICENSE 只有仓库根这一份，随包保留（MIT 要求）。 -->
       <_NetCoreDbgFile Include="$(_NetCoreDbgRoot)/LICENSE"
                        Condition="'$(_NetCoreDbgSource)' != '$(_NetCoreDbgRoot)' and Exists('$(_NetCoreDbgRoot)/LICENSE')" />

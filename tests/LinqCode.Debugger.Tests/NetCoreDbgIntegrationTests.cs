@@ -24,33 +24,16 @@ namespace LinqCode.Debugger.Tests;
 /// </summary>
 public sealed class NetCoreDbgIntegrationTests
 {
-    private const string EnableEnvironmentVariable = "LINQCODE_DEBUGGER_INTEGRATION";
-
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
     private readonly ITestOutputHelper _output;
 
     public NetCoreDbgIntegrationTests(ITestOutputHelper output) => _output = output;
 
-    [Fact]
+    [DebuggerIntegrationFact]
     public async Task RealAdapterStopsAtBreakpointOfCompiledQuery()
     {
-        if (Environment.GetEnvironmentVariable(EnableEnvironmentVariable) != "1")
-        {
-            return;
-        }
-
-        var adapterPath = NetCoreDbgLocator.Resolve();
-        if (adapterPath is null)
-        {
-            _output.WriteLine("未找到 netcoredbg，跳过真实调试链路验证。");
-            return;
-        }
-
+        var adapterPath = NetCoreDbgLocator.Resolve() ?? throw new InvalidOperationException("未找到 netcoredbg 适配器。");
         var hostPath = Path.Combine(AppContext.BaseDirectory, "LinqCode.Host.dll");
-        if (!File.Exists(hostPath))
-        {
-            return;
-        }
 
         var directory = Path.Combine(
             Path.GetTempPath(),
@@ -159,26 +142,11 @@ public sealed class NetCoreDbgIntegrationTests
     /// description、必须补问 <c>exceptionInfo</c>。
     /// </para>
     /// </summary>
-    [Fact]
+    [DebuggerIntegrationFact]
     public async Task RealAdapterStopsOnThrownException()
     {
-        if (Environment.GetEnvironmentVariable(EnableEnvironmentVariable) != "1")
-        {
-            return;
-        }
-
-        var adapterPath = NetCoreDbgLocator.Resolve();
-        if (adapterPath is null)
-        {
-            _output.WriteLine("未找到 netcoredbg，跳过真实异常中断验证。");
-            return;
-        }
-
+        var adapterPath = NetCoreDbgLocator.Resolve() ?? throw new InvalidOperationException("未找到 netcoredbg 适配器。");
         var hostPath = Path.Combine(AppContext.BaseDirectory, "LinqCode.Host.dll");
-        if (!File.Exists(hostPath))
-        {
-            return;
-        }
 
         var directory = Path.Combine(
             Path.GetTempPath(),
@@ -274,26 +242,11 @@ public sealed class NetCoreDbgIntegrationTests
     /// 提醒我们把置灰改成可用——而不是让一个过时的「不支持」注释骗后来的人。
     /// </para>
     /// </summary>
-    [Fact]
+    [DebuggerIntegrationFact]
     public async Task RealAdapterReportsNoSetNextStatementCapability()
     {
-        if (Environment.GetEnvironmentVariable(EnableEnvironmentVariable) != "1")
-        {
-            return;
-        }
-
-        var adapterPath = NetCoreDbgLocator.Resolve();
-        if (adapterPath is null)
-        {
-            _output.WriteLine("未找到 netcoredbg，跳过设置下一语句能力验证。");
-            return;
-        }
-
+        var adapterPath = NetCoreDbgLocator.Resolve() ?? throw new InvalidOperationException("未找到 netcoredbg 适配器。");
         var hostPath = Path.Combine(AppContext.BaseDirectory, "LinqCode.Host.dll");
-        if (!File.Exists(hostPath))
-        {
-            return;
-        }
 
         var directory = Path.Combine(
             Path.GetTempPath(),
@@ -377,5 +330,31 @@ public sealed class NetCoreDbgIntegrationTests
         Assert.Equal(lineBefore, session.CurrentLine);
 
         await session.StopAsync(CancellationToken.None).WaitAsync(Timeout);
+    }
+}
+
+/// <summary>
+/// 真实 netcoredbg 集成测试的开关。默认在**发现阶段**标为 Skipped，让「这条没跑」出现在测试报告里，
+/// 而不是一条看起来通过的绿条；设置 <c>LINQCODE_DEBUGGER_INTEGRATION=1</c> 且本机有适配器才执行。
+/// </summary>
+/// <remarks>xUnit 2.x 没有运行期动态跳过，只能在 <see cref="FactAttribute.Skip"/> 上做判断。</remarks>
+internal sealed class DebuggerIntegrationFactAttribute : FactAttribute
+{
+    private const string EnableEnvironmentVariable = "LINQCODE_DEBUGGER_INTEGRATION";
+
+    public DebuggerIntegrationFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable(EnableEnvironmentVariable) != "1")
+        {
+            Skip = $"需要设置 {EnableEnvironmentVariable}=1（真实 netcoredbg 集成测试）";
+        }
+        else if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "LinqCode.Host.dll")))
+        {
+            Skip = "测试输出里没有 LinqCode.Host.dll";
+        }
+        else if (NetCoreDbgLocator.Resolve() is null)
+        {
+            Skip = "未找到 netcoredbg 适配器";
+        }
     }
 }

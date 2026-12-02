@@ -15,6 +15,9 @@ public static class AppDataMigration
     private const string OldFolderName = "Lp";
     private const string NewFolderName = "LinqCode";
 
+    /// <summary>连接串修复完成标记：置位后不再每次启动全树扫描。</summary>
+    private const string RepairMarkerFileName = ".connection-paths-repaired";
+
     private static int _started;
 
     /// <summary>在进程启动早期调用；重复调用只执行一次。</summary>
@@ -83,7 +86,12 @@ public static class AppDataMigration
     /// <remarks>
     /// 目录搬走之后，连接串里存的还是旧根（示例库是 <c>%APPDATA%\Lp\samples\sample.db</c>），
     /// 打开时 SQLite 报 <c>unable to open database file</c>；而目录迁移只在首次启动跑一次，
-    /// 已经迁过的机器不会再来一遍。所以这一步每次启动都执行，命中才写盘，幂等。
+    /// 已经迁过的机器不会再来一遍。
+    /// </remarks>
+    /// <remarks>
+    /// 全树扫描只在没有完成标记时做一次：Host 进程每次查询都会启动并调用这里，
+    /// 常驻的 <c>AllDirectories</c> 枚举是纯浪费。扫描成功才写标记，失败留待下次重试。
+    /// ponytail: 标记的上限是把旧机器的数据目录整份拷回来时不会自动重扫，删掉标记即可。
     /// </remarks>
     public static void RepairStoredConnectionPaths(string? roamingRoot, string? localRoot)
     {
@@ -93,9 +101,10 @@ public static class AppDataMigration
         }
 
         var home = Path.Combine(roamingRoot, NewFolderName);
+        var marker = Path.Combine(home, RepairMarkerFileName);
         try
         {
-            if (!Directory.Exists(home))
+            if (!Directory.Exists(home) || File.Exists(marker))
             {
                 return;
             }
@@ -106,6 +115,8 @@ public static class AppDataMigration
             {
                 RepairConnectionFile(path, roamingRoot, localRoot);
             }
+
+            File.WriteAllText(marker, DateTime.UtcNow.ToString("O"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

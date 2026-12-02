@@ -352,14 +352,14 @@ public sealed class ArchitectureTests
     }
 
     /// <summary>
-    /// 库层的普通 <c>await</c> 必须带 <c>ConfigureAwait(false)</c>。
+    /// 库层的 <c>await</c> 必须带 <c>ConfigureAwait(false)</c>；<c>await foreach</c> 的集合表达式同理。
     /// </summary>
     /// <remarks>
     /// 为什么不直接开 <c>CA2007</c>（试过，全仓 296 条命中）：它连
     /// <c>await using var x = …</c> 也要求配，而配完 <c>x</c> 的类型会变成
     /// <c>ConfiguredAsyncDisposable</c>，就再也不能当 Stream / DbConnection 用 ——
     /// 这类写法在 EFCore 驱动里就有 39 处，唯一修法是改写成 try/finally，可读性代价大于收益。
-    /// 所以 CA2007 整体 NoWarn，只守「普通 await」这一面。
+    /// 所以 CA2007 整体 NoWarn，只守「普通 await 与 await foreach」这一面。
     /// <para>
     /// UI 工程（WPF / Avalonia / 各自的服务层 / 宿主 App）**故意不在此列**：那些 await 之后的
     /// 代码要回 UI 线程碰控件，配 <c>ConfigureAwait(false)</c> 反而会把线程切换丢掉。
@@ -389,10 +389,11 @@ public sealed class ArchitectureTests
             "src/LinqCode.Platform.Windows",
         ];
 
-        // await using / await foreach 是另一种语法形态（不是 AwaitExpression），先排除：
-        // 对它们配 ConfigureAwait 会改类型，理由见方法注释。
+        // await using 是另一种语法形态（不是 AwaitExpression），配 ConfigureAwait 会得到
+        // ConfiguredAsyncDisposable，变量就不能再当 DbConnection/Stream 用了，见方法注释，排除。
+        // await foreach 不排除：集合表达式上加 .ConfigureAwait(false) 是标准写法且不影响类型。
         var awaitPattern = new Regex(
-            @"(?<![\w.])await\s+(?!using\b|foreach\b)",
+            @"(?<![\w.])await\s+(?!using\b)",
             RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         var offenders = new List<string>();

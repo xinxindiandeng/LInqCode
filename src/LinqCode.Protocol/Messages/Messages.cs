@@ -6,7 +6,8 @@ namespace LinqCode.Protocol.Messages;
 public sealed record HelloRequest(
     int ProtocolVersion,
     string HostVersion,
-    IReadOnlyList<string> Capabilities);
+    IReadOnlyList<string> Capabilities,
+    string? Token = null);
 
 public sealed record HelloResponse(
     int ProtocolVersion,

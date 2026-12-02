@@ -29,7 +29,7 @@ public static class Program
         var pipeName = ReadPipeName(args);
         if (pipeName is null)
         {
-            await Console.Error.WriteLineAsync("用法：LinqCode.Host --pipe <pipeName> | --inspect | --debug-run <request.json>").ConfigureAwait(false);
+            await Console.Error.WriteLineAsync("用法：LinqCode.Host --pipe <pipeName> --token <token> | --inspect | --debug-run <request.json>").ConfigureAwait(false);
             return 2;
         }
 
@@ -59,7 +59,7 @@ public static class Program
             PipeDirection.InOut,
             maxNumberOfServerInstances: 1,
             PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous);
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
         using var connectTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         try
@@ -75,7 +75,8 @@ public static class Program
         var hostRpc = new HostRpc(
             loggerFactory.CreateLogger<HostRpc>(),
             EfCoreDrivers.CreateConnectionFactory(),
-            ReadOption(args, "--compile-root"));
+            ReadOption(args, "--compile-root"),
+            ReadOption(args, "--token"));
         using var rpc = RpcConnection.CreateRpc(server, hostRpc);
         hostRpc.Attach(rpc);
         rpc.StartListening();
