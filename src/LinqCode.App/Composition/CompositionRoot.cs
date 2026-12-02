@@ -123,6 +123,9 @@ public static class CompositionRoot
                     MaxDepth = current.Results.MaxDepth,
                     MaxStringLength = current.Results.MaxStringLength,
                     MaxRows = current.Results.MaxRows,
+                    // 结果区按 HTML / Grid 渲染：对象 Dump 的纯文本与 SQL 结果集的 HTML 都是白算的。
+                    EmitPlainText = false,
+                    EmitGridHtml = false,
                 },
                 sp.GetRequiredService<IQueryConnectionFactory>(),
                 sp.GetRequiredService<IErrorReporter>());

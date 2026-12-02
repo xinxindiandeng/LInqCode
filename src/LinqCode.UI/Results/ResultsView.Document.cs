@@ -175,74 +175,7 @@ public partial class ResultsView
         // 不必再从 HTML 结构里猜「这个表格属于第几次输出」。
         for (var blockIndex = 0; blockIndex < chunks.Count; blockIndex++)
         {
-            var chunk = chunks[blockIndex];
-            var blockStart = builder.Length;
-            switch (chunk.Kind)
-            {
-                case ResultPayloadKind.Html:
-                    // 信任边界：Html 块来自用户自己的查询（Dump().ToHtmlString() 等），与脚本同属完全信任。
-                    // 原样注入 + WebView 启用脚本 + 结果目录映射是有意设计，不是安全沙箱。
-                    // 外部来源或 AI 生成的 HTML 不得走这条路，必须先按不可信内容净化。
-                    builder.Append(
-                        nestedHtml is not null && nestedHtml.TryGetValue(chunk, out var nested)
-                            ? nested
-                            : ResultNesting.Apply(chunk.Html, nestingLevel));
-                    break;
-                case ResultPayloadKind.Text:
-                    builder.Append("<pre class=\"lp-console\">")
-                        .Append(WebUtility.HtmlEncode(chunk.Text ?? string.Empty))
-                        .Append("</pre>");
-                    break;
-                case ResultPayloadKind.Grid when chunk.Grid is not null:
-                    AppendGridHtml(builder, chunk);
-                    break;
-                case ResultPayloadKind.Chart when chunk.Chart is not null:
-                {
-                    var chartIndex = chartStates.Count;
-                    var chartState = initialStates is not null && chartIndex < initialStates.Count
-                        ? initialStates[chartIndex]
-                        : ChartViewState.Default;
-                    chartStates.Add(chartState);
-                    AppendChartHtml(builder, chunk, chartIndex, chartState, dark);
-                    break;
-                }
-                case ResultPayloadKind.Error:
-                    builder.Append("<div class=\"lp-exception\"><div class=\"lp-ex-type\">")
-                        .Append(WebUtility.HtmlEncode(chunk.Error?.ExceptionType ?? "Error"))
-                        .Append("</div><div>")
-                        .Append(WebUtility.HtmlEncode(chunk.Error?.Message ?? chunk.Text ?? string.Empty))
-                        .Append("</div>");
-                    var reportId = chunk.Error?.ReportId;
-                    if (!string.IsNullOrEmpty(reportId))
-                    {
-                        var localizer = LocalizationHub.Current;
-                        var reportText = localizer?.Format("Results.ReportId", reportId)
-                            ?? "Report ID: " + reportId;
-                        builder.Append("<div class=\"lp-error-report\">")
-                            .Append(WebUtility.HtmlEncode(reportText))
-                            .Append("</div>");
-                    }
-
-                    if (!string.IsNullOrEmpty(chunk.Error?.Details))
-                    {
-                        builder.Append("<pre>").Append(WebUtility.HtmlEncode(chunk.Error.Details)).Append("</pre>");
-                    }
-
-                    builder.Append("</div>");
-                    break;
-                default:
-                    builder.Append("<pre class=\"lp-console\">")
-                        .Append(WebUtility.HtmlEncode(chunk.Text ?? string.Empty))
-                        .Append("</pre>");
-                    break;
-            }
-
-            // 块本身可能什么都没写（例如空的 Html 块），此时不必留一个空锚点。
-            if (builder.Length > blockStart)
-            {
-                builder.Insert(blockStart, $"<div class=\"lp-block\" data-lp-index=\"{blockIndex}\">");
-                builder.Append("</div>");
-            }
+            AppendChunkHtml(builder, chunks[blockIndex], blockIndex, chartStates, dark, nestingLevel, nestedHtml, initialStates);
         }
 
         builder.Append("</div>")
@@ -252,4 +185,89 @@ public partial class ResultsView
         return builder.ToString();
     }
 
+    /// <summary>
+    /// 把一个结果块渲染成 HTML（含 <c>lp-block</c> 定位外壳）。
+    /// </summary>
+    /// <remarks>
+    /// 整页重建与流式增量追加共用这一段：两条路径各写一遍，迟早出现「追加出来的块与重建出来的不一样」。
+    /// <paramref name="chartStates"/> 只增不清：整页重建由调用方先清空，追加则接着已渲染的图表编号往后排。
+    /// </remarks>
+    internal static void AppendChunkHtml(
+        StringBuilder builder,
+        ResultChunk chunk,
+        int blockIndex,
+        IList<ChartViewState> chartStates,
+        bool dark,
+        int nestingLevel,
+        IReadOnlyDictionary<ResultChunk, string>? nestedHtml,
+        IReadOnlyList<ChartViewState>? initialStates = null)
+    {
+        var blockStart = builder.Length;
+        switch (chunk.Kind)
+        {
+            case ResultPayloadKind.Html:
+                // 信任边界：Html 块来自用户自己的查询（Dump().ToHtmlString() 等），与脚本同属完全信任。
+                // 原样注入 + WebView 启用脚本 + 结果目录映射是有意设计，不是安全沙箱。
+                // 外部来源或 AI 生成的 HTML 不得走这条路，必须先按不可信内容净化。
+                builder.Append(
+                    nestedHtml is not null && nestedHtml.TryGetValue(chunk, out var nested)
+                        ? nested
+                        : ResultNesting.Apply(chunk.Html, nestingLevel));
+                break;
+            case ResultPayloadKind.Text:
+                builder.Append("<pre class=\"lp-console\">")
+                    .Append(WebUtility.HtmlEncode(chunk.Text ?? string.Empty))
+                    .Append("</pre>");
+                break;
+            case ResultPayloadKind.Grid when chunk.Grid is not null:
+                AppendGridHtml(builder, chunk);
+                break;
+            case ResultPayloadKind.Chart when chunk.Chart is not null:
+            {
+                var chartIndex = chartStates.Count;
+                var chartState = initialStates is not null && chartIndex < initialStates.Count
+                    ? initialStates[chartIndex]
+                    : ChartViewState.Default;
+                chartStates.Add(chartState);
+                AppendChartHtml(builder, chunk, chartIndex, chartState, dark);
+                break;
+            }
+            case ResultPayloadKind.Error:
+                builder.Append("<div class=\"lp-exception\"><div class=\"lp-ex-type\">")
+                    .Append(WebUtility.HtmlEncode(chunk.Error?.ExceptionType ?? "Error"))
+                    .Append("</div><div>")
+                    .Append(WebUtility.HtmlEncode(chunk.Error?.Message ?? chunk.Text ?? string.Empty))
+                    .Append("</div>");
+                var reportId = chunk.Error?.ReportId;
+                if (!string.IsNullOrEmpty(reportId))
+                {
+                    var localizer = LocalizationHub.Current;
+                    var reportText = localizer?.Format("Results.ReportId", reportId)
+                        ?? "Report ID: " + reportId;
+                    builder.Append("<div class=\"lp-error-report\">")
+                        .Append(WebUtility.HtmlEncode(reportText))
+                        .Append("</div>");
+                }
+
+                if (!string.IsNullOrEmpty(chunk.Error?.Details))
+                {
+                    builder.Append("<pre>").Append(WebUtility.HtmlEncode(chunk.Error.Details)).Append("</pre>");
+                }
+
+                builder.Append("</div>");
+                break;
+            default:
+                builder.Append("<pre class=\"lp-console\">")
+                    .Append(WebUtility.HtmlEncode(chunk.Text ?? string.Empty))
+                    .Append("</pre>");
+                break;
+        }
+
+        // 块本身可能什么都没写（例如空的 Html 块），此时不必留一个空锚点。
+        if (builder.Length > blockStart)
+        {
+            builder.Insert(blockStart, $"<div class=\"lp-block\" data-lp-index=\"{blockIndex}\">");
+            builder.Append("</div>");
+        }
+    }
 }

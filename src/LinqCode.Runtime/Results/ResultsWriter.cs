@@ -77,12 +77,14 @@ public sealed class ResultsWriter
             html = "<div class=\"lp-title\">" + System.Net.WebUtility.HtmlEncode(title) + "</div>" + html;
         }
 
+        // 图形界面不需要纯文本时跳过第二遍格式化（大对象的文本展开与 HTML 同量级）。
+        var text = options.EmitPlainText ? _text.Format(node, options) : null;
         Emit(new ResultChunk(
             QueryId,
             Interlocked.Increment(ref _sequence),
             ResultPayloadKind.Html,
             title,
-            _text.Format(node, options),
+            text,
             html,
             null,
             DateTimeOffset.Now,

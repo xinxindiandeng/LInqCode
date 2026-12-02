@@ -54,6 +54,29 @@ public sealed class SqlExecutionTests : IDisposable
     }
 
     [Fact]
+    public async Task GraphicalFormatSkipsTextAndHtmlCopies()
+    {
+        var sink = new CollectingSink();
+        var runner = new SqlQueryRunner(
+            new SqliteFactory(),
+            new FormatOptions { EmitPlainText = false, EmitGridHtml = false });
+
+        var summary = await runner.ExecuteAsync(
+            "sql",
+            "select Id, Name from People order by Id",
+            Connection(),
+            sink,
+            CancellationToken.None);
+
+        Assert.Equal(QueryStatus.Completed, summary.Status);
+        var chunk = Assert.Single(sink.Chunks, c => c.Kind == ResultPayloadKind.Grid);
+        // 图形界面只用 Grid 渲染，另外两份副本不该白算。
+        Assert.NotNull(chunk.Grid);
+        Assert.Null(chunk.Text);
+        Assert.Null(chunk.Html);
+    }
+
+    [Fact]
     public async Task MultipleResultSetsProduceOneGridPerSet()
     {
         var sink = new CollectingSink();

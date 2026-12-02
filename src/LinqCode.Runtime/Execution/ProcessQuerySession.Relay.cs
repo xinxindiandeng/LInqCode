@@ -42,6 +42,16 @@ public sealed partial class ProcessQuerySession : IQuerySession
         public Task WriteAsync(ResultChunk chunk, CancellationToken cancellationToken) =>
             _sink?.WriteAsync(chunk, cancellationToken) ?? Task.CompletedTask;
 
+        /// <summary>宿主攒好的一批结果：整批转给界面 sink，由 sink 决定怎么合并开销。</summary>
+        /// <remarks>
+        /// 这里必须显式实现（而不是用接口默认实现）：宿主经 RPC 调用的是本类的公开方法，
+        /// 默认接口方法不在类的反射方法表里，会被当成「远程方法不存在」。
+        /// 必须转给 <see cref="IResultSink.WriteBatchAsync"/> 而不是逐块 WriteAsync ——
+        /// 界面 sink 的批量实现（一次 Dispatcher 投递）才真正省掉每块一次线程唤醒。
+        /// </remarks>
+        public Task WriteBatchAsync(IReadOnlyList<ResultChunk> chunks, CancellationToken cancellationToken) =>
+            _sink?.WriteBatchAsync(chunks, cancellationToken) ?? Task.CompletedTask;
+
         public Task WriteStatusAsync(QueryStatusInfo status, CancellationToken cancellationToken) =>
             _sink?.WriteStatusAsync(status, cancellationToken) ?? Task.CompletedTask;
 

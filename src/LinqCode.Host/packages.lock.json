@@ -390,7 +390,7 @@
       "linqcode.abstractions": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Core": "[0.1.1, )",
+          "LinqCode.Core": "[0.1.2, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, 10.0.15]",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, 10.0.15]"
         }
@@ -401,14 +401,14 @@
       "linqcode.diagnostics": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Abstractions": "[0.1.1, )",
+          "LinqCode.Abstractions": "[0.1.2, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, 10.0.15]"
         }
       },
       "linqcode.drivers.efcore": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Extensibility": "[0.1.1, )",
+          "LinqCode.Extensibility": "[0.1.2, )",
           "Microsoft.Data.SqlClient": "[7.1.2, 7.1.2]",
           "Microsoft.Data.Sqlite": "[10.0.15, 10.0.15]",
           "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.15, 10.0.15]",
@@ -418,8 +418,8 @@
       "linqcode.extensibility": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Abstractions": "[0.1.1, )",
-          "LinqCode.Core": "[0.1.1, )"
+          "LinqCode.Abstractions": "[0.1.2, )",
+          "LinqCode.Core": "[0.1.2, )"
         }
       },
       "linqcode.localization": {
@@ -428,8 +428,8 @@
       "linqcode.protocol": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Abstractions": "[0.1.1, )",
-          "LinqCode.Core": "[0.1.1, )",
+          "LinqCode.Abstractions": "[0.1.2, )",
+          "LinqCode.Core": "[0.1.2, )",
           "StreamJsonRpc": "[2.26.150, 2.26.150]"
         }
       },
@@ -437,10 +437,10 @@
         "type": "Project",
         "dependencies": {
           "ICSharpCode.Decompiler": "[9.1.0.7988, 9.1.0.7988]",
-          "LinqCode.Abstractions": "[0.1.1, )",
-          "LinqCode.Core": "[0.1.1, )",
-          "LinqCode.Diagnostics": "[0.1.1, )",
-          "LinqCode.Protocol": "[0.1.1, )",
+          "LinqCode.Abstractions": "[0.1.2, )",
+          "LinqCode.Core": "[0.1.2, )",
+          "LinqCode.Diagnostics": "[0.1.2, )",
+          "LinqCode.Protocol": "[0.1.2, )",
           "Microsoft.CodeAnalysis.CSharp.Workspaces": "[4.14.0, 4.14.0]",
           "Mono.Cecil": "[0.11.6, 0.11.6]"
         }

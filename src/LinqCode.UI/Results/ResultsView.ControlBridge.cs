@@ -87,9 +87,14 @@ public partial class ResultsView
             api.postMessage({ kind: 'control', id, ev: 'submit', text: f.value });
           }, true);
 
+          // 已公告过的控件 id：增量追加会再调一次 announce，重复公告会让脚本把用户的输入重置回初值。
+          const announced = new Set();
           const announce = () => {
             for (const el of document.querySelectorAll('[data-lp-ctl]')) {
-              api.postMessage({ kind: 'control', id: el.dataset.lpCtl, ev: 'ready' });
+              const id = el.dataset.lpCtl;
+              if (announced.has(id)) continue;
+              announced.add(id);
+              api.postMessage({ kind: 'control', id, ev: 'ready' });
             }
           };
           if (document.readyState === 'loading') {
@@ -97,6 +102,14 @@ public partial class ResultsView
           } else {
             announce();
           }
+          // 流式追加的入口：新块直接插到结果容器末尾，不重新导航（滚动位置与展开的图表都保留）。
+          window.lpAppendResults = html => {
+            const root = document.querySelector('.linqcode-results');
+            if (!root) return false;
+            root.insertAdjacentHTML('beforeend', html);
+            return true;
+          };
+          window.lpAnnounceControls = announce;
 
           window.lpMarkDead = id => {
             const el = document.getElementById(id);

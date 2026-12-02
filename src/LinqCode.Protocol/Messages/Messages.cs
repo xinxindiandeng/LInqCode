@@ -36,7 +36,10 @@ public sealed record ExecuteQueryRequest(
     int MaxRows = 10000,
     int MaxChunks = 100_000,
     bool ToGrid = false,
-    bool GenerateHeadings = false);
+    bool GenerateHeadings = false,
+    // 默认 true：缺字段的旧客户端仍拿到纯文本（协议向前兼容）。
+    // 图形界面只渲染 HTML，显式传 false 可省掉每个 Dump 的第二遍纯文本格式化与约一倍载荷。
+    bool NeedsPlainText = true);
 
 public sealed record ExecuteQueryResponse(
     bool Success,

@@ -85,6 +85,10 @@ public sealed class SqlQueryRunner
                 var result = await ReadResultSetAsync(reader, _formatOptions.MaxRows, cancellationToken)
                     .ConfigureAwait(false);
                 var grid = new GridPayload(result.Columns, result.Rows, result.Truncated ? null : result.Rows.Count);
+                // 图形界面直接用 Grid 载荷渲染：文本与 HTML 两遍全表编码只是白算。
+                // 总开关为 false 时不生成对应副本；CLI 与 --html 导出仍走默认的 true。
+                var text = _formatOptions.EmitPlainText ? BuildText(result) : null;
+                var html = _formatOptions.EmitGridHtml ? BuildHtml(result) : null;
                 await WriteChunkAsync(
                         sink,
                         new ResultChunk(
@@ -92,8 +96,8 @@ public sealed class SqlQueryRunner
                             ++sequence,
                             ResultPayloadKind.Grid,
                             title,
-                            BuildText(result),
-                            BuildHtml(result),
+                            text,
+                            html,
                             null,
                             DateTimeOffset.Now,
                             grid))

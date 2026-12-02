@@ -66,23 +66,44 @@ internal sealed class RunResultSink : IResultSink
 
     Task IResultSink.WriteAsync(ResultChunk chunk, CancellationToken cancellationToken)
     {
+        _host.Post(() => Apply(chunk));
+        return Task.CompletedTask;
+    }
+
+    /// <summary>宿主攒好的一批结果：一次投递到界面线程，不再每块唤醒一次 Dispatcher。</summary>
+    Task IResultSink.WriteBatchAsync(IReadOnlyList<ResultChunk> chunks, CancellationToken cancellationToken)
+    {
+        if (chunks.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
         _host.Post(() =>
         {
-            var tab = _host.FindTab(chunk.QueryId) ?? _tab;
-            if (tab is null)
+            foreach (var chunk in chunks)
             {
-                return;
+                Apply(chunk);
             }
-
-            if (chunk.Kind == ResultPayloadKind.Sql)
-            {
-                tab.SetExecutedSql(chunk.Text ?? string.Empty);
-                return;
-            }
-
-            tab.AddChunk(chunk);
         });
         return Task.CompletedTask;
+    }
+
+    /// <summary>把一块结果落到对应页签（界面线程执行）。</summary>
+    private void Apply(ResultChunk chunk)
+    {
+        var tab = _host.FindTab(chunk.QueryId) ?? _tab;
+        if (tab is null)
+        {
+            return;
+        }
+
+        if (chunk.Kind == ResultPayloadKind.Sql)
+        {
+            tab.SetExecutedSql(chunk.Text ?? string.Empty);
+            return;
+        }
+
+        tab.AddChunk(chunk);
     }
 
     Task IResultSink.WriteStatusAsync(QueryStatusInfo status, CancellationToken cancellationToken)

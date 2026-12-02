@@ -19,24 +19,25 @@ namespace LinqCode.UI.Results;
 public partial class ResultsView
 {
     /// <summary>超过 WebView2 的 2 MB 限制时写到本地目录，通过虚拟主机导航。</summary>
-    private void NavigateToHtml(string html, long byteCount)
+    /// <returns>导航是否真的发起了；false 表示页面不可用，调用方不能把它当成可追加的底稿。</returns>
+    private bool NavigateToHtml(string html, long byteCount)
     {
         var core = WebView.CoreWebView2;
         if (core is null)
         {
-            return;
+            return false;
         }
 
         if (html.Length <= 1_000_000 && byteCount <= NavigateToStringLimit)
         {
             WebView.NavigateToString(html);
-            return;
+            return true;
         }
 
         if (!_resultsHostMapped)
         {
             WebView.NavigateToString(BuildSizeLimitPage());
-            return;
+            return false;
         }
 
         try
@@ -49,10 +50,12 @@ public partial class ResultsView
             _currentHtmlFile = path;
             core.Navigate($"https://{ResultsHostName}/{Path.GetFileName(path)}");
             CleanupResultFiles(path, previous);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             WebView.NavigateToString(BuildSizeLimitPage(ex.Message));
+            return false;
         }
     }
 

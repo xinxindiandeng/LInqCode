@@ -117,7 +117,9 @@ public sealed partial class ProcessQuerySession : IQuerySession
                 // 展示开关是会话级的运行期状态，放在每次运行新建的请求里带过去；
                 // 会话被缓存，_formatOptions 拿不到菜单里最新的勾选值。
                 ResultDisplayOptions.ToGrid,
-                ResultDisplayOptions.GenerateHeadings);
+                ResultDisplayOptions.GenerateHeadings,
+                // 图形界面只按 Html 渲染对象 Dump；纯文本留空可省掉宿主侧第二遍格式化。
+                NeedsPlainText: false);
 
             var response = await _host!.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
             var summary = new QueryExecutionSummary(

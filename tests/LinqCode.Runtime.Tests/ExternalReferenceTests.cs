@@ -66,7 +66,8 @@ public sealed class ExternalReferenceTests
             var summary = await session.ExecuteAsync("external-host", query, sink, CancellationToken.None);
 
             Assert.Equal(QueryStatus.Completed, summary.Status);
-            Assert.Contains(sink.Chunks, chunk => chunk.Text?.Contains("external-ok", StringComparison.Ordinal) == true);
+            // 图形界面的进程会话不再生成纯文本，表达式结果只看 Html。
+            Assert.Contains(sink.Chunks, chunk => (chunk.Text ?? chunk.Html)?.Contains("external-ok", StringComparison.Ordinal) == true);
         }
         finally
         {

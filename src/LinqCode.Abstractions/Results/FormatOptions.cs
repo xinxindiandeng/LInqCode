@@ -24,6 +24,24 @@ public sealed record FormatOptions
     /// <summary>单次查询最多产生的输出块数；超出后只发一条截断提示。</summary>
     public int MaxChunks { get; init; } = 100_000;
 
+    /// <summary>
+    /// 是否为对象 Dump 额外生成一份纯文本（<see cref="ResultChunk.Text"/>）。
+    /// </summary>
+    /// <remarks>
+    /// 图形界面只按 HTML 渲染，纯文本只有剪贴板/WebView 降级才用得到；关掉可省掉
+    /// 每个 Dump 的第二遍格式化，并把跨进程载荷减半。CLI 与调试输出仍然需要，默认开启。
+    /// </remarks>
+    public bool EmitPlainText { get; init; } = true;
+
+    /// <summary>
+    /// 是否为 SQL 结果集额外生成一份 HTML 表格（<see cref="ResultChunk.Html"/>）。
+    /// </summary>
+    /// <remarks>
+    /// 图形界面的 Grid 块直接用 <see cref="ResultChunk.Grid"/> 渲染，HTML 只有 CLI 的
+    /// <c>--html</c> 导出才消费；关掉可省掉每个结果集一遍全表编码。CLI 默认开启。
+    /// </remarks>
+    public bool EmitGridHtml { get; init; } = true;
+
     public static FormatOptions Default { get; } = new();
 }
 

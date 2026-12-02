@@ -81,6 +81,26 @@ public partial class ResultsView : UserControl, LinqCode.Abstractions.Results.IC
     private readonly List<ChartViewState> _chartStates = [];
     private DateTime _lastLargeRender;
     private bool _renderPending;
+
+    /// <summary>增量渲染：上一次真正导航的整页文档由哪些块组成（按引用比）。</summary>
+    /// <remarks>
+    /// 流式输出时每 60ms 全量重建整页 HTML + 写盘 + 重新导航，大结果上是 O(n²)
+    /// 的重复劳动。首屏渲染完之后，新增的块只要通过脚本追加进 DOM 就够；
+    /// 这张表就是「页面上已经有什么」的账本。空数组表示还没有可追加的页面。
+    /// </remarks>
+    private IReadOnlyList<ResultChunk> _renderedChunks = Array.Empty<ResultChunk>();
+
+    /// <summary>上一次导航是否真的落到了页面（false 时不能追加，必须重来一次整页）。</summary>
+    private bool _renderedDocument;
+
+    /// <summary>渲染时的主题与折叠层级：变了就得整页重建（追加无法改已有块）。</summary>
+    private bool _renderedDark;
+    private int _renderedNesting = ResultNesting.ShowAll;
+
+    /// <summary>追加脚本执行中：期间的刷新只置 pending，避免两次追加交叉写 DOM。</summary>
+    private bool _appendBusy;
+    private bool _appendPending;
+
     private string _activeTab = "results";
     private QueryTabViewModel? _viewModel;
     private CancellationTokenSource? _inspectionCts;

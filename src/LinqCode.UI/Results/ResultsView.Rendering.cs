@@ -37,6 +37,10 @@ public partial class ResultsView
         // 换了一批结果（换标签/重跑）：折叠缓存按块引用索引，旧块的结果在这里必须一起扔掉。
         view._nestingCache.Clear();
 
+        // 页面底稿也作废：新一批块与上一次渲染的内容没有可比性，只能整页重来。
+        view._renderedChunks = Array.Empty<ResultChunk>();
+        view._renderedDocument = false;
+
         view.Rebuild();
     }
 
@@ -200,6 +204,13 @@ public partial class ResultsView
 
     private void Rebuild()
     {
+        // 追加脚本还没跑完：等它收尾时会再排一次，两次追加交叉写 DOM 会丢块。
+        if (_appendBusy)
+        {
+            _appendPending = true;
+            return;
+        }
+
         var chunks = CurrentChunks();
 
         // 结果页真正有输出时才初始化 WebView2；空启动不再付这份开销。
@@ -250,6 +261,25 @@ public partial class ResultsView
             return;
         }
 
+        // 页面上已经是同一批块：不必再导航一次（运行状态徽标已在上面更新）。
+        if (SamePage(chunks))
+        {
+            return;
+        }
+
+        // 首屏之后只追加新增块：整页重建、写盘、重新导航的代价随块数二次增长。
+        if (CanAppend(
+                _renderedChunks,
+                chunks,
+                _renderedDocument,
+                _renderedDark == ThemeManager.IsDark,
+                _renderedNesting == NestingLevel,
+                out _))
+        {
+            _ = AppendChunksAsync(chunks);
+            return;
+        }
+
         if (IsRunning && _lastHtmlBytes > NavigateToStringLimit)
         {
             var elapsed = DateTime.UtcNow - _lastLargeRender;
@@ -268,7 +298,154 @@ public partial class ResultsView
             _lastLargeRender = DateTime.UtcNow;
         }
 
-        NavigateToHtml(html, _lastHtmlBytes);
+        _renderedDocument = NavigateToHtml(html, _lastHtmlBytes);
+        _renderedChunks = _renderedDocument ? chunks.ToArray() : Array.Empty<ResultChunk>();
+        _renderedDark = ThemeManager.IsDark;
+        _renderedNesting = NestingLevel;
+    }
+
+    /// <summary>页面上已经是 <paramref name="chunks"/> 这一批块（含主题与折叠层级）。</summary>
+    private bool SamePage(IReadOnlyList<ResultChunk> chunks)
+    {
+        if (!_renderedDocument
+            || chunks.Count == 0
+            || chunks.Count != _renderedChunks.Count
+            || _renderedDark != ThemeManager.IsDark
+            || _renderedNesting != NestingLevel)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < chunks.Count; i++)
+        {
+            if (!ReferenceEquals(chunks[i], _renderedChunks[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// 页面上的前 N 块与本次完全一致时，只把新增的块追加进 DOM。
+    /// </summary>
+    /// <remarks>
+    /// 比较必须按<b>引用</b>：<see cref="ResultChunk"/> 是 record，值相等会把整串 HTML 哈希一遍。
+    /// 新块带 <see cref="ResultChunk.Slot"/> 表示要替换页面上的占位块，追加做不到，只能整页重建。
+    /// </remarks>
+    internal static bool CanAppend(
+        IReadOnlyList<ResultChunk> rendered,
+        IReadOnlyList<ResultChunk> current,
+        bool documentMode,
+        bool themeMatches,
+        bool nestingMatches,
+        out int appended)
+    {
+        appended = 0;
+        if (!documentMode || !themeMatches || !nestingMatches)
+        {
+            return false;
+        }
+
+        // 空页面（占位符「正在运行/暂无结果」）没有可追加的底稿，首块也得整页渲染一次。
+        if (rendered.Count == 0 || current.Count <= rendered.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < rendered.Count; i++)
+        {
+            if (!ReferenceEquals(rendered[i], current[i]))
+            {
+                return false;
+            }
+        }
+
+        for (var i = rendered.Count; i < current.Count; i++)
+        {
+            if (!string.IsNullOrEmpty(current[i].Slot))
+            {
+                return false;
+            }
+        }
+
+        appended = current.Count - rendered.Count;
+        return true;
+    }
+
+    /// <summary>把新增块拼成一段 HTML（与整页重建共用 <see cref="AppendChunkHtml"/>）。</summary>
+    private string BuildAppendedHtml(IReadOnlyList<ResultChunk> chunks, int start)
+    {
+        EnsureNestingCache(chunks);
+
+        var builder = new StringBuilder(1024);
+        for (var i = start; i < chunks.Count; i++)
+        {
+            AppendChunkHtml(builder, chunks[i], i, _chartStates, ThemeManager.IsDark, NestingLevel, _nestingCache);
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>把新增块插入当前页面，不重新导航（滚动位置、已展开的图表都保留）。</summary>
+    private async Task AppendChunksAsync(IReadOnlyList<ResultChunk> chunks)
+    {
+        _appendBusy = true;
+        var failed = false;
+        var start = _renderedChunks.Count;
+        var snapshot = chunks.ToArray();
+        try
+        {
+            var core = WebView.CoreWebView2;
+            if (core is null)
+            {
+                failed = true;
+                return;
+            }
+
+            var html = BuildAppendedHtml(snapshot, start);
+            var result = await core.ExecuteScriptAsync(
+                $"window.lpAppendResults && window.lpAppendResults({JsonSerializer.Serialize(html)});").ConfigureAwait(true);
+
+            // 返回 false/null：页面已换掉（导航中）或没有结果容器，追加没落地。
+            if (result is "false" or "null")
+            {
+                failed = true;
+                return;
+            }
+
+            // 新控件需要补一次 ready 公告（整页版只在 DOMContentLoaded 时发一次）。
+            await core.ExecuteScriptAsync("window.lpAnnounceControls && window.lpAnnounceControls();").ConfigureAwait(true);
+
+            _renderedChunks = snapshot;
+            _lastHtmlBytes += Encoding.UTF8.GetByteCount(html);
+            if (AutoScrollToEnd)
+            {
+                await core.ExecuteScriptAsync(ResultScroll.ScrollToEndScript).ConfigureAwait(true);
+            }
+        }
+        catch (Exception ex)
+        {
+            // 追加失败不是致命的：退回整页重建一定能画出正确结果。
+            Debug.WriteLine($"结果增量追加失败：{ex}");
+            failed = true;
+        }
+        finally
+        {
+            _appendBusy = false;
+            if (failed)
+            {
+                _renderedDocument = false;
+                _renderedChunks = Array.Empty<ResultChunk>();
+            }
+
+            if (_appendPending || failed)
+            {
+                _appendPending = false;
+                Rebuild();
+            }
+        }
     }
 
 }

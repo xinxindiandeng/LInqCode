@@ -153,6 +153,9 @@ public static partial class ArcComposition
                 MaxDepth = options.MaxDepth,
                 MaxRows = options.MaxRows,
                 MaxStringLength = options.MaxStringLength,
+                // 结果区按 HTML / Grid 渲染：对象 Dump 的纯文本与 SQL 结果集的 HTML 都是白算的。
+                EmitPlainText = false,
+                EmitGridHtml = false,
             },
             connectionFactory));
 

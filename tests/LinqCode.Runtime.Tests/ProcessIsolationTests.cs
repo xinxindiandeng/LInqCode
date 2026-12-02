@@ -75,7 +75,8 @@ public sealed class ProcessIsolationTests
             CancellationToken.None);
 
         Assert.Equal(QueryStatus.Completed, recovered.Status);
-        Assert.Contains(recoveredSink.Chunks, chunk => chunk.Text?.Contains("recovered-ok", StringComparison.Ordinal) == true);
+        // 图形界面的进程会话不再生成纯文本，表达式结果只看 Html。
+        Assert.Contains(recoveredSink.Chunks, chunk => (chunk.Text ?? chunk.Html)?.Contains("recovered-ok", StringComparison.Ordinal) == true);
     }
 
     private static async Task<CompiledQuery> CompileAsync(RoslynQueryCompiler compiler, string code)
