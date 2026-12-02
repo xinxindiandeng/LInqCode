@@ -30,7 +30,33 @@ public partial class ResultsView
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         }
 
+        // WebView2 可能在首次 Loaded 之前就已初始化：这里补挂，避免卸载后重载时事件断掉。
+        AttachWebViewEvents(true);
         Rebuild();
+    }
+
+    /// <summary>
+    /// WebView2 事件只在「视图已加载」期间挂着；卸载时撤掉，否则控件被释放后
+    /// 仍持有本视图（结果区是页签级控件，反复开关会累积订阅）。
+    /// </summary>
+    private void AttachWebViewEvents(bool attach)
+    {
+        if (WebView.CoreWebView2 is null || _webViewEventsAttached == attach)
+        {
+            return;
+        }
+
+        _webViewEventsAttached = attach;
+        if (attach)
+        {
+            WebView.CoreWebView2.NavigationCompleted += OnWebViewNavigationCompleted;
+            WebView.CoreWebView2.WebMessageReceived += OnWebViewMessageReceived;
+        }
+        else
+        {
+            WebView.CoreWebView2.NavigationCompleted -= OnWebViewNavigationCompleted;
+            WebView.CoreWebView2.WebMessageReceived -= OnWebViewMessageReceived;
+        }
     }
 
     /// <summary>WebView2 只在真正需要展示结果时才初始化，避免每次启动都付这笔开销。</summary>
@@ -58,13 +84,13 @@ public partial class ResultsView
             WebView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
             TryMapResultsFolder();
             ApplyWebViewBackground();
-            WebView.CoreWebView2.NavigationCompleted += OnWebViewNavigationCompleted;
-            WebView.CoreWebView2.WebMessageReceived += OnWebViewMessageReceived;
+            AttachWebViewEvents(true);
             _webViewReady = true;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // 没有 WebView2 Runtime 时降级为纯文本，且不再重试。
+            Debug.WriteLine($"WebView2 初始化失败，降级为纯文本：{ex}");
             _webViewFailed = true;
         }
         finally
@@ -160,6 +186,8 @@ public partial class ResultsView
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         }
 
+        // 结果区是页签级控件：卸载时撤掉 WebView2 事件，避免控件释放后仍被事件持有。
+        AttachWebViewEvents(false);
         _inspectionCts?.Cancel();
         _inspectionCts?.Dispose();
         _inspectionCts = null;

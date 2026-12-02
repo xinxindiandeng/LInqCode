@@ -156,6 +156,7 @@ public partial class ResultsView
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
             // 导航中执行脚本会抛，属正常竞争。
+            Debug.WriteLine($"控件标灰失败：{ex}");
         }
     }
 }

@@ -38,6 +38,27 @@ public static class Csv
         builder.Append('"');
     }
 
+    /// <summary>TSV 字段转义：单元格里的制表符/换行换成空格，避免一列被拆成两列。</summary>
+    public static void AppendTsvField(StringBuilder builder, string? value)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        if (string.IsNullOrEmpty(value))
+        {
+            return;
+        }
+
+        if (value.AsSpan().IndexOfAny('\t', '\r', '\n') < 0)
+        {
+            builder.Append(value);
+            return;
+        }
+
+        foreach (var character in value)
+        {
+            builder.Append(character is '\t' or '\r' or '\n' ? ' ' : character);
+        }
+    }
+
     /// <summary>返回一个已转义字段；需要自己拼分隔符时用这个。</summary>
     public static string Field(string? value)
     {

@@ -36,7 +36,7 @@ internal static class GridText
                     builder.Append('\t');
                 }
 
-                AppendSanitized(builder, grid.Columns[index].Header);
+                SharedCsv.AppendTsvField(builder, grid.Columns[index].Header);
             }
 
             builder.AppendLine();
@@ -51,7 +51,7 @@ internal static class GridText
                     builder.Append('\t');
                 }
 
-                AppendSanitized(builder, CellText(row, index));
+                SharedCsv.AppendTsvField(builder, CellText(row, index));
             }
 
             builder.AppendLine();
@@ -106,20 +106,6 @@ internal static class GridText
     /// <summary>取单元格文字；行比列短时按空串处理（截断的结果常有这种行）。</summary>
     public static string CellText(GridRow row, int index) =>
         index < row.Cells.Count ? row.Cells[index].Text : string.Empty;
-
-    private static void AppendSanitized(StringBuilder builder, string value)
-    {
-        if (value.AsSpan().IndexOfAny('\t', '\r', '\n') < 0)
-        {
-            builder.Append(value);
-            return;
-        }
-
-        foreach (var character in value)
-        {
-            builder.Append(character is '\t' or '\r' or '\n' ? ' ' : character);
-        }
-    }
 
     /// <summary>行数文案统一在这里拼，界面与冒烟报告看到的数字才一致。</summary>
     public static string RowsText(int visible, int total) =>

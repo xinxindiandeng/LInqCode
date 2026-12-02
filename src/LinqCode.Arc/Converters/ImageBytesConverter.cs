@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Avalonia.Data.Converters;
 using Avalonia.Media.Imaging;
@@ -29,8 +30,10 @@ public sealed class ImageBytesConverter : IValueConverter
             using var stream = new MemoryStream(data, writable: false);
             return new Bitmap(stream);
         }
-        catch
+        catch (Exception ex)
         {
+            // 坏图只让它自己不显示，不连累整块结果；原因留给调试输出。
+            Debug.WriteLine($"图片结果解码失败：{ex}");
             return null;
         }
     }

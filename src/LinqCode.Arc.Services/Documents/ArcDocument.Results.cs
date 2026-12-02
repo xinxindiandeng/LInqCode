@@ -112,9 +112,10 @@ public partial class ArcDocument
 
                 await PostToUiAsync(() => ApplyChunk(next, items)).ConfigureAwait(false);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // 界面侧应用失败（文档已关闭等）：丢弃本块，泵继续吃后面的。
+                System.Diagnostics.Debug.WriteLine($"结果块应用失败：{ex}");
             }
         }
     }
@@ -155,6 +156,7 @@ public partial class ArcDocument
             if (chunk.Slot is { Length: > 0 } htmlSlot && _slotHtmlIndex.TryGetValue(htmlSlot, out var htmlIndex))
             {
                 // 导出用的 HTML 也要跟着换，否则「保存为 HTML」里还是第一次的内容。
+                _rawHtmlChars += html.Length - RawHtml[htmlIndex].Length;
                 RawHtml[htmlIndex] = html;
             }
             else
@@ -165,7 +167,10 @@ public partial class ArcDocument
                 }
 
                 RawHtml.Add(html);
+                _rawHtmlChars += html.Length;
             }
+
+            TrimRawHtml();
         }
 
         if (chunk.Slot is { Length: > 0 } slot)
@@ -177,6 +182,29 @@ public partial class ArcDocument
         foreach (var item in items)
         {
             Add(item);
+        }
+    }
+
+    /// <summary>原始 HTML 副本超限时丢最旧的：槽位下标跟着整体前移，被裁掉的槽位不再参与替换。</summary>
+    private void TrimRawHtml()
+    {
+        while (RawHtml.Count > MaxRawHtmlChunks
+            || (_rawHtmlChars > MaxRawHtmlChars && RawHtml.Count > 1))
+        {
+            _rawHtmlChars -= RawHtml[0].Length;
+            RawHtml.RemoveAt(0);
+            foreach (var slot in _slotHtmlIndex.Keys.ToArray())
+            {
+                var index = _slotHtmlIndex[slot];
+                if (index <= 0)
+                {
+                    _slotHtmlIndex.Remove(slot);
+                }
+                else
+                {
+                    _slotHtmlIndex[slot] = index - 1;
+                }
+            }
         }
     }
 

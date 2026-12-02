@@ -89,6 +89,7 @@ public partial class ResultsView
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
                         // 浏览器仍占用时留到下次清理。
+                        Debug.WriteLine($"删除过期结果文件失败：{ex}");
                     }
                 }
             }

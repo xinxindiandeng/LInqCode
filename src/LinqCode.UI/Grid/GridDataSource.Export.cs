@@ -24,7 +24,7 @@ public sealed partial class GridDataSource : IGridSource
                     builder.Append('\t');
                 }
 
-                AppendSanitized(builder, columns[index].Name);
+                Csv.AppendTsvField(builder, columns[index].Name);
             }
 
             builder.AppendLine();
@@ -39,7 +39,7 @@ public sealed partial class GridDataSource : IGridSource
                     builder.Append('\t');
                 }
 
-                AppendSanitized(builder, FormatValue(GetValue(item, columns[index].Name)));
+                Csv.AppendTsvField(builder, FormatValue(GetValue(item, columns[index].Name)));
             }
 
             builder.AppendLine();
@@ -98,17 +98,4 @@ public sealed partial class GridDataSource : IGridSource
         return CopyRows(page.Items, includeHeaders);
     }
 
-    private static void AppendSanitized(System.Text.StringBuilder builder, string value)
-    {
-        if (value.AsSpan().IndexOfAny('\t', '\r', '\n') < 0)
-        {
-            builder.Append(value);
-            return;
-        }
-
-        foreach (var ch in value)
-        {
-            builder.Append(ch is '\t' or '\r' or '\n' ? ' ' : ch);
-        }
-    }
 }

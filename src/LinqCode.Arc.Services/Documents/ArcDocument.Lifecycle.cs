@@ -54,6 +54,7 @@ public partial class ArcDocument
         }
 
         RawHtml.Clear();
+        _rawHtmlChars = 0;
         Results.Clear();
         // 槽位落点跟着清空：留着旧引用会让下一次 DumpContainer 刷新去替换一条已经不存在的块。
         _slotItems.Clear();

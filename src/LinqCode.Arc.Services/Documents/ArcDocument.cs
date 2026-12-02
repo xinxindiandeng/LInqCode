@@ -173,6 +173,14 @@ public sealed partial class ArcDocument : ObservableObject
     /// </summary>
     private readonly List<ResultChunk> _resultChunks = [];
 
+    // 原始 HTML 是「验收对照」用的第二份副本（导出走 Results，不读这里）。
+    // 不设上限时，一个循环 Dump 大表的脚本会把同一份 HTML 在内存里留两遍。
+    // ponytail: 按条数与总字符双上限裁掉最旧的块；天花板是「验收只看最近一批结果」。
+    // 真需要完整原文时，改为从 _resultChunks 按需重投影，而不是放宽这两个常量。
+    internal const int MaxRawHtmlChunks = 128;
+    private const int MaxRawHtmlChars = 4_000_000;
+    private int _rawHtmlChars;
+
     /// <summary>嵌套折叠层级（<see cref="ResultNesting.ShowAll"/> 表示全部展开）。</summary>
     private int _resultsNestingLevel = ResultNesting.ShowAll;
 

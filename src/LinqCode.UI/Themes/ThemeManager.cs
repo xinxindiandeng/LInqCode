@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using Microsoft.Win32;
 
@@ -79,8 +80,10 @@ public static class ThemeManager
                 @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
             return key?.GetValue("AppsUseLightTheme") is int value && value == 0;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            // 读不到注册表就按浅色处理，但要留下原因，避免「主题总是浅色」无从排查。
+            Debug.WriteLine($"读取系统主题失败，按浅色处理：{ex}");
             return false;
         }
     }

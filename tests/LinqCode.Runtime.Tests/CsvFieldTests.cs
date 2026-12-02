@@ -42,4 +42,19 @@ public sealed class CsvFieldTests
         Csv.AppendField(builder, "c");
         Assert.Equal("prefix\"a,b\"c", builder.ToString());
     }
+
+    [Theory]
+    [InlineData("plain", "plain")]
+    [InlineData("", "")]
+    [InlineData(null, "")]
+    [InlineData("a\tb", "a b")]
+    [InlineData("line1\nline2", "line1 line2")]
+    [InlineData("line1\r\nline2", "line1  line2")]
+    public void AppendTsvFieldCollapsesLayoutCharacters(string? value, string expected)
+    {
+        // WPF 与 Arc 的复制表格原先是两份一模一样的私有实现，统一到 Csv 后行为必须逐字一致。
+        var builder = new StringBuilder();
+        Csv.AppendTsvField(builder, value);
+        Assert.Equal(expected, builder.ToString());
+    }
 }

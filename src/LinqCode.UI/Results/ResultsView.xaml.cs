@@ -66,6 +66,7 @@ public partial class ResultsView : UserControl, LinqCode.Abstractions.Results.IC
     private bool _webViewReady;
     private bool _webViewInitializing;
     private bool _webViewFailed;
+    private bool _webViewEventsAttached;
     private bool _resultsHostMapped;
     private bool _collapsed;
     private string? _currentHtmlFile;

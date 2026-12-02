@@ -322,6 +322,39 @@ public sealed class ArcDocumentTests
         Assert.Equal(1, events);
     }
 
+    [Fact]
+    public async Task RawHtmlCopyIsCappedSoLargeOutputDoesNotStayResidentForever()
+    {
+        // 原始 HTML 是验收对照的第二份副本；不设上限时循环 Dump 会把同一份内容在内存里留两遍。
+        var total = ArcDocument.MaxRawHtmlChunks + 20;
+        var document = Create(
+            QueryDoubles.Success("ok"),
+            async sink =>
+            {
+                for (var index = 0; index < total; index++)
+                {
+                    await sink.WriteAsync(
+                        new ResultChunk(
+                            "q",
+                            index,
+                            ResultPayloadKind.Html,
+                            "Dump",
+                            null,
+                            "<div class=\"lp-dump\">" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + "</div>",
+                            null,
+                            DateTimeOffset.UnixEpoch),
+                        CancellationToken.None);
+                }
+            });
+
+        await document.RunAsync();
+
+        Assert.Equal(ArcDocument.MaxRawHtmlChunks, document.RawHtml.Count);
+        // 保留的是最近一批：最旧的已被裁掉。
+        Assert.DoesNotContain("<div class=\"lp-dump\">0</div>", document.RawHtml, StringComparer.Ordinal);
+        Assert.Contains($"<div class=\"lp-dump\">{total - 1}</div>", document.RawHtml, StringComparer.Ordinal);
+    }
+
     private static ArcDocument Create(CompileResult result, Func<IResultSink, Task> execute) =>
         new(
             new StubCompiler(result),
