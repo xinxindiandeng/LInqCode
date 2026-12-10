@@ -57,6 +57,23 @@ public static class ScriptSessions
     public static IReadOnlyCollection<string> Ids => [.. Registry.Keys];
 
     /// <summary>
+    /// 某个查询是否已有结果区接管 —— 也就是「有没有人能把事件投进来」。
+    /// </summary>
+    /// <remarks>
+    /// 【为什么用命令通道当信号】真正的判据是「结果区在不在」，而这件事恰好只有接管命令通道的
+    /// 那一端知道：界面在运行前登记它（<c>QueryRunCoordinator</c>），CLI 与 Arc 从不登记。
+    /// 两件事都由同一个对象承担，所以复用这一个信号比另立一个「谁能在结果区点按钮」的注册表
+    /// 更难漏 —— 不会出现「登记了命令宿主却没人投事件」的半截状态。
+    /// <para>
+    /// 用在保活判定上：没有它的时候等下去等于等一个永远不会来的点击（<c>lprun</c> 实测 30 秒被杀、
+    /// exit=124），而脚本这一侧完全没有办法预见到「我这句 <c>Dump</c> 在不支持交互的宿主里跑」。
+    /// </para>
+    /// </remarks>
+    /// <param name="queryId">查询标识。</param>
+    public static bool HasCommandHost(string? queryId) =>
+        !string.IsNullOrEmpty(queryId) && Hosts.ContainsKey(queryId);
+
+    /// <summary>
     /// 登记某个查询的命令执行者（反向通道的出口）。
     /// </summary>
     /// <remarks>

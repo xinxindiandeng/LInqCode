@@ -177,6 +177,13 @@ public static partial class QueryExecutor
     /// 之后再调用处理器会抛 <see cref="ObjectDisposedException"/>（或直接崩进程）。
     /// 把「等」放在这里，程序集的生命周期与「还能不能点」自然对齐，不需要额外的引用计数。
     /// <para>
+    /// 【没人能投事件就不等】保活的正当理由是「用户可能点一下」。没有结果区时（CLI、批处理，
+    /// 以及还没有结果页的 Arc）这个前提根本不成立，等下去只会等一个永远不会来的点击：
+    /// 实测 <c>lprun</c> 跑一句 <c>new Button("点我", b =&gt; …).Dump()</c> 会挂到 30 秒超时被杀、
+    /// exit=124，而且不给任何提示。判据取「有没有结果区接管命令通道」——
+    /// 界面在运行前登记它，CLI 从不登记（见 <see cref="ScriptSessions.HasCommandHost"/>）。
+    /// </para>
+    /// <para>
     /// 【代价】等待期间 <c>ConsoleGate</c> 仍被本查询持有（它就是这段 try 的外层），
     /// 因此同一进程内不会有第二个查询并发起跑。这与「一次只跑一个查询」的现状一致，
     /// 但确实是一处刻意保留的串行化，写在这里以免以后被当成 bug 改坏。
@@ -187,6 +194,15 @@ public static partial class QueryExecutor
         var dispatcher = writer.Dispatcher;
         if (!dispatcher.WantsKeepAlive)
         {
+            return;
+        }
+
+        if (!ScriptSessions.HasCommandHost(writer.QueryId))
+        {
+            // 静默收尾而不是报错：控件画出来了、脚本跑完了，这是「没有交互能力」而不是失败。
+            // 参考实现在 lprun 下也是同样的行为（脚本直接结束）。
+            Debug.WriteLine(
+                $"查询 {writer.QueryId} 有 {dispatcher.HandlerCount} 个交互控件，但当前宿主没有结果区：不保活。");
             return;
         }
 

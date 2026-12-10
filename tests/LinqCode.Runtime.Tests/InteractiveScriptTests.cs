@@ -35,6 +35,9 @@ public sealed class InteractiveScriptTests
 
         var sink = new CollectingSink();
         await using var session = CreateSession();
+        // 结果区接管：保活的前提是「有人能把点击送进来」。真实前端在运行前做这件事
+        // （QueryRunCoordinator 调 AttachCommandHost），测试里用替身占这个位置。
+        session.AttachCommandHost(ResultArea.StandIn());
         await session.StartAsync(CancellationToken.None);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -113,6 +116,33 @@ public sealed class InteractiveScriptTests
     }
 
     [Fact]
+    public async Task HandlerWithoutResultAreaFinishesInsteadOfHanging()
+    {
+        // 同一段带处理器的脚本，唯一的差别是没人接管结果区 —— CLI 与批处理就是这种环境。
+        // 旧行为：保活循环等一个永远不会来的点击，lprun 实测 30 秒超时被杀、exit=124。
+        var document = QueryDocument.Parse("""
+            using LINQPad.Controls;
+
+            var button = new Button("点我", b => { });
+            button.Dump();
+            ("脚本结束了").Dump();
+            """);
+
+        var sink = new CollectingSink();
+        await using var session = CreateSession();
+        await session.StartAsync(CancellationToken.None);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var summary = await session.ExecuteAsync("interactive-4", await CompileAsync(document), sink, cts.Token)
+            .ConfigureAwait(true);
+
+        // 没有结果区时「画出来的按钮」只是静态 HTML：不该因此把查询挂住，也不该算失败。
+        Assert.Equal(QueryStatus.Completed, summary.Status);
+        Assert.Contains(sink.Chunks, chunk => chunk.Html?.Contains("脚本结束了", StringComparison.Ordinal) == true);
+        Assert.Contains(sink.Chunks, chunk => chunk.Html?.Contains("data-lp-ctl=", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
     public void ReadLineWithoutHostReturnsEmptyInsteadOfHanging()
     {
         // 没有结果区可输入时立刻返回空串：返回 null 会让调用方 NRE，挂住则会让脚本永远不结束。
@@ -185,6 +215,18 @@ public sealed class InteractiveScriptTests
     }
 
     private static Regex ControlIdPattern() => new("data-lp-ctl=\"(lpctl-\\d+)\"", RegexOptions.Compiled);
+
+    /// <summary>结果区替身：这个用例只关心「有没有人接管」，命令本身不执行。</summary>
+    private sealed class ResultArea : IControlCommandHost
+    {
+        public static ResultArea StandIn() => new();
+
+        public Task<ControlCommandResult> RunCommandAsync(
+            string queryId,
+            ControlCommand command,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(ControlCommandResult.Done());
+    }
 
     private sealed class CollectingSink : IResultSink
     {
