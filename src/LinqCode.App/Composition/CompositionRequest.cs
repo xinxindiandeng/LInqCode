@@ -1,4 +1,5 @@
 using LinqCode.Abstractions.Modules;
+using LinqCode.Abstractions.Results;
 using LinqCode.AI;
 using LinqCode.Diagnostics;
 using LinqCode.Diagnostics.ErrorReporting;
@@ -35,6 +36,16 @@ public sealed class CompositionRequest
         new ModuleRegistration(DiagnosticsModule.Descriptor, _ => new DiagnosticsModule()),
         AiModule.CreateRegistration(CreateAiOptions()),
     ];
+
+    /// <summary>
+    /// 覆盖结果输出形态；<see langword="null"/> 用界面默认（HTML / Grid 渲染，不算纯文本）。
+    /// </summary>
+    /// <remarks>
+    /// 离屏门禁用它打开结构化网格：纯表格结果因此走 WPF 原生 DataGrid，
+    /// 截图不依赖 WebView2（后者在无 GPU 的自动化会话里会崩，截出来是空白）。
+    /// 这是宿主本来就有的选择（CLI 组合同样自己传一份），不是测试后门。
+    /// </remarks>
+    public FormatOptions? ResultsFormat { get; init; }
 
     /// <summary>端点、模型和密钥引用可用环境变量覆盖，密钥正文仍只走系统凭据库。</summary>
     private static AiModuleOptions CreateAiOptions()

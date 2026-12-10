@@ -47,6 +47,15 @@ public partial class App : Application, IDisposable
         base.OnStartup(e);
         DispatcherUnhandledException += OnDispatcherUnhandledException;
 
+        // 离屏门禁：不建主窗口、不抢单实例、不迁移用户数据，跑完按退出码结束。
+        // 分流必须早于 EnsureMigrated —— 门禁不该因为「验收」去动真实用户的目录。
+        if (e.Args.Contains("--shot", StringComparer.Ordinal))
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            _ = RunShotAsync(e.Args);
+            return;
+        }
+
         // 品牌改名：把旧 %APPDATA%\Lp、%LOCALAPPDATA%\Lp 迁到新目录，必须在解析任何路径前完成。
         Core.Storage.AppDataMigration.EnsureMigrated();
 
@@ -160,6 +169,39 @@ public partial class App : Application, IDisposable
             _ = SafeFireAndForgetAsync(
                 () => composition.StartBackgroundAsync(CancellationToken.None),
                 "Startup");
+        }
+    }
+
+    /// <summary>
+    /// 离屏门禁的驱动：跑完（或抛异常）都必须自己结束进程。
+    /// </summary>
+    /// <remarks>
+    /// <c>Shutdown(code)</c> 而不是让流程自然返回：门禁是给脚本与 CI 判读的，
+    /// 退出码就是唯一可靠的结论；没有它，一次渲染失败会表现成「进程正常退出」。
+    /// </remarks>
+    private async Task RunShotAsync(string[] args)
+    {
+        var code = 1;
+        try
+        {
+            code = await Verification.WpfShotRunner.RunAsync(args).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            // 门禁自身出错时日志已经由它写过；这里只补一份，避免连目录都没建起来的情况彻底失声。
+            try
+            {
+                File.AppendAllText(
+                    Path.Combine(Environment.CurrentDirectory, "wpf-shot-crash.log"),
+                    ex.ToString());
+            }
+            catch (IOException)
+            {
+            }
+        }
+        finally
+        {
+            Shutdown(code);
         }
     }
 

@@ -120,7 +120,7 @@ public static class CompositionRoot
             var current = sp.GetRequiredService<AppSettingsSession>().Current;
             return new QuerySessionFactory(
                 sp.GetRequiredService<ILoggerFactory>(),
-                new FormatOptions
+                request.ResultsFormat ?? new FormatOptions
                 {
                     IsDarkTheme = ThemeManager.IsDark,
                     MaxDepth = current.Results.MaxDepth,
