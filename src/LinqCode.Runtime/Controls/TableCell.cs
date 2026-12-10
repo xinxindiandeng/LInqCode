@@ -57,22 +57,21 @@ public class TableCell : Control
     {
         var tag = IsHeader ? "th" : "td";
         builder.Append('<').Append(tag);
-        AppendCommonAttributes(builder);
-        RenderAttributes(builder);
+        RenderAttributesWithCommon(builder);
         builder.Append('>');
         RenderBody(builder);
         builder.Append("</").Append(tag).Append('>');
     }
 
     /// <inheritdoc />
-    protected override void RenderAttributes(StringBuilder builder)
+    protected override void RenderAttributes(StringBuilder builder, HashSet<string> written)
     {
-        if (ColSpan > 1)
+        if (ColSpan > 1 && written.Add("colspan"))
         {
             AppendAttribute(builder, "colspan", ColSpan);
         }
 
-        if (RowSpan > 1)
+        if (RowSpan > 1 && written.Add("rowspan"))
         {
             AppendAttribute(builder, "rowspan", RowSpan);
         }

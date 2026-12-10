@@ -48,6 +48,11 @@ public static partial class WrapperGenerator
         // 写着 using LINQPad; —— 只有同名同形，那些文件才不用改一行就能编译。
         // 类型实际定义在 src/LinqCode.Runtime/Script/ 下，命名空间就是 LINQPad。
         "LINQPad",
+        // 控件（Button / TextBox / Hyperlink …）。参考实现里它们在全局命名空间，
+        // 所以真实脚本从来没写过 using；本项目把它们放进 LINQPad.Controls，就必须在这里补一行，
+        // 否则「照 LINQPad 写法写的一段控件脚本」会整篇 CS0246（控件的命名空间没人引入）。
+        // ScaleMode 也在这个命名空间：加了这行，new Image("x", ScaleMode.Unscaled) 才不需要额外 using。
+        "LINQPad.Controls",
         // 结果侧仍然可见：.Chart() 是扩展方法（Extensions 只能从静态类所在命名空间引入），
         // 而 Util 类本身已搬到 LINQPad，两边没有同名类型，不会出现 CS0104 二义。
         "LinqCode.Runtime.Results",

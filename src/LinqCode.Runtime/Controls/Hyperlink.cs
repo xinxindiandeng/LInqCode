@@ -69,11 +69,13 @@ public class Hyperlink : Control
     }
 
     /// <inheritdoc />
-    protected override void RenderAttributes(System.Text.StringBuilder builder)
+    protected override void RenderAttributes(System.Text.StringBuilder builder, HashSet<string> written)
     {
         if (HRef.Length > 0)
         {
-            AppendAttribute(builder, "href", HRef);
+            // HRef 的 setter 同时写进了 HtmlElement.Attributes，按「已输出名字」去重即可，
+            // 不需要在字典输出那一侧维护一张「派生类会写哪些键」的名单。
+            AppendIfNew(builder, written, "href", HRef);
         }
     }
 }

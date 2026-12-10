@@ -104,31 +104,30 @@ public class Image : Control
     protected override void RenderElement(StringBuilder builder)
     {
         builder.Append("<img");
-        AppendCommonAttributes(builder);
-        RenderAttributes(builder);
+        RenderAttributesWithCommon(builder);
         builder.Append(" />");
     }
 
     /// <inheritdoc />
-    protected override void RenderAttributes(StringBuilder builder)
+    protected override void RenderAttributes(StringBuilder builder, HashSet<string> written)
     {
         var src = Src.Length > 0 ? Src : Resolve(ImageData);
         if (src.Length > 0)
         {
-            AppendAttribute(builder, "src", src);
+            AppendIfNew(builder, written, "src", src);
         }
 
         if (Width > 0)
         {
-            AppendAttribute(builder, "width", Width);
+            AppendIfNew(builder, written, "width", Width.ToString(CultureInfo.InvariantCulture));
         }
 
         if (Height > 0)
         {
-            AppendAttribute(builder, "height", Height);
+            AppendIfNew(builder, written, "height", Height.ToString(CultureInfo.InvariantCulture));
         }
 
-        AppendAttribute(builder, "alt", "image");
+        AppendIfNew(builder, written, "alt", "image");
     }
 
     /// <summary>把图片源解析成可放进 <c>src</c> 的字符串。</summary>

@@ -36,6 +36,20 @@ public static class ArgParser
     /// <summary>用法文本下沉内核，供 CLI 与两端「帮助 → 命令行帮助」共用。</summary>
     public const string UsageText = LinqCode.Core.Help.CommandLineHelp.UsageText;
 
+    /// <summary>
+    /// 已实现的选项名（不含前缀与内联值）。
+    /// </summary>
+    /// <remarks>
+    /// 与下面 <c>switch</c> 里的分支是同一份语义，但用途不同：这里用于「选项出现在脚本之后」
+    /// 的判定 —— 那次解析已经越过脚本路径，不能再走 switch（值已经被当成脚本参数了）。
+    /// 新增选项时两处都要改，<c>ArgParserTests</c> 里有对应用例。
+    /// </remarks>
+    private static readonly HashSet<string> OptionNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "h", "help", "?", "lang", "cx", "cxname", "format",
+        "warn", "compile", "compileonly", "nunuget", "noinfo", "optimize", "recompile",
+    };
+
     public static ArgParseResult Parse(string[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -57,6 +71,15 @@ public static class ArgParser
             var argument = args[index];
             if (script is not null)
             {
+                // 选项写在脚本之后会被原样传给脚本（Main 收到 "-cx=…"），用户看到的是
+                // 「连接没生效」而不是任何错误。这里把「明显是选项」的情况直接报出来：
+                // 要传以 - 开头的脚本参数，用 -- 之后的写法或换个名字。
+                if (IsOption(argument) && OptionNames.Contains(Split(argument).Name))
+                {
+                    return ArgParseResult.Fail(
+                        $"选项 {argument} 写在了脚本路径之后：选项必须写在脚本之前，脚本之后的参数会原样传给脚本。");
+                }
+
                 scriptArgs.Add(argument);
                 continue;
             }

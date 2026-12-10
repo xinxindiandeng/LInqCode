@@ -13,18 +13,52 @@ public partial class Control
         // 这是「即将渲染」唯一可信的时刻：HTML 正是从这里开始拼的。
         OnRendering();
         builder.Append('<').Append(TagName);
-        AppendCommonAttributes(builder);
-        RenderAttributes(builder);
+        RenderAttributesWithCommon(builder);
         builder.Append('>');
-        RenderBody(builder);
-        builder.Append("</").Append(TagName).Append('>');
+
+        // <c>input</c> / <c>img</c> 这类 void 元素没有内容也没有闭合标签。
+        // 输出 <c>&lt;/input&gt;</c> 浏览器会当垃圾忽略，但严格 XML 解析器（以及 Arc 自己的
+        // 遍历器）会直接报错 —— 「暂时无害」的东西不该留在产物里。
+        if (!IsVoidElement)
+        {
+            RenderBody(builder);
+            builder.Append("</").Append(TagName).Append('>');
+        }
+    }
+
+    /// <summary>
+    /// 本元素在 HTML 里是否不允许有内容与闭合标签（<c>input</c> / <c>img</c> / <c>br</c> …）。
+    /// </summary>
+    /// <remarks>
+    /// 用标签名判定而不是让每个派生类各自声明：漏声明的表现是一条无法被严格解析的产物，
+    /// 而这件事只与标签名有关，与控件类怎么组织无关。
+    /// </remarks>
+    protected bool IsVoidElement => TagName is "input" or "img" or "br" or "hr" or "meta" or "link" or "area" or "base" or "col" or "embed" or "source" or "track" or "wbr";
+
+    /// <summary>
+    /// 先写元素特有属性（<c>href</c> / <c>srcdoc</c> / <c>colspan</c> …），再写通用属性与
+    /// <see cref="Core.HtmlElement.Attributes"/>，同名属性只输出一次。
+    /// </summary>
+    /// <remarks>
+    /// 【为什么靠「已输出名字」而不是白名单】<c>Hyperlink.HRef</c>、<c>IFrame.SrcDoc</c> 这类
+    /// setter 同时把值写进了 <see cref="Core.HtmlElement.Attributes"/>，于是「衍生类属性」与
+    /// 「字典属性」是同一份值的两个来源。白名单要随着每个新控件同步维护，漏一个就变成
+    /// <c>href="x" href="x"</c>；按本次实际写出的名字去重，天然不会漏。
+    /// </remarks>
+    protected void RenderAttributesWithCommon(StringBuilder builder)
+    {
+        var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        RenderAttributes(builder, written);
+        AppendCommonAttributes(builder, written);
     }
 
     /// <summary>触发 <see cref="Rendering"/>；由 <see cref="RenderElement"/> 在拼标记前调用。</summary>
     protected void OnRendering() => Rendering?.Invoke(this, EventArgs.Empty);
 
     /// <summary>追加元素特有的属性（<c>href</c> / <c>colspan</c> / …）。</summary>
-    protected virtual void RenderAttributes(StringBuilder builder)
+    /// <param name="builder">目标缓冲区。</param>
+    /// <param name="written">已输出的属性名；重名时不要再写（否则同一个属性会出现在标签里两次）。</param>
+    protected virtual void RenderAttributes(StringBuilder builder, HashSet<string> written)
     {
     }
 
@@ -115,7 +149,7 @@ public partial class Control
             .Append("</style>");
     }
 
-    protected void AppendCommonAttributes(StringBuilder builder)
+    protected void AppendCommonAttributes(StringBuilder builder, HashSet<string> written)
     {
         // 交互控件的 id 在这里现场分配：必须早于 id 属性的输出，
         // 才能保证「页面上那个 id」与「事件回传时报的 id」是同一个。
@@ -123,71 +157,67 @@ public partial class Control
 
         if (HtmlElement.ID is { Length: > 0 } id)
         {
-            AppendAttribute(builder, "id", id);
+            AppendIfNew(builder, written, "id", id);
         }
 
         if (renderedId is not null)
         {
             // 结果区脚本只认带这个属性的元素；没有它，点一下什么都不会发生（也不会报错）。
-            AppendAttribute(builder, "data-lp-ctl", renderedId);
+            AppendIfNew(builder, written, "data-lp-ctl", renderedId);
         }
 
         var cssClass = BuildCssClass();
         if (cssClass.Length > 0)
         {
-            AppendAttribute(builder, "class", cssClass);
+            AppendIfNew(builder, written, "class", cssClass);
         }
 
         var style = BuildStyle();
         if (style.Length > 0)
         {
-            AppendAttribute(builder, "style", style);
+            AppendIfNew(builder, written, "style", style);
         }
 
         if (TabIndex is { } tabIndex)
         {
-            AppendAttribute(builder, "tabindex", tabIndex);
+            AppendIfNew(builder, written, "tabindex", tabIndex.ToString(CultureInfo.InvariantCulture));
         }
 
         if (!Enabled)
         {
-            AppendAttribute(builder, "aria-disabled", "true");
+            AppendIfNew(builder, written, "aria-disabled", "true");
 
             // 原生表单元素（button / input / select / textarea）认这个属性，
             // 非表单元素（div / span）忽略它 —— 多输出一个无害的属性，
             // 好过在每个派生类里各判一次「我是不是表单元素」。
-            AppendAttribute(builder, "disabled", "disabled");
+            AppendIfNew(builder, written, "disabled", "disabled");
         }
 
-        AppendElementAttributes(builder);
+        AppendElementAttributes(builder, written);
     }
 
-    /// <summary>把 <see cref="Core.HtmlElement"/> 上的自定义属性写进开始标签。</summary>
-    /// <remarks>
-    /// 跳过 id / class / style：这三项由 <see cref="AppendCommonAttributes"/> 按结构化入口生成，
-    /// 再输出一遍会出现两个同名属性，浏览器取第一个 —— 表现为「脚本设的样式不生效」。
-    /// </remarks>
-    private void AppendElementAttributes(StringBuilder builder)
+    /// <summary>把 <see cref="Core.HtmlElement"/> 上的自定义属性写进开始标签；已输出过的名字跳过。</summary>
+    private void AppendElementAttributes(StringBuilder builder, HashSet<string> written)
     {
         foreach (var attribute in HtmlElement.Attributes)
         {
-            if (IsManagedAttribute(attribute.Key))
+            // 与 id / class / style / href 这些结构化入口重名时只留结构化那一份：
+            // 输出两遍后浏览器取第一个，表现为「脚本设的东西不生效」。
+            if (written.Add(attribute.Key))
             {
-                continue;
+                AppendAttribute(builder, attribute.Key, attribute.Value);
             }
-
-            AppendAttribute(builder, attribute.Key, attribute.Value);
         }
     }
 
-    private static bool IsManagedAttribute(string name) =>
-        name.Equals("id", StringComparison.OrdinalIgnoreCase)
-        || name.Equals("class", StringComparison.OrdinalIgnoreCase)
-        || name.Equals("style", StringComparison.OrdinalIgnoreCase)
-        || name.Equals("disabled", StringComparison.OrdinalIgnoreCase)
-        || name.Equals("aria-disabled", StringComparison.OrdinalIgnoreCase)
-        || name.Equals("tabindex", StringComparison.OrdinalIgnoreCase)
-        || name.Equals("data-lp-ctl", StringComparison.OrdinalIgnoreCase);
+    /// <summary>写一个属性并登记名字；同名（忽略大小写）时静默跳过。</summary>
+    protected static void AppendIfNew(StringBuilder builder, HashSet<string> written, string name, string value)
+    {
+        if (written.Add(name))
+        {
+            AppendAttribute(builder, name, value);
+        }
+    }
 
     private string BuildCssClass()
     {

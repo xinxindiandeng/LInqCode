@@ -97,7 +97,7 @@ public class Svg : Control
     public string Content { get; set; } = string.Empty;
 
     /// <inheritdoc />
-    protected override void RenderAttributes(StringBuilder builder)
+    protected override void RenderAttributes(StringBuilder builder, HashSet<string> written)
     {
         var width = WidthString.Length > 0
             ? WidthString
@@ -108,17 +108,17 @@ public class Svg : Control
 
         if (width.Length > 0)
         {
-            AppendAttribute(builder, "width", width);
+            AppendIfNew(builder, written, "width", width);
         }
 
         if (height.Length > 0)
         {
-            AppendAttribute(builder, "height", height);
+            AppendIfNew(builder, written, "height", height);
         }
 
         if (ViewBox.Length > 0)
         {
-            AppendAttribute(builder, "viewBox", ViewBox);
+            AppendIfNew(builder, written, "viewBox", ViewBox);
         }
     }
 

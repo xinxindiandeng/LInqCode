@@ -61,6 +61,27 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public void ParserRejectsOptionsAfterScriptPath()
+    {
+        // 选项写在脚本之后会被当成脚本参数（Main 收到 "-cx=demo"），
+        // 用户看到的是「连接没生效」而不是任何错误 —— 这比报错更难排查。
+        var result = ArgParser.Parse(["script.linq", "-cx=demo"]);
+
+        Assert.NotNull(result.Error);
+        Assert.Contains("-cx=demo", result.Error!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ParserStillPassesUnknownDashArgumentsToTheScript()
+    {
+        // 脚本自己的参数可以长得像选项：只要不是 lprun 认识的选项就照常透传。
+        var result = ArgParser.Parse(["script.linq", "-not-an-option"]);
+
+        Assert.Null(result.Error);
+        Assert.Equal(["-not-an-option"], Assert.IsType<CliArgs>(result.Args).ScriptArgs);
+    }
+
+    [Fact]
     public void ParserSupportsLanguageAliases()
     {
         Assert.True(ArgParser.TryParseLanguage("e", out var expression));

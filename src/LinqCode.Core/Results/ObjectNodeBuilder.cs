@@ -56,7 +56,7 @@ public sealed partial class ObjectNodeBuilder
         // 一个「已达最大深度」的占位符。
         if (value is IHtmlContent htmlContent)
         {
-            return new HtmlNode(htmlContent.ToHtml(), htmlContent.ToPlainText());
+            return BuildHtml(htmlContent);
         }
 
         if (value is System.Linq.Expressions.Expression expression)
@@ -100,6 +100,38 @@ public sealed partial class ObjectNodeBuilder
             {
                 path.Remove(value);
             }
+        }
+    }
+
+    /// <summary>
+    /// 渲染一条自带 HTML 的内容；单条失败时降级成一条红色说明，而不是让整个查询失败。
+    /// </summary>
+    /// <remarks>
+    /// 【为什么要兜这一层】控件渲染是用户代码的延伸：<c>new Image("x", 不支持的对象)</c> 会抛
+    /// <see cref="ArgumentException"/>，<c>Table</c> 里塞了非法列也会抛。异常一旦冒泡到
+    /// <c>QueryExecutor</c>，整个查询被记成 FAILED、结果区已写出的内容全部作废 ——
+    /// 用户真正需要看到的是「这一条画不出来 + 原因」，其它结果照常显示。
+    /// <para>
+    /// 【不吞 OutOfMemoryException】内存耗尽时继续构造 HTML 说明只会让情况更糟。
+    /// </para>
+    /// </remarks>
+    private static HtmlNode BuildHtml(IHtmlContent content)
+    {
+        try
+        {
+            return new HtmlNode(content.ToHtml(), content.ToPlainText());
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            var type = content.GetType().Name;
+            var message = ex.Message;
+            var html = string.Concat(
+                "<div class=\"lp-render-error\" style=\"color:#c00\">",
+                System.Net.WebUtility.HtmlEncode(type),
+                " 渲染失败：",
+                System.Net.WebUtility.HtmlEncode(message),
+                "</div>");
+            return new HtmlNode(html, $"[{type} 渲染失败：{message}]");
         }
     }
 }

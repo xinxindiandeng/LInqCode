@@ -102,22 +102,21 @@ public class IFrame : Control
     protected override void RenderElement(StringBuilder builder)
     {
         builder.Append("<iframe");
-        AppendCommonAttributes(builder);
-        RenderAttributes(builder);
+        RenderAttributesWithCommon(builder);
         builder.Append("></iframe>");
     }
 
     /// <inheritdoc />
-    protected override void RenderAttributes(StringBuilder builder)
+    protected override void RenderAttributes(StringBuilder builder, HashSet<string> written)
     {
         if (HtmlElement["src"] is { Length: > 0 } src)
         {
-            AppendAttribute(builder, "src", src);
+            AppendIfNew(builder, written, "src", src);
         }
 
         if (HtmlElement["srcdoc"] is { Length: > 0 } srcDoc)
         {
-            AppendAttribute(builder, "srcdoc", srcDoc);
+            AppendIfNew(builder, written, "srcdoc", srcDoc);
         }
     }
 }
