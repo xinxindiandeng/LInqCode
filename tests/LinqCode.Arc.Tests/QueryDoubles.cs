@@ -132,7 +132,8 @@ internal sealed class StubSession(Func<IResultSink, Task> execute) : IQuerySessi
         CompiledQuery query,
         IResultSink sink,
         CancellationToken cancellationToken,
-        QueryConnection? connection = null)
+        QueryConnection? connection = null,
+        IReadOnlyList<string>? arguments = null)
     {
         await sink.WriteStatusAsync(new QueryStatusInfo(queryId, QueryStatus.Running, null, 0), cancellationToken);
         await execute(sink);

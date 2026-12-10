@@ -1,6 +1,7 @@
 using LINQPad;
 using System.Globalization;
 using System.Text.Json;
+using LinqCode.Abstractions.Results;
 using LinqCode.Cli;
 using LinqCode.Cli.ArgParsing;
 using LinqCode.Cli.Runner;
@@ -118,6 +119,100 @@ public sealed class CliTests : IDisposable
         var message = stderr.ToString();
         Assert.Contains("CS", message, StringComparison.Ordinal);
         Assert.Contains("(1,", message, StringComparison.Ordinal);
+    }
+
+    /// <summary>编译失败时 JSON 仍必须是完整文档（流式数组要收尾），否则机器消费方解析直接失败。</summary>
+    [Fact]
+    public async Task CompileFailureStillEmitsValidJson()
+    {
+        var path = WriteScript("badjson.linq", "var x = ;");
+        using var app = CreateApp();
+
+        var stdout = new StringWriter();
+        var parsed = ArgParser.Parse(["-format=json", path]);
+
+        var exit = await app.RunAsync(parsed.Args!, stdout, new StringWriter(), CancellationToken.None);
+
+        Assert.Equal(ExitCodes.CompileError, exit);
+        using var json = JsonDocument.Parse(stdout.ToString());
+        Assert.Equal(JsonValueKind.Array, json.RootElement.ValueKind);
+        Assert.Empty(json.RootElement.EnumerateArray());
+    }
+
+    /// <summary>脚本路径之后的参数必须真的送进 Program 模式入口，而不是解析完就丢掉。</summary>
+    [Fact]
+    public async Task ScriptArgumentsReachProgramEntry()
+    {
+        var path = WriteScript(
+            "args.linq",
+            "<Query Kind=\"Program\" />\n\nstatic void Main(string[] args)\n{\n    Console.WriteLine(\"args=\" + string.Join(\"|\", args));\n}");
+        using var app = CreateApp();
+
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var parsed = ArgParser.Parse(["-noinfo", path, "alpha", "beta"]);
+
+        var exit = await app.RunAsync(parsed.Args!, stdout, stderr, CancellationToken.None);
+
+        Assert.True(exit == ExitCodes.Success, $"exit={exit}: {stderr}");
+        Assert.Contains("args=alpha|beta", stdout.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// <c>Dump(toGrid: true)</c> 必须是真正的网格块：JSON 消费方解析不了 HTML 横表，
+    /// 只给 <c>html</c> 等于让它们自己去扒单元格。
+    /// </summary>
+    [Fact]
+    public async Task DumpToGridEmitsStructuredGridPayload()
+    {
+        var path = WriteScript(
+            "togrid.linq",
+            "<Query Kind=\"Statements\" />\n\nnew { Id = 1, Name = \"Ada\" }.Dump(toGrid: true);");
+        using var app = CreateApp();
+
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var parsed = ArgParser.Parse(["-format=json", "-noinfo", path]);
+
+        var exit = await app.RunAsync(parsed.Args!, stdout, stderr, CancellationToken.None);
+
+        Assert.True(exit == ExitCodes.Success, $"exit={exit}: {stderr}");
+        using var json = JsonDocument.Parse(stdout.ToString());
+        var chunk = json.RootElement.EnumerateArray().Single(e => e.GetProperty("kind").GetString() == "Grid");
+        var grid = chunk.GetProperty("grid");
+        Assert.Equal(
+            ["Id", "Name"],
+            grid.GetProperty("columns").EnumerateArray().Select(column => column.GetString()));
+        var row = grid.GetProperty("rows")[0];
+        Assert.Equal("1", row[0].GetString());
+        Assert.Equal("Ada", row[1].GetString());
+        Assert.Equal(1, grid.GetProperty("totalRows").GetInt32());
+    }
+
+    /// <summary>
+    /// 默认渲染就是横表的匿名对象同样要给网格载荷：它与 <c>toGrid</c> 出来的是同一张表，
+    /// 只有匿名对象在 JSON 里退回 HTML 会让「按 kind=Grid 取表」的消费方漏数据。
+    /// </summary>
+    [Fact]
+    public async Task AnonymousDumpEmitsStructuredGridPayload()
+    {
+        var path = WriteScript(
+            "anonymous.linq",
+            "<Query Kind=\"Statements\" />\n\nnew { Id = 7 }.Dump();");
+        using var app = CreateApp();
+
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var parsed = ArgParser.Parse(["-format=json", "-noinfo", path]);
+
+        var exit = await app.RunAsync(parsed.Args!, stdout, stderr, CancellationToken.None);
+
+        Assert.True(exit == ExitCodes.Success, $"exit={exit}: {stderr}");
+        using var json = JsonDocument.Parse(stdout.ToString());
+        var chunk = json.RootElement.EnumerateArray().Single(e => e.GetProperty("kind").GetString() == "Grid");
+        var grid = chunk.GetProperty("grid");
+        Assert.Equal(["Id"], grid.GetProperty("columns").EnumerateArray().Select(column => column.GetString()));
+        Assert.Equal("7", grid.GetProperty("rows")[0][0].GetString());
     }
 
     [Fact]
@@ -271,7 +366,9 @@ public sealed class CliTests : IDisposable
 
     private LprunApp CreateApp() => new(
         new RoslynQueryCompiler(),
-        new QuerySessionFactory(connectionFactory: EfCoreDrivers.CreateConnectionFactory()),
+        new QuerySessionFactory(
+            connectionFactory: EfCoreDrivers.CreateConnectionFactory(),
+            formatOptions: FormatOptions.Default with { EmitGridPayload = true }),
         packageRestorer: null,
         Path.Combine(_dir, "connections.json"));
 

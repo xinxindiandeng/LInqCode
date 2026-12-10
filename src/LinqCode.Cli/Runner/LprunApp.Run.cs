@@ -121,7 +121,8 @@ public sealed partial class LprunApp : IDisposable
             OutputDirectory = args.CompileOnly ? queryDirectory : null,
             AdditionalReferences = references,
             Optimize = args.Optimize,
-            Recompile = args.Recompile,
+            // -warn 要看编译期诊断：缓存命中的产物不带诊断，只能真编一次。
+            Recompile = args.Recompile || args.Warn,
             EmitPdb = true,
         };
 
@@ -136,6 +137,7 @@ public sealed partial class LprunApp : IDisposable
         }
         catch (Exception ex)
         {
+            writer.Complete();
             error.WriteLine($"编译失败：{ex.Message}");
             return ExitCodes.CompileError;
         }
@@ -144,6 +146,8 @@ public sealed partial class LprunApp : IDisposable
 
         if (!compileResult.IsSuccess || compileResult.Query is null)
         {
+            // JSON 是流式数组，不收尾就会吐出半截文档（或空正文），机器消费方解析失败。
+            writer.Complete();
             return ExitCodes.CompileError;
         }
 
@@ -159,6 +163,7 @@ public sealed partial class LprunApp : IDisposable
                 error.WriteLine($"编译成功：{compileResult.Query.AssemblyPath}");
             }
 
+            writer.Complete();
             return ExitCodes.Success;
         }
 
@@ -178,7 +183,8 @@ public sealed partial class LprunApp : IDisposable
                     compileResult.Query,
                     writer,
                     cancellationToken,
-                    connection)
+                    connection,
+                    args.ScriptArgs)
                 .ConfigureAwait(false);
             writer.Complete();
             return ExitCodes.From(summary.Status);

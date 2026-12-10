@@ -113,6 +113,12 @@ public sealed class OutputWriter : IResultSink
 
     private void WriteText(ResultChunk chunk)
     {
+        // 错误在 WriteAsync 里已经写进 stderr；text 模式不再把同一句话重复到 stdout。
+        if (chunk.Error is not null)
+        {
+            return;
+        }
+
         // 图表在终端里没有像素可渲染：用一行摘要交代「画了什么」，
         // 否则 Chart() 在 LPRun 下会静默消失（Text 与 Html 都是 null）。
         if (chunk.Kind == ResultPayloadKind.Chart && chunk.Chart is { } chart)

@@ -79,18 +79,58 @@ public sealed class ResultsWriter
 
         // 图形界面不需要纯文本时跳过第二遍格式化（大对象的文本展开与 HTML 同量级）。
         var text = options.EmitPlainText ? _text.Format(node, options) : null;
+        // 结构化消费方（CLI 的 JSON）解析不了 HTML 横表：同一块内容再给一份网格载荷。
+        var payload = options.EmitGridPayload ? BuildGrid(node, options) : null;
         Emit(new ResultChunk(
             QueryId,
             Interlocked.Increment(ref _sequence),
-            ResultPayloadKind.Html,
+            payload is null ? ResultPayloadKind.Html : ResultPayloadKind.Grid,
             title,
             text,
             html,
             null,
             DateTimeOffset.Now,
+            payload,
             SourceLine: sourceLine,
             Slot: slot));
     }
+
+    /// <summary>
+    /// 横表（<c>Dump(toGrid: true)</c> 或顶层匿名对象）的结构化版本：成员名做表头，一行装下全部成员值。
+    /// </summary>
+    /// <remarks>
+    /// 只认「顶层对象铺成一行横表」这一种形态，判定必须与 <see cref="HtmlResultsFormatter"/> 的
+    /// 横表分支一致（同一份 HTML，两种出口）；列表与嵌套表格自带行列结构，不在这里另起一套。
+    /// </remarks>
+    private GridPayload? BuildGrid(ObjectNode node, FormatOptions options)
+    {
+        if (node is not ObjectNode { Kind: ObjectNodeKind.Object, MemberName: null } obj
+            || obj.Members.Count == 0)
+        {
+            return null;
+        }
+
+        // 与 HtmlResultsFormatter.RenderObject 的判定同源：显式/全局网格开关，或匿名类型。
+        if (!options.ToGrid && !HtmlResultsFormatter.IsAnonymousTypeName(obj.TypeName))
+        {
+            return null;
+        }
+
+        var columns = new string[obj.Members.Count];
+        var cells = new string?[obj.Members.Count];
+        for (var index = 0; index < obj.Members.Count; index++)
+        {
+            var member = obj.Members[index];
+            columns[index] = member.MemberName ?? string.Empty;
+            // 单元格必须单行：网格按行渲染，带换行的文本会把行高撑开（与 HTML 解析那条路一致）。
+            cells[index] = member is ScalarNode scalar ? scalar.Text : CollapseCellText(_text.Format(member, options));
+        }
+
+        return new GridPayload(columns, new[] { (IReadOnlyList<string?>)cells }, 1);
+    }
+
+    private static string CollapseCellText(string text) =>
+        string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>
     /// 把单个值按 Dump 同一套规则（含标题外的一切格式化）转成结果区 HTML。

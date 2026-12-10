@@ -18,6 +18,30 @@ public sealed partial class RoslynQueryCompiler : IQueryCompiler
     {
         var stopwatch = Stopwatch.StartNew();
 
+        // 子脚本加载尚未实现（docs/示例库兼容性报告.md 已列明）：提前给一条明确诊断。
+        // 不提前拦的话这里会退回包装器按 Regular 解析，Roslyn 只会报 CS8097
+        // 「只允许在脚本中使用 #load」，把「没实现」伪装成「用错模式」。
+        if (TryFindLoadDirective(document.Code, out var loadLine))
+        {
+            return new CompileResult(
+                false,
+                null,
+                new[]
+                {
+                    new DiagnosticInfo(
+                        "RT.LOAD_UNSUPPORTED",
+                        Abstractions.Execution.DiagnosticSeverity.Error,
+                        "子脚本加载（#load）尚未实现，请把被加载文件的内容合并进当前脚本。",
+                        loadLine,
+                        1,
+                        loadLine,
+                        1),
+                },
+                Array.Empty<string>(),
+                stopwatch.Elapsed,
+                false);
+        }
+
         // My Extensions：把扩展库产物与它声明的命名空间并进本次编译。
         // 单一注入点意味着 WPF / Arc / CLI / 调试共用同一条链路，没有「哪个前端忘了加」的分叉。
         if (!MyExtensionsLibrary.IsCompilingSelf
@@ -192,6 +216,22 @@ public sealed partial class RoslynQueryCompiler : IQueryCompiler
             dllStream.Dispose();
             pdbStream?.Dispose();
         }
+    }
+
+    private static bool TryFindLoadDirective(string code, out int line)
+    {
+        var lines = code.Split('\n');
+        for (var index = 0; index < lines.Length; index++)
+        {
+            if (lines[index].TrimStart().StartsWith("#load ", StringComparison.Ordinal))
+            {
+                line = index + 1;
+                return true;
+            }
+        }
+
+        line = 1;
+        return false;
     }
 
     private static bool IsScriptIncompatible(IEnumerable<Diagnostic> diagnostics) =>

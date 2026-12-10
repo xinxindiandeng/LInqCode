@@ -2,6 +2,7 @@ using System.Text.Json;
 using LinqCode.Abstractions.Connections;
 using LinqCode.Abstractions.Execution;
 using LinqCode.Abstractions.NuGet;
+using LinqCode.Abstractions.Results;
 using LinqCode.Cli.ArgParsing;
 using LinqCode.Cli.Output;
 using LinqCode.Core.Queries;
@@ -55,7 +56,10 @@ public sealed partial class LprunApp : IDisposable
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LinqCode", "nuget")));
         return new LprunApp(
             new RoslynQueryCompiler(),
-            new QuerySessionFactory(connectionFactory: EfCoreDrivers.CreateConnectionFactory()),
+            new QuerySessionFactory(
+                connectionFactory: EfCoreDrivers.CreateConnectionFactory(),
+                // JSON/CSV 是纯数据消费方：Dump(toGrid) 必须带结构化网格，不能只给一份 HTML 横表。
+                formatOptions: FormatOptions.Default with { EmitGridPayload = true }),
             restorer,
             ownsPackageRestorer: true);
     }

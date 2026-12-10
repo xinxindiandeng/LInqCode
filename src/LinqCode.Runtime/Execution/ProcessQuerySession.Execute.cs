@@ -25,11 +25,12 @@ public sealed partial class ProcessQuerySession : IQuerySession
         CompiledQuery query,
         IResultSink sink,
         CancellationToken cancellationToken,
-        QueryConnection? connection = null)
+        QueryConnection? connection = null,
+        IReadOnlyList<string>? arguments = null)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(sink);
-        return ExecuteCoreAsync(queryId, query, sink, connection, retry: 0, cancellationToken);
+        return ExecuteCoreAsync(queryId, query, sink, connection, arguments, retry: 0, cancellationToken);
     }
 
     /// <summary>SQL 与参考程序一致走独立路径：不进入脚本宿主，避免脚本崩溃面。</summary>
@@ -70,6 +71,7 @@ public sealed partial class ProcessQuerySession : IQuerySession
         CompiledQuery query,
         IResultSink sink,
         QueryConnection? connection,
+        IReadOnlyList<string>? arguments,
         int retry,
         CancellationToken cancellationToken)
     {
@@ -90,6 +92,7 @@ public sealed partial class ProcessQuerySession : IQuerySession
 
             _relay.Sink = sink;
             _isRunning = true;
+            _runningQueryId = queryId;
 
             await sink.WriteStatusAsync(new QueryStatusInfo(queryId, QueryStatus.Running, null, 0), cancellationToken)
                 .ConfigureAwait(false);
@@ -103,7 +106,7 @@ public sealed partial class ProcessQuerySession : IQuerySession
                 query.IsProgram,
                 query.AutoDumpResult,
                 connection?.Name,
-                Array.Empty<string>(),
+                arguments ?? Array.Empty<string>(),
                 connection?.DriverId,
                 connection?.ConnectionString,
                 connection?.AttachFile,
@@ -145,10 +148,17 @@ public sealed partial class ProcessQuerySession : IQuerySession
             _logger.LogError(ex, "宿主执行失败 Query={QueryId}", queryId);
             await StopHostAsync().ConfigureAwait(false);
 
+            // 硬取消（软取消打不断后杀掉宿主）走到的就是这里：对用户来说是「已取消」，
+            // 不该再弹一条宿主故障报告，更不能自动重跑脚本。
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return new QueryExecutionSummary(QueryStatus.Cancelled, TimeSpan.Zero);
+            }
+
             if (retry == 0 && !cancellationToken.IsCancellationRequested)
             {
                 _logger.LogInformation("自动重建宿主并重试一次");
-                return await ExecuteCoreAsync(queryId, query, sink, connection, retry: 1, cancellationToken)
+                return await ExecuteCoreAsync(queryId, query, sink, connection, arguments, retry: 1, cancellationToken)
                     .ConfigureAwait(false);
             }
 
@@ -187,6 +197,7 @@ public sealed partial class ProcessQuerySession : IQuerySession
         finally
         {
             _isRunning = false;
+            _runningQueryId = null;
             _relay.Sink = null;
             if (ReferenceEquals(_runCompletion, runCompletion))
             {

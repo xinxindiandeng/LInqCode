@@ -13,12 +13,14 @@ public interface IQuerySession : IAsyncDisposable
     Task StartAsync(CancellationToken cancellationToken);
 
     /// <summary>执行编译产物；结果通过 sink 流式写回。</summary>
+    /// <param name="arguments">传给脚本入口（<c>Main(string[])</c>）的命令行参数；null 视为空数组。</param>
     Task<QueryExecutionSummary> ExecuteAsync(
         string queryId,
         CompiledQuery query,
         IResultSink sink,
         CancellationToken cancellationToken,
-        QueryConnection? connection = null);
+        QueryConnection? connection = null,
+        IReadOnlyList<string>? arguments = null);
 
     /// <summary>执行纯 SQL 查询。SQL 不经 Roslyn，结果按结果集写入网格块。</summary>
     Task<QueryExecutionSummary> ExecuteSqlAsync(

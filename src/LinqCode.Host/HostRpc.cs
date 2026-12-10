@@ -32,6 +32,7 @@ internal sealed class HostRpc : IHostRpc
     private IResultSink? _callback;
     private IControlCommandHost? _commandHost;
     private CancellationTokenSource? _currentQuery;
+    private volatile string? _currentQueryId;
     private int _busy;
 
     public HostRpc(
@@ -109,6 +110,7 @@ internal sealed class HostRpc : IHostRpc
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _currentQuery = linked;
+        _currentQueryId = request.QueryId;
         var pump = Task.Run(() => PumpAsync(channel.Reader, _callback, linked), CancellationToken.None);
 
         try
@@ -152,7 +154,8 @@ internal sealed class HostRpc : IHostRpc
                     linked.Token,
                     connection is null || _connectionFactory is null
                         ? null
-                        : () => _connectionFactory.Create(connection))
+                        : () => _connectionFactory.Create(connection),
+                    request.Args)
                 .ConfigureAwait(false);
 
             channel.Writer.TryComplete();
@@ -168,6 +171,7 @@ internal sealed class HostRpc : IHostRpc
         {
             ScriptSessions.AttachHost(request.QueryId, null);
             _currentQuery = null;
+            _currentQueryId = null;
             channel.Writer.TryComplete();
             Volatile.Write(ref _busy, 0);
         }
@@ -198,6 +202,15 @@ internal sealed class HostRpc : IHostRpc
 
     public Task CancelAsync(CancelQueryRequest request, CancellationToken cancellationToken)
     {
+        // 取消请求排在长脚本之后才被读到是常态：脚本已结束、下一次运行又开始了的话，
+        // 这条迟到的取消不能把新查询一起取消掉。
+        var current = _currentQueryId;
+        if (current is not null && !string.Equals(request.QueryId, current, StringComparison.Ordinal))
+        {
+            _logger.LogInformation("忽略过期取消请求 Query={QueryId} 当前={Current}", request.QueryId, current);
+            return Task.CompletedTask;
+        }
+
         _logger.LogInformation("收到取消请求 Query={QueryId}", request.QueryId);
         try
         {

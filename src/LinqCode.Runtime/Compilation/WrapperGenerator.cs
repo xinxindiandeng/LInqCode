@@ -21,6 +21,9 @@ public static partial class WrapperGenerator
     public const string GeneratedNamespace = "LpGenerated";
     public const string GeneratedType = "QueryRunner";
 
+    /// <summary>生成的入口要占用 <c>Main</c>，用户自己写的 Main 在 Program 模式里改叫这个名字。</summary>
+    public const string UserMainName = "__UserMain";
+
     internal static readonly string[] DefaultUsings =
     {
         "System",

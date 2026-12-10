@@ -42,6 +42,16 @@ public sealed record FormatOptions
     /// </remarks>
     public bool EmitGridHtml { get; init; } = true;
 
+    /// <summary>
+    /// 横表（<c>Dump(toGrid: true)</c> 或顶层匿名对象）是否为对象额外生成一份结构化网格载荷
+    /// （<see cref="ResultChunk.Grid"/>，块类型随之变成 <see cref="ResultPayloadKind.Grid"/>）。
+    /// </summary>
+    /// <remarks>
+    /// 图形界面从 HTML 横表里还原表格，不需要这份副本，默认关闭；CLI 的 <c>-format=json</c>
+    /// 是纯数据消费方，拿不到 HTML 里的单元格，只有这份载荷能给它列与行。
+    /// </remarks>
+    public bool EmitGridPayload { get; init; }
+
     public static FormatOptions Default { get; } = new();
 }
 

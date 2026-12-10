@@ -56,7 +56,8 @@ public sealed class LocalQuerySession : IQuerySession
         CompiledQuery query,
         IResultSink sink,
         CancellationToken cancellationToken,
-        QueryConnection? connection = null)
+        QueryConnection? connection = null,
+        IReadOnlyList<string>? arguments = null)
     {
         ArgumentNullException.ThrowIfNull(sink);
         IsRunning = true;
@@ -78,7 +79,8 @@ public sealed class LocalQuerySession : IQuerySession
                     chunk => channel.Writer.TryWrite(chunk),
                     _formatOptions,
                     cancellationToken,
-                    CreateConnectionFactory(connection))
+                    CreateConnectionFactory(connection),
+                    arguments)
                 .ConfigureAwait(false);
         }
         finally

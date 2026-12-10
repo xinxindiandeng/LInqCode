@@ -192,7 +192,7 @@ public static partial class WrapperGenerator
                     AppendMapped(namespaces, namespaceDeclaration, namespaceDeclaration, sourcePath);
                     break;
                 case GlobalStatementSyntax { Statement: LocalFunctionStatementSyntax function }:
-                    AppendMapped(members, function, function, sourcePath);
+                    AppendMapped(members, RenameUserMain(function), function, sourcePath);
                     break;
                 // Program 模式的顶层变量就是“字段初始化器”（LINQPad 语义）：方法要能访问它们，
                 // 且初始化顺序按源码。必须用 static 字段，实例字段初始化器不能引用其它实例字段（CS0236）。
@@ -218,6 +218,9 @@ public static partial class WrapperGenerator
                     // 扩展方法只能定义在顶级静态类中，Program 模式的嵌套类成员会被 C# 拒绝。
                     AppendMapped(namespaces, classDeclaration, classDeclaration, sourcePath);
                     break;
+                case MethodDeclarationSyntax mainMethod when mainMethod.Identifier.ValueText == "Main":
+                    AppendMapped(members, RenameUserMain(mainMethod), mainMethod, sourcePath);
+                    break;
                 case MemberDeclarationSyntax declaration:
                     AppendMapped(members, declaration, declaration, sourcePath);
                     break;
@@ -233,4 +236,25 @@ public static partial class WrapperGenerator
         declaration.Modifiers.Any(SyntaxKind.StaticKeyword)
         && declaration.Members.OfType<MethodDeclarationSyntax>().Any(method =>
             method.ParameterList.Parameters.FirstOrDefault()?.Modifiers.Any(SyntaxKind.ThisKeyword) == true);
+
+    /// <summary>
+    /// 用户写的 Main 改名为 <see cref="UserMainName"/>：生成的入口要占 <c>Main(string[])</c>，
+    /// 用户再按标准 .NET 写法声明 <c>Main(string[] args)</c> 就会与本方法 CS0111（static 还会 CS0017）。
+    /// </summary>
+    /// <remarks>
+    /// 代价：Main 体内自递归调用 Main、或别处显式写 <c>Main(...)</c> 会失效。这种写法在 LINQPad 式脚本里
+    /// 几乎见不到，换「标准入口可用」值得。行号映射仍按原节点算，诊断位置不变。
+    /// </remarks>
+    private static SyntaxNode RenameUserMain(LocalFunctionStatementSyntax function) =>
+        function.Identifier.ValueText == "Main"
+            ? function.WithIdentifier(RenameMainToken(function.Identifier))
+            : function;
+
+    private static SyntaxNode RenameUserMain(MethodDeclarationSyntax method) =>
+        method.Identifier.ValueText == "Main"
+            ? method.WithIdentifier(RenameMainToken(method.Identifier))
+            : method;
+
+    private static SyntaxToken RenameMainToken(SyntaxToken identifier) =>
+        SyntaxFactory.Identifier(identifier.LeadingTrivia, UserMainName, identifier.TrailingTrivia);
 }

@@ -60,6 +60,10 @@ public static partial class WrapperGenerator
     /// <c>RunStatements</c>（和字段/方法一样能访问实例成员，类型声明不会被塞进方法体），
     /// 有用户 <c>Main</c> 时按它在文件里的位置决定先跑语句还是先跑 Main。
     /// </summary>
+    /// <remarks>
+    /// 用户的 Main 在拆分时已改名成 <see cref="UserMainName"/>：生成的入口占着 <c>Main</c>，
+    /// 否则用户写标准入口 <c>Main(string[] args)</c> 会与本方法 CS0111。
+    /// </remarks>
     private static string BuildProgramEntryPoint(
         SyntaxNode? main,
         IReadOnlyList<StatementSyntax> statements,
@@ -121,7 +125,7 @@ public static partial class WrapperGenerator
         if (main is not null)
         {
             var target = isStatic ? $"{GeneratedNamespace}.{GeneratedType}." : "query.";
-            var call = $"{target}{(acceptsArgs ? "Main(args)" : "Main()")}";
+            var call = $"{target}{(acceptsArgs ? $"{UserMainName}(args)" : $"{UserMainName}()")}";
             builder.AppendLine(returnType switch
             {
                 "int" => $"            return {call};",

@@ -12,14 +12,16 @@ namespace LinqCode.Runtime.Execution;
 public static partial class QueryExecutor
 {
     // 调用与取值：反射调入口、必要时 await 返回值、把 TargetInvocationException 剥成内层异常。
-    private static object? Invoke(Assembly assembly, CompiledQuery query)
+    private static object? Invoke(Assembly assembly, CompiledQuery query, IReadOnlyList<string>? arguments)
     {
         if (query.IsProgram || query.EntryTypeName is null)
         {
             var entryPoint = assembly.EntryPoint
                 ?? throw new InvalidOperationException("程序集没有入口点。");
             var parameters = entryPoint.GetParameters();
-            var args = parameters.Length == 0 ? null : new object?[] { Array.Empty<string>() };
+            var args = parameters.Length == 0
+                ? null
+                : new object?[] { arguments is null ? Array.Empty<string>() : arguments.ToArray() };
             return entryPoint.Invoke(null, args);
         }
 

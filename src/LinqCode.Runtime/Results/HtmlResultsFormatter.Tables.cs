@@ -34,7 +34,8 @@ public sealed partial class HtmlResultsFormatter : IResultsFormatter
     }
 
     /// <summary>编译器生成的匿名类型名形如 <c>&lt;&gt;f__AnonymousType0`2</c>，不能直接展示给用户。</summary>
-    private static bool IsAnonymousTypeName(string? typeName) =>
+    /// <remarks>保持 internal：网格载荷的判定要跟这里的渲染条件一致（同一份横表，两种出口）。</remarks>
+    internal static bool IsAnonymousTypeName(string? typeName) =>
         typeName is not null && typeName.Contains("f__AnonymousType", StringComparison.Ordinal);
 
     /// <summary>顶层匿名对象渲染成一行横表：成员名当表头，与列表的列头同一套读法。</summary>

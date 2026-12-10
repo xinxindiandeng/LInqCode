@@ -29,7 +29,8 @@ public static partial class QueryExecutor
         Action<ResultChunk> emit,
         FormatOptions formatOptions,
         CancellationToken cancellationToken,
-        Func<System.Data.Common.DbConnection>? connectionFactory = null)
+        Func<System.Data.Common.DbConnection>? connectionFactory = null,
+        IReadOnlyList<string>? arguments = null)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(emit);
@@ -53,6 +54,7 @@ public static partial class QueryExecutor
                     emit,
                     formatOptions,
                     connectionFactory,
+                    arguments,
                     cancellationToken).ConfigureAwait(false);
             }
             finally
@@ -72,6 +74,7 @@ public static partial class QueryExecutor
         Action<ResultChunk> emit,
         FormatOptions formatOptions,
         Func<System.Data.Common.DbConnection>? connectionFactory,
+        IReadOnlyList<string>? arguments,
         CancellationToken cancellationToken)
     {
         var stopwatch = Stopwatch.StartNew();
@@ -97,7 +100,7 @@ public static partial class QueryExecutor
             loadContext.Resolving += resolver.Resolve;
 
             var assembly = loadContext.LoadFromAssemblyPath(query.AssemblyPath);
-            var value = Invoke(assembly, query);
+            var value = Invoke(assembly, query, arguments);
             value = await AwaitIfNeededAsync(value).ConfigureAwait(false);
 
             // 脚本入口在代码内已经通过 ScriptDump 输出表达式结果，

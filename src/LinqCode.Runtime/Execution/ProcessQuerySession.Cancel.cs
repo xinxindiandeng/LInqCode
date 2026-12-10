@@ -39,19 +39,17 @@ public sealed partial class ProcessQuerySession : IQuerySession
             return;
         }
 
-        if (!_isRunning || _host is null)
+        var host = _host;
+        if (!_isRunning || host is null)
         {
             return;
         }
 
-        try
-        {
-            await _host.CancelAsync(new CancelQueryRequest(SessionId), cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is ConnectionLostException or IOException or ObjectDisposedException)
-        {
-            _logger.LogWarning(ex, "发送取消请求失败");
-        }
+        // 软取消只能尽力而为，不能等回包：宿主的请求是串行处理的，长脚本跑着时这一帧
+        // 取消请求排到脚本结束才被读到（实测 Thread.Sleep(60000) 期间回包迟到整整 60 秒），
+        // 在这里 await 会把后面的硬取消窗口一起拖没。真正生效的软取消是调用方对
+        // ExecuteAsync 令牌的 Cancel——StreamJsonRpc 的 $/cancelRequest 通知走的是侧信道。
+        _ = SendSoftCancelAsync(host);
 
         // 查询已结束就不必空等硬取消窗口；等待期间仍可被调用方取消。
         var completion = _runCompletion;
@@ -80,6 +78,23 @@ public sealed partial class ProcessQuerySession : IQuerySession
         {
             _logger.LogWarning("软取消失败，强制结束宿主");
             await StopHostAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>尽力发出软取消请求；回包可能迟到到脚本结束之后，异常只记日志。</summary>
+    private async Task SendSoftCancelAsync(IHostRpc host)
+    {
+        try
+        {
+            await host.CancelAsync(
+                    new CancelQueryRequest(_runningQueryId ?? SessionId),
+                    CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            // 硬取消杀掉宿主时这条迟到的请求随连接一起消失，属预期；它是即发即忘的任务，不能带异常出去。
+            _logger.LogDebug(ex, "发送取消请求失败");
         }
     }
 

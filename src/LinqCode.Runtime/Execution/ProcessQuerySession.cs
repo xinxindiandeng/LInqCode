@@ -34,6 +34,9 @@ public sealed partial class ProcessQuerySession : IQuerySession
     private volatile JsonRpc? _rpc;
     private volatile IHostRpc? _host;
     private volatile bool _isRunning;
+
+    /// <summary>当前运行的查询标识：软取消要带上它，避免迟到的取消误伤下一次运行。</summary>
+    private volatile string? _runningQueryId;
     private volatile TaskCompletionSource? _runCompletion;
     private volatile CancellationTokenSource? _sqlCancellation;
 
