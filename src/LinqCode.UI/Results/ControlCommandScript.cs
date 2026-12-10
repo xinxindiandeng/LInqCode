@@ -86,10 +86,15 @@ internal static class ControlCommandScript
             ControlCommandKind.Copy => "lpCopy(el)",
             // eval 在 with 块内执行：code 里可以直接写 value / innerText 这些元素属性
             // （参考实现的 Eval 就是相对元素求值的），也能用导出给它的 el 与 args 两个变量。
+            //
+            // 【code 必须走形参，不能拼进函数体字符串】new Function 的函数体本身是一个字符串，
+            // 把 code 的字面量拼进去时，外层的 " 会被当成这个字符串的定界符吃掉：实测生成的是
+            // eval(value) 而不是 eval("value")，脚本拿到 ReferenceError「value is not defined」。
+            // 走形参之后 code 是运行时才求值的字符串，与它内含什么引号、括号无关。
             ControlCommandKind.Eval =>
-                "new Function('el', 'args', 'with (el) { return eval(' + " + codeJson + " + ') }')(el, args)",
+                "new Function('el', 'args', 'code', 'with (el) { return eval(code) }')(el, args, " + codeJson + ")",
             ControlCommandKind.Run =>
-                "new Function('el', 'args', 'with (el) { eval(' + " + codeJson + " + ') }')(el, args)",
+                "new Function('el', 'args', 'code', 'with (el) { eval(code) }')(el, args, " + codeJson + ")",
             // 没有元素 id 表示作用域是 window（EvalMethodOnWindow 那一族）。
             ControlCommandKind.InvokeMethod =>
                 $"(id ? el : window)[{methodJson}].apply(id ? el : window, args)",

@@ -8,9 +8,10 @@ namespace LinqCode.UI.Tests;
 /// 反向通道的翻译层：语义命令 → JS 片段，脚本回执 → 结果对象。
 /// </summary>
 /// <remarks>
-/// 这里只验字符串形状与解析，不启动 WebView —— 真 DOM 的行为由 <c>--shot</c>
-/// 门禁与手工验收脚本覆盖。分两层的好处是：改 JS 片段时这些用例会立刻指出
-/// 「哪条命令的拼法变了」，而不用等一次带界面的运行。
+/// 分两层：字符串形状断言（改片段时立刻指出「哪条命令的拼法变了」），
+/// 以及真 node 执行（<see cref="NodeFactAttribute"/>）—— 后者才是语义判据，
+/// 上一轮的引号错位就是四条形状断言全绿、真跑一次才暴露的。
+/// 真 WebView 的渲染行为仍由 <c>--shot</c> 门禁与手工验收覆盖。
 /// </remarks>
 public sealed class ControlCommandScriptTests
 {
@@ -26,16 +27,86 @@ public sealed class ControlCommandScriptTests
     }
 
     [Fact]
-    public void EvalPassesTheCodeAsAStringLiteralNotAsSource()
+    public void EvalPassesTheCodeAsAFunctionArgumentNotAsSource()
     {
-        // 代码里有引号和括号：拼进源码会破坏语法，作为字符串交给 eval 才安全。
+        // 代码里有引号和括号：拼进函数体字符串会破坏语法，作为实参传入才安全。
         const string code = "el.value.indexOf(')')";
 
         var script = ControlCommandScript.Build(
             new ControlCommand(ControlCommandKind.Eval, "lpctl-1", code, NeedResponse: true));
 
-        Assert.Contains("eval(", script, StringComparison.Ordinal);
-        Assert.DoesNotContain("return (el.value.indexOf", script, StringComparison.Ordinal);
+        var codeJson = System.Text.Json.JsonSerializer.Serialize(code);
+        Assert.Contains(")(el, args, " + codeJson + ")", script, StringComparison.Ordinal);
+        // 旧拼法（code 的字面量嵌进函数体字符串）会留下这个形状：外层引号被当定界符，
+        // 生成的是 eval(value) 而不是 eval("value")。留着这条是为了防回退。
+        Assert.DoesNotContain("return eval('", script, StringComparison.Ordinal);
+    }
+
+    [NodeFact]
+    public void EvalReadsElementPropertyInRealEngine()
+    {
+        // 参考实现里 Eval("value") 相对元素求值。真跑到引擎里才证明 with(el) + eval(code) 生效。
+        var output = NodeScript.Run(
+            new ControlCommand(ControlCommandKind.Eval, "lpctl-1", "value", NeedResponse: true),
+            NodeScript.Element("lpctl-1", "{ value: '初始值' }"));
+
+        var result = ControlCommandScript.Parse(output.Reply);
+        Assert.True(result.Ok, result.Error);
+        Assert.Equal("初始值", result.Value);
+    }
+
+    [NodeFact]
+    public void EvalKeepsStringLiteralsIntact()
+    {
+        // 上一轮的拼装方式会把这一层引号吃掉（生成 eval(a"b)），string 断言看不出来。
+        var output = NodeScript.Run(
+            new ControlCommand(ControlCommandKind.Eval, "lpctl-1", "'a\"b'", NeedResponse: true),
+            NodeScript.Element("lpctl-1", "{ value: '' }"));
+
+        var result = ControlCommandScript.Parse(output.Reply);
+        Assert.True(result.Ok, result.Error);
+        Assert.Equal("a\"b", result.Value);
+    }
+
+    [NodeFact]
+    public void EvalReturnsObjectsAsJsonText()
+    {
+        // Eval 的返回类型是 string：对象只能以 JSON 文本回来，否则脚本拿到 [object Object]。
+        var output = NodeScript.Run(
+            new ControlCommand(ControlCommandKind.Eval, "lpctl-1", "({ a: 1, b: 'x' })", NeedResponse: true),
+            NodeScript.Element("lpctl-1", "{ value: '' }"));
+
+        var result = ControlCommandScript.Parse(output.Reply);
+        Assert.True(result.Ok, result.Error);
+        Assert.Equal("""{"a":1,"b":"x"}""", result.Value);
+    }
+
+    [NodeFact]
+    public void RunExecutesForSideEffectWithoutReturningAValue()
+    {
+        // Run 与 Eval 的差别只在「要不要值」：副作用必须发生，回执里 value 必须是 null。
+        var output = NodeScript.Run(
+            new ControlCommand(ControlCommandKind.Run, "lpctl-1", "counter.value = Number(value) + 1"),
+            NodeScript.Element("lpctl-1", "{ value: '41', counter: { value: 0 } }"),
+            state: "globalThis.__elements['lpctl-1'].counter.value");
+
+        var result = ControlCommandScript.Parse(output.Reply);
+        Assert.True(result.Ok, result.Error);
+        Assert.Null(result.Value);
+        Assert.Equal("42", output.State);
+    }
+
+    [NodeFact]
+    public void MissingElementFailsWithAReasonInsteadOfThrowing()
+    {
+        // 真引擎里 el 为 null 时，命令不能继续执行（TypeError 会掩盖「元素没渲染」这个原因）。
+        var output = NodeScript.Run(
+            new ControlCommand(ControlCommandKind.Focus, "lpctl-404"),
+            NodeScript.Element("lpctl-1", "{ value: '' }"));
+
+        var result = ControlCommandScript.Parse(output.Reply);
+        Assert.False(result.Ok);
+        Assert.Contains("lpctl-404", result.Error!, StringComparison.Ordinal);
     }
 
     [Fact]
