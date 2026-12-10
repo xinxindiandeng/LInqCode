@@ -178,7 +178,15 @@ public sealed class OutputWriter : IResultSink
             chunk.Text,
             chunk.Html,
             chunk.Error is { } error
-                ? new JsonError(error.Code, error.MessageKey, error.Message, error.Details, error.ExceptionType, error.StackTrace)
+                // stdout 是给程序消费的：消息与栈里的本机绝对路径折叠成文件名，
+                // 否则一份 JSON 会带上目录结构与用户名（日志通道另有 Redactor 兜密钥）。
+                ? new JsonError(
+                    error.Code,
+                    error.MessageKey,
+                    PathScrubber.Scrub(error.Message),
+                    PathScrubber.Scrub(error.Details),
+                    error.ExceptionType,
+                    error.StackTrace is null ? null : PathScrubber.Scrub(error.StackTrace))
                 : null,
             chunk.Grid,
             chunk.Timestamp,

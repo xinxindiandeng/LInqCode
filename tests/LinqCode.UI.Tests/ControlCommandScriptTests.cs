@@ -82,6 +82,20 @@ public sealed class ControlCommandScriptTests
     }
 
     [NodeFact]
+    public void EvalOfNullComesBackAsNullNotTheStringNull()
+    {
+        // null 走 JSON.stringify 会变成字符串 "null"，脚本那边拿到的是
+        // "null" 而不是 null —— 判空从此失效，而且很难看出是编码层的问题。
+        var output = NodeScript.Run(
+            new ControlCommand(ControlCommandKind.Eval, "lpctl-1", "null", NeedResponse: true),
+            NodeScript.Element("lpctl-1", "{ value: '' }"));
+
+        var result = ControlCommandScript.Parse(output.Reply);
+        Assert.True(result.Ok, result.Error);
+        Assert.Null(result.Value);
+    }
+
+    [NodeFact]
     public void RunExecutesForSideEffectWithoutReturningAValue()
     {
         // Run 与 Eval 的差别只在「要不要值」：副作用必须发生，回执里 value 必须是 null。

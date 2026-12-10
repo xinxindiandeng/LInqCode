@@ -107,6 +107,44 @@ internal static class HtmlDumpParser
                     }
 
                     break;
+                case "pre" or "code":
+                    // 等宽块的内容本来就有换行语义：压成一行会把栈、代码、多行文本挤成一句。
+                    // 文本块最终渲染成 <pre>，换行能原样保留。
+                    AddPreformatted(items, title, child.Value);
+                    break;
+                case "summary":
+                    AddText(items, title, Collapse(child.Value));
+                    break;
+                case "details":
+                    // Arc 没有折叠控件：内容全部展开（比折叠着看不见更有用），
+                    // 有子元素就逐层下钻，否则把文字收下。
+                    if (child.HasElements)
+                    {
+                        Visit(items, child, title, depth + 1);
+                    }
+                    else
+                    {
+                        AddText(items, title, Collapse(child.Value));
+                    }
+
+                    break;
+                case "a":
+                    AddLink(items, title, child);
+                    break;
+                case "hr":
+                    // 分隔线在块式结果里没有对应的视觉元素，跳过而不是输出一条空文本。
+                    break;
+                case "p" or "li" or "ul" or "ol" or "blockquote" or "h1" or "h2" or "h3" or "h4" or "h5" or "h6":
+                    if (child.HasElements)
+                    {
+                        Visit(items, child, title, depth + 1);
+                    }
+                    else
+                    {
+                        AddText(items, title, Collapse(child.Value));
+                    }
+
+                    break;
                 case "div" or "span":
                     // lp-dump / lp-note / 其它包装层：有子元素就继续下钻，没有就把文字收下。
                     if (child.HasElements)
@@ -216,6 +254,31 @@ internal static class HtmlDumpParser
         }
 
         items.Add(new TextResult(title, text));
+    }
+
+    /// <summary>等宽内容：只去掉首尾空行，中间的缩进与换行都是信息，不能压。</summary>
+    private static void AddPreformatted(List<DocumentResult> items, string title, string text)
+    {
+        var trimmed = text.Replace("\r\n", "\n", StringComparison.Ordinal).Trim('\n', '\r', ' ');
+        AddText(items, title, trimmed);
+    }
+
+    /// <summary>
+    /// 链接：Arc 的结果块没有可点击元素，但把目标地址写在文字后面，
+    /// 至少能让用户复制到浏览器里 —— 比只剩一句「站点」有用。
+    /// </summary>
+    private static void AddLink(List<DocumentResult> items, string title, XElement anchor)
+    {
+        var text = Collapse(anchor.Value);
+        var href = anchor.Attribute("href")?.Value;
+
+        if (string.IsNullOrWhiteSpace(href) || string.Equals(href, text, StringComparison.Ordinal))
+        {
+            AddText(items, title, text);
+            return;
+        }
+
+        AddText(items, title, text.Length == 0 ? href : $"{text} ({href})");
     }
 
     private static bool HasClass(XElement element, string name) =>

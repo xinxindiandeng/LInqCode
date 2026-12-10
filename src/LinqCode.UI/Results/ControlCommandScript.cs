@@ -48,7 +48,6 @@ internal static class ControlCommandScript
         })();
         </script>
         """;
-
     /// <summary>把一条命令拼成自求值脚本。</summary>
     /// <param name="command">命令内容。</param>
     public static string Build(ControlCommand command)
@@ -63,7 +62,9 @@ internal static class ControlCommandScript
 
         return $$"""
             (function () {
-              const lpEncode = r => r === undefined ? null : (typeof r === 'string' ? r : JSON.stringify(r));
+              // null 必须原样回去：JSON.stringify(null) 得到的是字符串 "null"，
+              // 脚本那边 Eval("null") 会拿到字符串而不是 null，与 undefined 的语义也对不上。
+              const lpEncode = r => r == null ? null : (typeof r === 'string' ? r : JSON.stringify(r));
               try {
                 const id = {{idJson}};
                 const el = id ? document.getElementById(id) : null;

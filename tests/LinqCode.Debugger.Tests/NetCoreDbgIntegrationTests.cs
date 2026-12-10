@@ -14,9 +14,10 @@ namespace LinqCode.Debugger.Tests;
 /// <summary>
 /// 真实调试链路验证：编译查询 → netcoredbg 启动 LinqCode.Host → 断点命中 → 调用栈/局部变量可用。
 /// <para>
-/// 这是**显式开启**的集成测试：它要求宿主能真正跑起一个 netcoredbg（可执行文件存在还不够，
-/// 适配器必须能在本机与目标运行时完成握手）。沙箱、受限机器、以及适配器版本不匹配时会失败，
-/// 而这种失败与被测代码无关，不该把默认门禁染红。设置 <c>LINQCODE_DEBUGGER_INTEGRATION=1</c> 才执行。
+/// 这是**条件启用**的集成测试：它要求宿主能真正跑起一个 netcoredbg（可执行文件存在还不够，
+/// 适配器必须能在本机与目标运行时完成握手）。适配器存在就自动执行；
+/// 缺失时在发现阶段标为 Skip 并写明原因（见 <see cref="DebuggerIntegrationFactAttribute"/>）——
+/// 「没跑」必须出现在报告里，不能混进通过数里。
 /// </para>
 /// <para>
 /// 协议层（initialize/launch/断点/暂停/继续）的回归由假适配器测试覆盖，默认门禁不依赖外部可执行文件。
@@ -334,27 +335,39 @@ public sealed class NetCoreDbgIntegrationTests
 }
 
 /// <summary>
-/// 真实 netcoredbg 集成测试的开关。默认在**发现阶段**标为 Skipped，让「这条没跑」出现在测试报告里，
-/// 而不是一条看起来通过的绿条；设置 <c>LINQCODE_DEBUGGER_INTEGRATION=1</c> 且本机有适配器才执行。
+/// 真实 netcoredbg 集成测试的开关：默认「本机具备条件就跑」，缺条件时在**发现阶段**标为 Skipped。
 /// </summary>
-/// <remarks>xUnit 2.x 没有运行期动态跳过，只能在 <see cref="FactAttribute.Skip"/> 上做判断。</remarks>
+/// <remarks>
+/// 【为什么不再要求显式开启】旧行为是必须设置 <c>LINQCODE_DEBUGGER_INTEGRATION=1</c> 才执行，
+/// 于是默认门禁那句「全绿」里从来不包含真机调试 —— 适配器坏了、协议退化了都看不出来。
+/// 现在适配器存在就自动跑；缺失仍是可见的 Skip（测试报告里明确写出原因），不是一条假绿。
+/// <para>
+/// 想临时排除它：<c>LINQCODE_DEBUGGER_INTEGRATION=0</c>。CI 上三平台都没装 netcoredbg，
+/// 因此那边照旧是 Skip —— 真机验证由本地或带调试器的流水线承担。
+/// </para>
+/// <para>xUnit 2.x 没有运行期动态跳过，只能在 <see cref="FactAttribute.Skip"/> 上做判断。</para>
+/// </remarks>
 internal sealed class DebuggerIntegrationFactAttribute : FactAttribute
 {
     private const string EnableEnvironmentVariable = "LINQCODE_DEBUGGER_INTEGRATION";
 
     public DebuggerIntegrationFactAttribute()
     {
-        if (Environment.GetEnvironmentVariable(EnableEnvironmentVariable) != "1")
+        if (Environment.GetEnvironmentVariable(EnableEnvironmentVariable) == "0")
         {
-            Skip = $"需要设置 {EnableEnvironmentVariable}=1（真实 netcoredbg 集成测试）";
+            Skip = $"已用 {EnableEnvironmentVariable}=0 关闭真实调试集成测试";
+            return;
         }
-        else if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "LinqCode.Host.dll")))
+
+        if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "LinqCode.Host.dll")))
         {
-            Skip = "测试输出里没有 LinqCode.Host.dll";
+            Skip = "测试输出里没有 LinqCode.Host.dll（先构建解决方案）";
+            return;
         }
-        else if (NetCoreDbgLocator.Resolve() is null)
+
+        if (NetCoreDbgLocator.Resolve() is null)
         {
-            Skip = "未找到 netcoredbg 适配器";
+            Skip = "未找到 netcoredbg 适配器（集成测试需要真实调试器）";
         }
     }
 }

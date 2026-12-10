@@ -166,4 +166,66 @@ public sealed class HtmlDumpParserTests
         var collapsed = Assert.IsType<GridResult>(Assert.Single(HtmlDumpParser.Parse(html, "订单", level: 0)));
         Assert.Equal("客户 {2}", collapsed.Rows[1].Cells[1].Text);
     }
+
+    [Fact]
+    public void PreformattedBlocksKeepTheirLineBreaks()
+    {
+        // 异常栈、代码片段、多行文本都在 <pre> 里：压成一行等于把结构抹掉。
+        const string html = """
+            <div class="lp-dump"><pre>第一行
+            第二行
+               缩进</pre></div>
+            """;
+
+        var item = Assert.IsType<TextResult>(Assert.Single(HtmlDumpParser.Parse(html, "栈")));
+
+        Assert.Contains('\n', item.Text);
+        Assert.Contains("第二行", item.Text, StringComparison.Ordinal);
+        Assert.Contains("   缩进", item.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DetailsContentIsExpandedInsteadOfDropped()
+    {
+        // Arc 没有折叠控件；旧实现把 <details> 当普通元素走 default 分支，
+        // 只留下压平后的一行字，结构信息全丢。现在逐层展开，内容一条不少。
+        const string html = """
+            <div class="lp-dump"><details><summary>更多</summary><p>细节内容</p></details></div>
+            """;
+
+        var items = HtmlDumpParser.Parse(html, "Dump");
+
+        Assert.Contains(items, item => item is TextResult text && text.Text.Contains("更多", StringComparison.Ordinal));
+        Assert.Contains(items, item => item is TextResult text && text.Text.Contains("细节内容", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void LinksKeepTheTargetAddress()
+    {
+        const string html = """
+            <div class="lp-dump"><a href="https://example.com">站点</a></div>
+            """;
+
+        var item = Assert.IsType<TextResult>(Assert.Single(HtmlDumpParser.Parse(html, "Dump")));
+
+        Assert.Contains("站点", item.Text, StringComparison.Ordinal);
+        Assert.Contains("https://example.com", item.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ParagraphsAndListItemsBecomeText()
+    {
+        const string html = """
+            <div class="lp-dump"><ul><li>第一条</li><li>第二条</li></ul><p>结语</p></div>
+            """;
+
+        var texts = HtmlDumpParser.Parse(html, "Dump")
+            .OfType<TextResult>()
+            .Select(item => item.Text)
+            .ToArray();
+
+        Assert.Contains("第一条", texts);
+        Assert.Contains("第二条", texts);
+        Assert.Contains("结语", texts);
+    }
 }
