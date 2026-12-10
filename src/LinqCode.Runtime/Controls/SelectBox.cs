@@ -171,7 +171,9 @@ public class SelectBox : Control
             builder.Append("<option value=\"").Append(index.ToString(CultureInfo.InvariantCulture)).Append('"');
             if (_selected.Contains(index))
             {
-                builder.Append(" selected");
+                // 布尔属性写成名值对：HTML 允许裸写 selected，严格 XML 解析器不接受
+                // （「'>' is an unexpected token, expected '='」），而我们产物的消费方里两者都有。
+                builder.Append(" selected=\"selected\"");
             }
 
             builder.Append('>')

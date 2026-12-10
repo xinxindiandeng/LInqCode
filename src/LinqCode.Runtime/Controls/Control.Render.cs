@@ -14,16 +14,19 @@ public partial class Control
         OnRendering();
         builder.Append('<').Append(TagName);
         RenderAttributesWithCommon(builder);
-        builder.Append('>');
 
         // <c>input</c> / <c>img</c> 这类 void 元素没有内容也没有闭合标签。
-        // 输出 <c>&lt;/input&gt;</c> 浏览器会当垃圾忽略，但严格 XML 解析器（以及 Arc 自己的
-        // 遍历器）会直接报错 —— 「暂时无害」的东西不该留在产物里。
-        if (!IsVoidElement)
+        // 写成 <c> &lt;input … /&gt;</c>：HTML5 接受这个斜杠，严格 XML 解析器也接受 ——
+        // 只写 <c>&lt;input&gt;</c> 在浏览器里没事，在 XML 解析器（以及 Arc 自己的遍历器）里是错误。
+        if (IsVoidElement)
         {
-            RenderBody(builder);
-            builder.Append("</").Append(TagName).Append('>');
+            builder.Append(" />");
+            return;
         }
+
+        builder.Append('>');
+        RenderBody(builder);
+        builder.Append("</").Append(TagName).Append('>');
     }
 
     /// <summary>

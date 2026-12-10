@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using LinqCode.Abstractions.Execution;
 using LinqCode.Core.Queries;
 using LinqCode.Runtime.Compilation;
@@ -106,6 +107,38 @@ public sealed class ControlMarkupTests
         Assert.True(
             compiled.IsSuccess,
             string.Join(Environment.NewLine, compiled.Diagnostics.Select(diagnostic => diagnostic.Message)));
+    }
+
+    [Fact]
+    public void EveryControlProducesWellFormedMarkup()
+    {
+        // 严格解析一次：属性重复（href 输出两遍）、void 元素带闭合标签、属性值没转义，
+        // 这三类问题在浏览器里「看着没事」，在严格解析器上直接是硬失败。
+        // 逐条断言而不是整组一次，报错时能看出是哪个控件坏了。
+        Control[] controls =
+        [
+            new Button("按钮"),
+            new TextBox("文本"),
+            new CheckBox("勾选"),
+            new RadioButton("单选"),
+            new SelectBox(new[] { "一", "二" }),
+            new TextArea("多行"),
+            new Hyperlink("站点", "https://example.com"),
+            new IFrame { SrcDoc = "<p>hi</p>" },
+            new Image("data:image/png;base64,AAAA", ScaleMode.Unscaled),
+            new Div("容器"),
+            new Span("行内"),
+        ];
+
+        foreach (var control in controls)
+        {
+            var html = control.ToHtml();
+            var error = Record.Exception(() => XDocument.Parse("<root>" + html + "</root>"));
+
+            Assert.True(
+                error is null,
+                $"{control.GetType().Name} 的标记不是合法 XML：{error?.Message}{Environment.NewLine}{html}");
+        }
     }
 
     private static int Count(string text, string value)
