@@ -1,8 +1,8 @@
-using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 using LinqCode.Abstractions.NuGet;
+using Microsoft.Extensions.Logging;
 
 namespace LinqCode.Runtime.NuGet;
 
@@ -113,6 +113,24 @@ public sealed partial class NuGetRestorer : IPackageRestorer, IDisposable
         }
     }
 
+    /// <summary>「源没给哈希」这条告警的唯一出口。</summary>
+    /// <remarks>
+    /// 【为什么是 Warning 而不是 Debug】跳过的是一次完整性校验：功能可用，但少了一道验证。
+    /// 事后追查「这个包到底有没有校验过」只能靠这条记录；而发布版里
+    /// <c>Debug.WriteLine</c> 不流向任何持久化通道，写在那里等于没写。
+    /// <para>
+    /// 【为什么三种原因合并成一条】HTTP 非 2xx / 连不上 / 超时，对用户是同一件事 ——
+    /// 这个源给不了哈希。分别开三个事件号只会让查询日志时多写三个过滤条件。
+    /// </para>
+    /// </remarks>
+    private void LogHashSkipped(Uri source, PackageRef package, string reason) =>
+        _logger.LogWarning(
+            "包 {PackageId} {Version} 来自 {Source} 的 .nupkg.sha512 不可用（{Reason}），本次跳过完整性校验。",
+            package.Id,
+            package.Version,
+            source.AbsoluteUri,
+            reason);
+
     /// <summary>
     /// 校验 flat container 提供的 .sha512（base64）；源没提供时跳过校验并使用已下载的包。
     /// </summary>
@@ -147,17 +165,16 @@ public sealed partial class NuGetRestorer : IPackageRestorer, IDisposable
             }
             else
             {
-                Debug.WriteLine(
-                    $"源 {source.AbsoluteUri} 未提供 {package} 的 .sha512（HTTP {(int)response.StatusCode}），跳过完整性校验。");
+                LogHashSkipped(source, package, $"源返回 HTTP {(int)response.StatusCode}");
             }
         }
         catch (HttpRequestException ex)
         {
-            Debug.WriteLine($"获取 {package} 的 .sha512 失败：{ex.Message}；跳过完整性校验。");
+            LogHashSkipped(source, package, "取哈希时连接失败：" + ex.Message);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            Debug.WriteLine($"获取 {package} 的 .sha512 超时；跳过完整性校验。");
+            LogHashSkipped(source, package, "取哈希超时");
         }
 
         if (expectedText is null)

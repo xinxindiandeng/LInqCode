@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using LinqCode.Abstractions.NuGet;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace LinqCode.Runtime.NuGet;
 
@@ -21,6 +23,7 @@ public sealed partial class NuGetRestorer : IPackageRestorer, IDisposable
     private readonly bool _ownsClient;
     private readonly IReadOnlyList<Uri> _sources;
     private readonly Uri _searchSource;
+    private readonly ILogger<NuGetRestorer> _logger;
     private int _disposed;
 
     /// <param name="cache">包缓存目录。</param>
@@ -28,12 +31,14 @@ public sealed partial class NuGetRestorer : IPackageRestorer, IDisposable
     /// <param name="packageSource">主包源；<see langword="null"/> 用 <see cref="DefaultPackageSource"/>。</param>
     /// <param name="searchSource">搜索服务地址。</param>
     /// <param name="additionalSources">备用包源，主源上「没有这个包」时按顺序尝试。</param>
+    /// <param name="logger">日志；<see langword="null"/> 时静默（测试与无日志宿主）。</param>
     public NuGetRestorer(
         NuGetCache cache,
         HttpClient? httpClient = null,
         Uri? packageSource = null,
         Uri? searchSource = null,
-        IReadOnlyList<Uri>? additionalSources = null)
+        IReadOnlyList<Uri>? additionalSources = null,
+        ILogger<NuGetRestorer>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(cache);
         _cache = cache;
@@ -58,6 +63,7 @@ public sealed partial class NuGetRestorer : IPackageRestorer, IDisposable
 
         _ownsClient = httpClient is null;
         _client = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        _logger = logger ?? NullLogger<NuGetRestorer>.Instance;
     }
 
     public string TargetFramework { get; init; } = "net10.0";
@@ -69,10 +75,12 @@ public sealed partial class NuGetRestorer : IPackageRestorer, IDisposable
     /// <param name="cache">包缓存目录。</param>
     /// <param name="startDirectory">从哪里开始向上找配置；<see langword="null"/> 用程序目录。</param>
     /// <param name="httpClient">外部 HttpClient。</param>
+    /// <param name="logger">日志；<see langword="null"/> 时静默。</param>
     public static NuGetRestorer FromConfig(
         NuGetCache cache,
         string? startDirectory = null,
-        HttpClient? httpClient = null)
+        HttpClient? httpClient = null,
+        ILogger<NuGetRestorer>? logger = null)
     {
         var sources = NuGetConfigSources.Load(startDirectory);
         return new NuGetRestorer(
@@ -80,7 +88,8 @@ public sealed partial class NuGetRestorer : IPackageRestorer, IDisposable
             httpClient,
             sources.Count > 0 ? sources[0] : null,
             searchSource: null,
-            additionalSources: sources.Count > 1 ? [.. sources.Skip(1)] : null);
+            additionalSources: sources.Count > 1 ? [.. sources.Skip(1)] : null,
+            logger: logger);
     }
 
     private static Uri NormalizeSource(Uri source) =>

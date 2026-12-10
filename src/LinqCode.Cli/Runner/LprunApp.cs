@@ -11,6 +11,7 @@ using LinqCode.Runtime.Compilation;
 using LinqCode.Runtime.Connections;
 using LinqCode.Runtime.Execution;
 using LinqCode.Runtime.NuGet;
+using Microsoft.Extensions.Logging;
 
 namespace LinqCode.Cli.Runner;
 
@@ -50,10 +51,17 @@ public sealed partial class LprunApp : IDisposable
     public static string DefaultConnectionsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LinqCode", "connections.json");
 
-    public static LprunApp CreateDefault()
+    /// <param name="loggerFactory">
+    /// 日志工厂；<see langword="null"/> 时各部件静默（测试与嵌入式宿主）。
+    /// 传进来的理由只有一个：还原器的「跳过完整性校验」告警必须落到 cli.log，
+    /// 否则发布版里这条信息不会出现在任何地方。
+    /// </param>
+    public static LprunApp CreateDefault(ILoggerFactory? loggerFactory = null)
     {
-        var restorer = NuGetRestorer.FromConfig(new NuGetCache(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LinqCode", "nuget")));
+        var restorer = NuGetRestorer.FromConfig(
+            new NuGetCache(Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LinqCode", "nuget")),
+            logger: loggerFactory?.CreateLogger<NuGetRestorer>());
         return new LprunApp(
             new RoslynQueryCompiler(),
             new QuerySessionFactory(

@@ -198,7 +198,8 @@ public static partial class ArcComposition
         services.AddSingleton(_ => new NuGetCache(
             Path.Combine(platform.Paths.RoamingAppData, "arc", "nuget")));
         services.AddSingleton<IPackageRestorer>(sp => NuGetRestorer.FromConfig(
-            sp.GetRequiredService<NuGetCache>()));
+            sp.GetRequiredService<NuGetCache>(),
+            logger: sp.GetRequiredService<ILoggerFactory>().CreateLogger<NuGetRestorer>()));
 
         // 语义：诊断、补全、转到定义、重命名、格式化全在 LinqCode.Runtime，界面只经契约使用。
         services.AddSingleton<ISemanticService>(_ => new RoslynSemanticService());

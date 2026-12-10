@@ -83,7 +83,9 @@ public static class CompositionRoot
         {
             var paths = sp.GetRequiredService<IAppPaths>();
             // 读 NuGet.config 的 packageSources：镜像源只写在配置里，不读等于让用户配了看不见的效果。
-            return NuGetRestorer.FromConfig(new NuGetCache(Path.Combine(paths.LocalAppData, "nuget")));
+            return NuGetRestorer.FromConfig(
+                new NuGetCache(Path.Combine(paths.LocalAppData, "nuget")),
+                logger: sp.GetRequiredService<ILoggerFactory>().CreateLogger<NuGetRestorer>());
         });
         services.AddSingleton<IPackageRestorer>(sp => sp.GetRequiredService<NuGetRestorer>());
 

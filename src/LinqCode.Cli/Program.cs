@@ -64,7 +64,7 @@ internal static class Program
 
         try
         {
-            using var app = LprunApp.CreateDefault();
+            using var app = LprunApp.CreateDefault(loggerFactory);
             return await app.RunAsync(parsed.Args!, Console.Out, Console.Error, cancellation.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)

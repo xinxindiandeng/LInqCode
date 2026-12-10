@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using LinqCode.Abstractions.NuGet;
 using LinqCode.Runtime.NuGet;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace LinqCode.Runtime.Tests;
@@ -196,14 +197,47 @@ public sealed class NuGetTests : IDisposable
         var handler = new FakeNuGetHandler();
         handler.Add("https://nuget.test/v3-flatcontainer/sample.pkg/1.1.0/sample.pkg.1.1.0.nupkg", nupkg);
 
+        var logger = new CapturingLogger<NuGetRestorer>();
         using var restorer = new NuGetRestorer(
             new NuGetCache(Path.Combine(_dir, "cache")),
             new HttpClient(handler),
-            new Uri("https://nuget.test/v3-flatcontainer/"));
+            new Uri("https://nuget.test/v3-flatcontainer/"),
+            logger: logger);
 
         var references = await restorer.RestoreAsync([new PackageRef("sample.pkg", "1.1.0")], CancellationToken.None);
 
         Assert.Equal("sample.dll", Path.GetFileName(Assert.Single(references)));
+
+        // 跳过完整性校验必须留下痕迹：否则「这个包校验过没有」事后无从追查。
+        var warning = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Warning, warning.Level);
+        Assert.Contains("sample.pkg", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("1.1.0", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("nuget.test", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("404", warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RestorerDoesNotWarnWhenTheSourceProvidesAHash()
+    {
+        // 对照：源给了哈希时不该有这条告警，否则日志里每装一个包就多一条噪声。
+        var nupkg = CreatePackageBytes("sample.pkg", "1.1.0", ("lib/net10.0/sample.dll", "online"));
+        var handler = new FakeNuGetHandler();
+        handler.Add("https://nuget.test/v3-flatcontainer/sample.pkg/1.1.0/sample.pkg.1.1.0.nupkg", nupkg);
+        handler.Add(
+            "https://nuget.test/v3-flatcontainer/sample.pkg/1.1.0/sample.pkg.1.1.0.nupkg.sha512",
+            Encoding.ASCII.GetBytes(Convert.ToBase64String(SHA512.HashData(nupkg))));
+
+        var logger = new CapturingLogger<NuGetRestorer>();
+        using var restorer = new NuGetRestorer(
+            new NuGetCache(Path.Combine(_dir, "cache")),
+            new HttpClient(handler),
+            new Uri("https://nuget.test/v3-flatcontainer/"),
+            logger: logger);
+
+        await restorer.RestoreAsync([new PackageRef("sample.pkg", "1.1.0")], CancellationToken.None);
+
+        Assert.DoesNotContain(logger.Entries, entry => entry.Level >= LogLevel.Warning);
     }
 
     [Fact]
@@ -537,6 +571,24 @@ public sealed class NuGetTests : IDisposable
         }
 
         return path;
+    }
+
+    private sealed class CapturingLogger<T> : Microsoft.Extensions.Logging.ILogger<T>
+    {
+        public List<(Microsoft.Extensions.Logging.LogLevel Level, string Message)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            Microsoft.Extensions.Logging.LogLevel logLevel,
+            Microsoft.Extensions.Logging.EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) =>
+            Entries.Add((logLevel, formatter(state, exception)));
     }
 
     private sealed class FakeNuGetHandler : HttpMessageHandler
