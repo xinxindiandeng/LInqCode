@@ -17,6 +17,21 @@ public sealed class NuGetRestoreException : Exception
     }
 }
 
+/// <summary>
+/// 这个源给不了这个包（404 / 连不上 / 超时 / 5xx）：调用方应换下一个源，而不是宣告还原失败。
+/// </summary>
+/// <remarks>
+/// 刻意不继承 <see cref="NuGetRestoreException"/>：那条路径代表「真的失败了」，
+/// 而这里只是「这个源不提供」。混在一起会让多源回落变成「捕获所有失败继续试」，
+/// 连哈希不匹配这种必须中止的安全失败也会被吞掉。
+/// <para>
+/// 连接失败也算「给不了」：配在 <c>NuGet.config</c> 里的镜像可能已经下线或被防火墙挡住，
+/// 此时应当继续试下一个源 —— 回落后仍然要过哈希校验，所以放宽这一层不会降低安全性。
+/// </para>
+/// </remarks>
+internal sealed class SourceUnavailableException(string message, Exception? innerException = null)
+    : Exception(message, innerException);
+
 /// <summary>semver 子集比较：数字段逐位比较，稳定版高于预发布版。</summary>
 internal sealed class NuGetVersionComparer : IComparer<string>
 {

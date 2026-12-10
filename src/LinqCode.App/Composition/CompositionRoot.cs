@@ -82,7 +82,8 @@ public static class CompositionRoot
         services.AddSingleton(sp =>
         {
             var paths = sp.GetRequiredService<IAppPaths>();
-            return new NuGetRestorer(new NuGetCache(Path.Combine(paths.LocalAppData, "nuget")));
+            // 读 NuGet.config 的 packageSources：镜像源只写在配置里，不读等于让用户配了看不见的效果。
+            return NuGetRestorer.FromConfig(new NuGetCache(Path.Combine(paths.LocalAppData, "nuget")));
         });
         services.AddSingleton<IPackageRestorer>(sp => sp.GetRequiredService<NuGetRestorer>());
 

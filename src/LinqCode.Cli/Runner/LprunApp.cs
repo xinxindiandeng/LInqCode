@@ -52,7 +52,7 @@ public sealed partial class LprunApp : IDisposable
 
     public static LprunApp CreateDefault()
     {
-        var restorer = new NuGetRestorer(new NuGetCache(Path.Combine(
+        var restorer = NuGetRestorer.FromConfig(new NuGetCache(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LinqCode", "nuget")));
         return new LprunApp(
             new RoslynQueryCompiler(),

@@ -197,7 +197,7 @@ public static partial class ArcComposition
         // 还原器命中缓存时不联网，所以每次运行前调用它也不会拖慢「跑一下」。
         services.AddSingleton(_ => new NuGetCache(
             Path.Combine(platform.Paths.RoamingAppData, "arc", "nuget")));
-        services.AddSingleton<IPackageRestorer>(sp => new NuGetRestorer(
+        services.AddSingleton<IPackageRestorer>(sp => NuGetRestorer.FromConfig(
             sp.GetRequiredService<NuGetCache>()));
 
         // 语义：诊断、补全、转到定义、重命名、格式化全在 LinqCode.Runtime，界面只经契约使用。

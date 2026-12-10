@@ -165,6 +165,77 @@ public sealed class NuGetTests : IDisposable
     }
 
     [Fact]
+    public async Task RestorerFallsBackToNextSourceWhenTheFirstHasNoPackage()
+    {
+        var nupkg = CreatePackageBytes("sample.pkg", "1.1.0", ("lib/net10.0/sample.dll", "online"));
+        var handler = new FakeNuGetHandler();
+        handler.Add(
+            "https://second.test/v3-flatcontainer/sample.pkg/1.1.0/sample.pkg.1.1.0.nupkg",
+            nupkg);
+        handler.Add(
+            "https://second.test/v3-flatcontainer/sample.pkg/1.1.0/sample.pkg.1.1.0.nupkg.sha512",
+            Encoding.ASCII.GetBytes(Convert.ToBase64String(SHA512.HashData(nupkg))));
+
+        using var restorer = new NuGetRestorer(
+            new NuGetCache(Path.Combine(_dir, "cache")),
+            new HttpClient(handler),
+            new Uri("https://first.test/v3-flatcontainer/"),
+            additionalSources: [new Uri("https://second.test/v3-flatcontainer/")]);
+
+        var references = await restorer.RestoreAsync([new PackageRef("sample.pkg", "1.1.0")], CancellationToken.None);
+
+        Assert.Equal("sample.dll", Path.GetFileName(Assert.Single(references)));
+    }
+
+    [Fact]
+    public async Task RestorerAcceptsPackageWhenSourceProvidesNoHash()
+    {
+        // 国内镜像不提供 .nupkg.sha512（实测 404），包本身是好的：
+        // 把它当硬性前提的结果是「包下好了、功能却用不了」。
+        var nupkg = CreatePackageBytes("sample.pkg", "1.1.0", ("lib/net10.0/sample.dll", "online"));
+        var handler = new FakeNuGetHandler();
+        handler.Add("https://nuget.test/v3-flatcontainer/sample.pkg/1.1.0/sample.pkg.1.1.0.nupkg", nupkg);
+
+        using var restorer = new NuGetRestorer(
+            new NuGetCache(Path.Combine(_dir, "cache")),
+            new HttpClient(handler),
+            new Uri("https://nuget.test/v3-flatcontainer/"));
+
+        var references = await restorer.RestoreAsync([new PackageRef("sample.pkg", "1.1.0")], CancellationToken.None);
+
+        Assert.Equal("sample.dll", Path.GetFileName(Assert.Single(references)));
+    }
+
+    [Fact]
+    public async Task TamperedPackageDoesNotFallBackToAnotherSource()
+    {
+        // 哈希不匹配是安全失败：换源重试会把「内容被改过」变成一次安静的下载成功。
+        var tampered = CreatePackageBytes("sample.pkg", "1.1.0", ("lib/net10.0/sample.dll", "tampered"));
+        var genuine = CreatePackageBytes("sample.pkg", "1.1.0", ("lib/net10.0/sample.dll", "genuine"));
+        var handler = new FakeNuGetHandler();
+        handler.Add("https://first.test/v3-flatcontainer/sample.pkg/1.1.0/sample.pkg.1.1.0.nupkg", tampered);
+        handler.Add(
+            "https://first.test/v3-flatcontainer/sample.pkg/1.1.0/sample.pkg.1.1.0.nupkg.sha512",
+            Encoding.ASCII.GetBytes(Convert.ToBase64String(SHA512.HashData(genuine))));
+        handler.Add("https://second.test/v3-flatcontainer/sample.pkg/1.1.0/sample.pkg.1.1.0.nupkg", genuine);
+        handler.Add(
+            "https://second.test/v3-flatcontainer/sample.pkg/1.1.0/sample.pkg.1.1.0.nupkg.sha512",
+            Encoding.ASCII.GetBytes(Convert.ToBase64String(SHA512.HashData(genuine))));
+
+        using var restorer = new NuGetRestorer(
+            new NuGetCache(Path.Combine(_dir, "cache")),
+            new HttpClient(handler),
+            new Uri("https://first.test/v3-flatcontainer/"),
+            additionalSources: [new Uri("https://second.test/v3-flatcontainer/")]);
+
+        await Assert.ThrowsAsync<NuGetRestoreException>(() =>
+            restorer.RestoreAsync([new PackageRef("sample.pkg", "1.1.0")], CancellationToken.None));
+
+        // 只碰过第一个源：下载 + 校验，2 次请求。
+        Assert.Equal(2, handler.CallCount);
+    }
+
+    [Fact]
     public void CacheRejectsDotPathSegments()
     {
         var cache = new NuGetCache(Path.Combine(_dir, "cache"));

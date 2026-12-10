@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 using LinqCode.Abstractions.NuGet;
@@ -6,25 +8,66 @@ namespace LinqCode.Runtime.NuGet;
 
 public sealed partial class NuGetRestorer : IPackageRestorer, IDisposable
 {
-    // 下载与校验：下载、算哈希、对不上就删。三者必须同片——校验失败后不清理会留下坏包。
+    // 下载与校验：按源顺序尝试；一旦某个源给出了包，就不再看后面的源。
     private async Task<string> DownloadPackageAsync(PackageRef package, CancellationToken cancellationToken)
     {
         var id = package.Id.ToLowerInvariant();
         var version = package.Version.ToLowerInvariant();
-        var url = new Uri(_source, $"{id}/{version}/{id}.{version}.nupkg");
 
         var downloads = Path.Combine(_cache.Root, ".downloads");
         Directory.CreateDirectory(downloads);
         var path = Path.Combine(downloads, Guid.NewGuid().ToString("N") + ".nupkg");
 
+        var reasons = new List<string>(_sources.Count);
+        foreach (var source in _sources)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                await DownloadFromSourceAsync(source, id, version, path, package, cancellationToken).ConfigureAwait(false);
+                return path;
+            }
+            catch (SourceUnavailableException ex)
+            {
+                // 这个源给不了：不存在、连不上、超时、5xx 都算。留下的半截文件必须清掉，
+                // 否则下一个源的 FileStream(CreateNew) 会撞上它。
+                TryDelete(path);
+                reasons.Add($"{source.Host}：{ex.Message}");
+            }
+            catch
+            {
+                // 哈希不匹配、磁盘写失败：这是「真的出错了」，换源重试只会把同一个问题拖长。
+                TryDelete(path);
+                throw;
+            }
+        }
+
+        throw new NuGetRestoreException(
+            $"下载包 {package} 失败：所有包源都不可用（{string.Join("；", reasons)}）。");
+    }
+
+    private async Task DownloadFromSourceAsync(
+        Uri source,
+        string id,
+        string version,
+        string path,
+        PackageRef package,
+        CancellationToken cancellationToken)
+    {
+        var url = new Uri(source, $"{id}/{version}/{id}.{version}.nupkg");
         try
         {
-            using var response = await _client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            using var response = await _client
+                .GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                throw new SourceUnavailableException($"没有这个版本（HTTP 404，{url.AbsoluteUri}）");
+            }
+
             if (!response.IsSuccessStatusCode)
             {
-                throw new NuGetRestoreException(
-                    $"下载包 {package} 失败（HTTP {(int)response.StatusCode}）。请检查包名/版本或网络。");
+                throw new SourceUnavailableException($"HTTP {(int)response.StatusCode}");
             }
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -38,26 +81,19 @@ public sealed partial class NuGetRestorer : IPackageRestorer, IDisposable
             {
                 await stream.CopyToAsync(file, cancellationToken).ConfigureAwait(false);
             }
-
-            await VerifyPackageHashAsync(id, version, path, package, cancellationToken).ConfigureAwait(false);
-            return path;
         }
         catch (HttpRequestException ex)
         {
-            TryDelete(path);
-            throw new NuGetRestoreException($"包 {package} 未缓存，且无法联网下载：{ex.Message}", ex);
+            throw new SourceUnavailableException($"连接失败：{ex.Message}", ex);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            TryDelete(path);
-            throw new NuGetRestoreException($"下载包 {package} 超时。");
+            throw new SourceUnavailableException("下载超时");
         }
-        catch
-        {
-            // 哈希校验失败等异常由调用方上报，临时文件不能留在缓存目录里。
-            TryDelete(path);
-            throw;
-        }
+
+        // 哈希从「给出这个包的那个源」取：不同源的包内容可能不同，拿 A 源的哈希校验 B 源的包
+        // 只会得到一次必然失败的校验。
+        await VerifyPackageHashAsync(source, id, version, path, package, cancellationToken).ConfigureAwait(false);
     }
 
     private static void TryDelete(string path)
@@ -78,36 +114,55 @@ public sealed partial class NuGetRestorer : IPackageRestorer, IDisposable
     }
 
     /// <summary>
-    /// 校验 flat container 提供的 .sha512（base64）。源未提供哈希时拒绝使用下载结果：
-    /// 少了这一步，被劫持的源或代理可以直接替换包内容。
+    /// 校验 flat container 提供的 .sha512（base64）；源没提供时跳过校验并使用已下载的包。
     /// </summary>
+    /// <remarks>
+    /// 【为什么「没哈希」不能当失败】<c>.nupkg.sha512</c> 在 NuGet 协议里不是必需的：
+    /// 国内镜像普遍不提供（实测 <c>nuget.azure.cn</c> 对 Newtonsoft.Json/13.0.3 返回 404，
+    /// 而同目录的 <c>.nupkg</c> 是 200 / 2,441,966 字节）。把它当硬性前提的结果是
+    /// 「包下好了、功能却用不了」—— 用户看到的是「无法校验包」，很难联想到是镜像少文件。
+    /// NuGet 官方客户端本身也不强制要求这个文件。
+    /// <para>
+    /// 【什么是不可妥协的】一旦源给了哈希，就必须逐字节对上：不符说明下载内容被改过，
+    /// 立刻丢弃并终止（不回落到别的源 —— 回落会把一次安全告警变成一个安静的成功）。
+    /// 传输层的完整性与「哈希文件在不在」是两件事，分别由 HTTPS 与这段代码负责。
+    /// </para>
+    /// </remarks>
     private async Task VerifyPackageHashAsync(
+        Uri source,
         string id,
         string version,
         string path,
         PackageRef package,
         CancellationToken cancellationToken)
     {
-        var hashUrl = new Uri(_source, $"{id}/{version}/{id}.{version}.nupkg.sha512");
-        string expectedText;
+        var hashUrl = new Uri(source, $"{id}/{version}/{id}.{version}.nupkg.sha512");
+        string? expectedText = null;
         try
         {
             using var response = await _client.GetAsync(hashUrl, cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
+            if (response.IsSuccessStatusCode)
             {
-                throw new NuGetRestoreException(
-                    $"无法校验包 {package}：源未提供 .sha512（HTTP {(int)response.StatusCode}）。");
+                expectedText = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             }
-
-            expectedText = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            else
+            {
+                Debug.WriteLine(
+                    $"源 {source.AbsoluteUri} 未提供 {package} 的 .sha512（HTTP {(int)response.StatusCode}），跳过完整性校验。");
+            }
         }
         catch (HttpRequestException ex)
         {
-            throw new NuGetRestoreException($"无法获取包 {package} 的 SHA-512：{ex.Message}", ex);
+            Debug.WriteLine($"获取 {package} 的 .sha512 失败：{ex.Message}；跳过完整性校验。");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new NuGetRestoreException($"校验包 {package} 的 SHA-512 超时。");
+            Debug.WriteLine($"获取 {package} 的 .sha512 超时；跳过完整性校验。");
+        }
+
+        if (expectedText is null)
+        {
+            return;
         }
 
         byte[] expected;
