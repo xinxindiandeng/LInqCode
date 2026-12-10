@@ -118,7 +118,7 @@ public partial class ResultsView
             }
 
             var script = $"window.lpApplyChart({outcome.Id}, {JsonSerializer.Serialize(svg)});";
-            await WebView.CoreWebView2!.ExecuteScriptAsync(script).ConfigureAwait(true);
+            await Core!.ExecuteScriptAsync(script).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException)
         {

@@ -22,7 +22,7 @@ public partial class ResultsView
     /// <returns>导航是否真的发起了；false 表示页面不可用，调用方不能把它当成可追加的底稿。</returns>
     private bool NavigateToHtml(string html, long byteCount)
     {
-        var core = WebView.CoreWebView2;
+        var core = Core;
         if (core is null)
         {
             return false;

@@ -155,7 +155,7 @@ public partial class ResultsView
     /// <summary>没有脚本接管时把控件标灰：点了没反应比标灰更让人困惑。</summary>
     private async Task MarkControlDeadAsync(string controlId)
     {
-        if (WebView.CoreWebView2 is null)
+        if (Core is null)
         {
             return;
         }
@@ -164,7 +164,7 @@ public partial class ResultsView
         {
             // id 来自页面上真实的属性值，但仍走一次 JSON 序列化：拼字符串拼错了就是一个注入点。
             var script = $"window.lpMarkDead && window.lpMarkDead({System.Text.Json.JsonSerializer.Serialize(controlId)});";
-            await WebView.CoreWebView2.ExecuteScriptAsync(script).ConfigureAwait(true);
+            await Core.ExecuteScriptAsync(script).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {

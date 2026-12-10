@@ -298,10 +298,22 @@ public partial class ResultsView
             _lastLargeRender = DateTime.UtcNow;
         }
 
-        _renderedDocument = NavigateToHtml(html, _lastHtmlBytes);
-        _renderedChunks = _renderedDocument ? chunks.ToArray() : Array.Empty<ResultChunk>();
+        var navigated = NavigateToHtml(html, _lastHtmlBytes);
+        _renderedDocument = navigated;
+        _renderedChunks = navigated ? chunks.ToArray() : Array.Empty<ResultChunk>();
         _renderedDark = ThemeManager.IsDark;
         _renderedNesting = NestingLevel;
+
+        if (!navigated && !_webViewReady)
+        {
+            // 浏览器进程不可用（崩溃后 WebView 控件彻底失效）：上面的可见性是在「WebView 可用」
+            // 的前提下设的，这里必须翻回来，否则画面停在「WebView 显示但一片空白」——
+            // 用户看到的结果区是空的，而不是「降级后的文本」。
+            GridHost.Visibility = Visibility.Collapsed;
+            WebView.Visibility = Visibility.Collapsed;
+            FallbackBox.Visibility = Visibility.Visible;
+            FallbackBox.Text = BuildFallbackText(chunks);
+        }
     }
 
     /// <summary>页面上已经是 <paramref name="chunks"/> 这一批块（含主题与折叠层级）。</summary>
@@ -397,7 +409,7 @@ public partial class ResultsView
         var snapshot = chunks.ToArray();
         try
         {
-            var core = WebView.CoreWebView2;
+            var core = Core;
             if (core is null)
             {
                 failed = true;

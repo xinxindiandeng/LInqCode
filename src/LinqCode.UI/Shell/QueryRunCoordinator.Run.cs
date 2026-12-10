@@ -108,16 +108,26 @@ internal sealed partial class QueryRunCoordinator : IDisposable
 
     private void EndRun(QueryTabViewModel tab, TaskCompletionSource completion)
     {
-        _cancellation?.Dispose();
-        _cancellation = null;
-        _sink.Detach();
-        tab.IsRunning = false;
-        _host.IsRunning = false;
-        if (ReferenceEquals(_runCompletion, completion))
+        try
         {
-            _runCompletion = null;
+            _cancellation?.Dispose();
+            _cancellation = null;
+            _sink.Detach();
+            tab.IsRunning = false;
         }
+        finally
+        {
+            // 【为什么复位要放 finally】tab.IsRunning 的通知会同步驱动结果区重建，
+            // 而重建可能抛异常 —— 实测 WebView2 浏览器进程崩溃时，它的 getter 直接抛
+            // InvalidOperationException，异常沿绑定回调冒到这里，把下面两行全跳过，
+            // 界面就永久停在「运行中」，运行按钮再也不可用。宿主状态必须无条件复位。
+            _host.IsRunning = false;
+            if (ReferenceEquals(_runCompletion, completion))
+            {
+                _runCompletion = null;
+            }
 
-        completion.TrySetResult();
+            completion.TrySetResult();
+        }
     }
 }

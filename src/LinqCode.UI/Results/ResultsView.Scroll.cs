@@ -36,7 +36,7 @@ public partial class ResultsView
             return;
         }
 
-        if (WebView.Visibility == Visibility.Visible && _webViewReady && WebView.CoreWebView2 is not null)
+        if (WebView.Visibility == Visibility.Visible && _webViewReady && Core is not null)
         {
             ExecuteScrollScript(ResultScroll.BuildScript(action));
             return;
@@ -73,7 +73,7 @@ public partial class ResultsView
             CurrentChunks().Select(chunk => chunk.SourceLine).ToArray(),
             line);
 
-        if (index >= 0 && WebView.Visibility == Visibility.Visible && _webViewReady && WebView.CoreWebView2 is not null)
+        if (index >= 0 && WebView.Visibility == Visibility.Visible && _webViewReady && Core is not null)
         {
             ExecuteScrollScript(
                 $"var el=document.querySelector('[data-lp-index=\"{index}\"]');" +
@@ -88,7 +88,7 @@ public partial class ResultsView
     {
         try
         {
-            await WebView.CoreWebView2!.ExecuteScriptAsync(script).ConfigureAwait(true);
+            await Core!.ExecuteScriptAsync(script).ConfigureAwait(true);
         }
         catch (Exception ex)
         {

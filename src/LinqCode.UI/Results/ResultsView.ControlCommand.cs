@@ -59,7 +59,7 @@ public partial class ResultsView
 
     private async Task<ControlCommandResult> ExecuteCommandCoreAsync(ControlCommand command)
     {
-        if (WebView.CoreWebView2 is not { } core)
+        if (Core is not { } core)
         {
             return ControlCommandResult.Failed("结果区还没有加载完成（WebView 未初始化）。");
         }

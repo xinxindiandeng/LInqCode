@@ -19,6 +19,35 @@ namespace LinqCode.UI.Results;
 
 public partial class ResultsView
 {
+    /// <summary>
+    /// 安全地取 <c>WebView.CoreWebView2</c>：浏览器进程崩溃后，该属性会**抛异常**而不是返回 null。
+    /// </summary>
+    /// <remarks>
+    /// 【为什么必须有这一层】结果区的重建挂在 <c>IsRunning</c> 这类属性的绑定回调上。
+    /// 浏览器进程一崩，<c>CoreWebView2</c> 的 getter 直接抛 <see cref="InvalidOperationException"/>，
+    /// 异常沿绑定回调冒回 ViewModel 的 setter，把 EndRun 里后面的语句全部跳过 ——
+    /// 实测表现是「状态栏永久停在运行中、运行按钮再也不可用」，而且只在 WebView2 崩溃时发生，
+    /// 平时完全看不出来。这里把「崩溃」降级成 <see langword="null"/>，
+    /// 结果区退回纯文本（<c>FallbackBox</c>），界面其余部分照常工作。
+    /// </remarks>
+    private CoreWebView2? Core
+    {
+        get
+        {
+            try
+            {
+                return WebView.CoreWebView2;
+            }
+            catch (InvalidOperationException ex)
+            {
+                _webViewReady = false;
+                _webViewFailed = true;
+                Debug.WriteLine($"WebView2 浏览器进程不可用，降级为纯文本：{ex.Message}");
+                return null;
+            }
+        }
+    }
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         // 订阅/退订成对放在 Loaded/Unloaded：页签卸载后重新加载仍能跟随主题。
@@ -41,7 +70,7 @@ public partial class ResultsView
     /// </summary>
     private void AttachWebViewEvents(bool attach)
     {
-        if (WebView.CoreWebView2 is null || _webViewEventsAttached == attach)
+        if (Core is null || _webViewEventsAttached == attach)
         {
             return;
         }
@@ -49,14 +78,36 @@ public partial class ResultsView
         _webViewEventsAttached = attach;
         if (attach)
         {
-            WebView.CoreWebView2.NavigationCompleted += OnWebViewNavigationCompleted;
-            WebView.CoreWebView2.WebMessageReceived += OnWebViewMessageReceived;
+            Core.NavigationCompleted += OnWebViewNavigationCompleted;
+            Core.WebMessageReceived += OnWebViewMessageReceived;
+            Core.ProcessFailed += OnWebViewProcessFailed;
         }
         else
         {
-            WebView.CoreWebView2.NavigationCompleted -= OnWebViewNavigationCompleted;
-            WebView.CoreWebView2.WebMessageReceived -= OnWebViewMessageReceived;
+            Core.NavigationCompleted -= OnWebViewNavigationCompleted;
+            Core.WebMessageReceived -= OnWebViewMessageReceived;
+            Core.ProcessFailed -= OnWebViewProcessFailed;
         }
+    }
+
+    /// <summary>
+    /// 浏览器进程退出（崩溃 / 被杀 / 内存超限）：把结果区切到纯文本，并提示一次。
+    /// </summary>
+    /// <remarks>
+    /// 不处理的话，之后的每次访问 <c>CoreWebView2</c> 都会抛「浏览器进程已崩溃」，
+    /// 结果区永久停在最后一帧或空白，且没有重试路径。降级至少要让人看到结果。
+    /// </remarks>
+    private void OnWebViewProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
+    {
+        if (!_webViewReady)
+        {
+            return;
+        }
+
+        _webViewReady = false;
+        _webViewFailed = true;
+        Debug.WriteLine($"WebView2 进程失败：{e.ProcessFailedKind}（{e.Reason}）");
+        Rebuild();
     }
 
     /// <summary>WebView2 只在真正需要展示结果时才初始化，避免每次启动都付这笔开销。</summary>
@@ -79,9 +130,12 @@ public partial class ResultsView
             var environment = await CoreWebView2Environment.CreateAsync(null, userDataFolder)
                 .ConfigureAwait(true);
             await WebView.EnsureCoreWebView2Async(environment).ConfigureAwait(true);
-            WebView.CoreWebView2.Settings.AreDevToolsEnabled = false;
-            WebView.CoreWebView2.Settings.IsStatusBarEnabled = false;
-            WebView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+            // 初始化刚完成时 Core 必然非空；这里用局部变量而不是连读三次属性，
+            // 既避开可空警告，也避免中途崩溃时读到 null 后再抛一次。
+            var core = Core ?? throw new InvalidOperationException("WebView2 初始化后仍取不到 CoreWebView2。");
+            core.Settings.AreDevToolsEnabled = false;
+            core.Settings.IsStatusBarEnabled = false;
+            core.Settings.AreDefaultContextMenusEnabled = false;
             TryMapResultsFolder();
             ApplyWebViewBackground();
             AttachWebViewEvents(true);
@@ -196,7 +250,7 @@ public partial class ResultsView
     private async void OnThemeChanged(object? sender, EventArgs e)
     {
         ApplyWebViewBackground();
-        if (!_webViewReady || WebView.CoreWebView2 is null)
+        if (!_webViewReady || Core is null)
         {
             return;
         }
@@ -205,7 +259,7 @@ public partial class ResultsView
         {
             // 颜色全在 CSS 变量里：只翻一个 data-theme 属性，不重建文档、不重排已渲染的结果。
             var theme = ThemeManager.IsDark ? "dark" : "light";
-            await WebView.CoreWebView2
+            await Core
                 .ExecuteScriptAsync($"document.documentElement.dataset.theme = '{theme}';")
                 .ConfigureAwait(true);
         }
@@ -230,7 +284,7 @@ public partial class ResultsView
         try
         {
             Directory.CreateDirectory(ResultsFolder);
-            WebView.CoreWebView2!.SetVirtualHostNameToFolderMapping(
+            Core!.SetVirtualHostNameToFolderMapping(
                 ResultsHostName,
                 ResultsFolder,
                 CoreWebView2HostResourceAccessKind.Allow);
@@ -248,14 +302,14 @@ public partial class ResultsView
     /// <summary>导航完成后补一次「贴底」：刷新出来的是新文档，旧的滚动位置带不过来。</summary>
     private async void OnWebViewNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
     {
-        if (!e.IsSuccess || !AutoScrollToEnd || WebView.CoreWebView2 is null)
+        if (!e.IsSuccess || !AutoScrollToEnd || Core is null)
         {
             return;
         }
 
         try
         {
-            await WebView.CoreWebView2.ExecuteScriptAsync(ResultScroll.ScrollToEndScript).ConfigureAwait(true);
+            await Core.ExecuteScriptAsync(ResultScroll.ScrollToEndScript).ConfigureAwait(true);
         }
         catch (Exception ex)
         {

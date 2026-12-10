@@ -26,7 +26,13 @@ public partial class ResultsView
         var builder = new StringBuilder();
         foreach (var chunk in chunks)
         {
-            var line = chunk.Text ?? chunk.Error?.Message ?? string.Empty;
+            // 【为什么 HTML 也要抽文本】WPF 结果区默认把对象图渲染成 HTML（没有 Text 字段），
+            // 只在 WebView2 里才看得见。浏览器进程一崩，降级文本就是空字符串 ——
+            // 用户看到的结果区一片空白，而这恰恰发生在「最需要看到结果」的时候。
+            var line = chunk.Text
+                ?? (chunk.Html is { Length: > 0 } html ? ToPlainText(html) : null)
+                ?? chunk.Error?.Message
+                ?? string.Empty;
             var remaining = FallbackTextLimit - builder.Length;
             if (remaining <= 0)
             {
@@ -44,6 +50,34 @@ public partial class ResultsView
         }
 
         return builder.ToString();
+    }
+
+    /// <summary>把自产的结果 HTML 压成可读文本（降级展示用，不求版式只求内容）。</summary>
+    internal static string ToPlainText(string html)
+    {
+        // 用正则而不是 XML 解析：结果 HTML 里有 <br>、实体、内联 SVG，
+        // 严格解析器会因为一处不合法直接抛，而这里的目标是「尽力给点东西看」。
+        var text = System.Text.RegularExpressions.Regex.Replace(
+            html,
+            "<(script|style)[^>]*>.*?</\\1>",
+            string.Empty,
+            System.Text.RegularExpressions.RegexOptions.Singleline
+            | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        text = System.Text.RegularExpressions.Regex.Replace(
+            text,
+            "<br\\s*/?>|</(div|p|tr|li|h[1-6])>",
+            "\n",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        text = System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", " ");
+        text = WebUtility.HtmlDecode(text);
+        text = System.Text.RegularExpressions.Regex.Replace(text, "[ \\t]+", " ");
+
+        // 逐行收边并丢掉空行：标签之间的换行会带出「行首/行尾一个空格」，
+        // 不处理的话表格行会显示成「Ada 」「 Linus」这种对齐漂移的样子。
+        var lines = text.Split('\n')
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0);
+        return string.Join('\n', lines);
     }
 
     private string BuildHtml(IReadOnlyList<ResultChunk> chunks)
