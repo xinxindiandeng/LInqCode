@@ -96,24 +96,50 @@ public static partial class WrapperGenerator
     }
 
     /// <summary>
-    /// 表达式自身已经把值写进结果流（含 <c>Dump</c> 系列调用），外层不能再自动输出一次。
+    /// 表达式的返回值本身已经写进结果流，外层不能再自动输出一次。
     /// </summary>
     /// <remarks>
-    /// 判「能当语句」是硬条件：表达式模式下整段要原样落成一条语句，
-    /// <c>a.Dump() + 1</c> 这种非语句形态仍然交给外层输出（重复与否由用户自己决定，
-    /// 硬塞成裸语句只会换来 CS0201）。
+    /// 只看<b>最外层</b>调用（剥掉括号与空条件访问）：<c>42.Dump()</c> 的返回值就是刚写过的那份内容，
+    /// 而 <c>xs.Select(x =&gt; x.Dump())</c> 里的 Dump 在 lambda 内、返回值是尚未输出的序列——
+    /// 以前按「任意后代含 Dump」判定，整个序列连枚举都没有，输出直接丢了。
+    /// <para>
+    /// 【已知口径】按方法名判定，不解析符号：脚本自己定义的 <c>Chart</c> / <c>Cmd</c> / <c>Try</c>
+    /// 同名方法也会被当成「已输出」。要精确定位得做语义查询，代价与误判面不成比例。
+    /// </para>
     /// </remarks>
     internal static bool DumpsItself(string expression) =>
         SyntaxFactory.ParseExpression(expression) is { ContainsDiagnostics: false } parsed
-        && IsStatementExpression(parsed)
-        && parsed.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>().Any(IsDumpInvocation);
+        && OutermostInvocation(parsed) is { } invocation
+        && IsSelfWritingInvocation(invocation);
 
-    private static bool IsDumpInvocation(InvocationExpressionSyntax invocation) =>
+    /// <summary>剥掉括号与 <c>?.</c>，取整段表达式最外层的调用。</summary>
+    private static InvocationExpressionSyntax? OutermostInvocation(ExpressionSyntax expression) => expression switch
+    {
+        InvocationExpressionSyntax invocation => invocation,
+        ParenthesizedExpressionSyntax parenthesized => OutermostInvocation(parenthesized.Expression),
+        ConditionalAccessExpressionSyntax { WhenNotNull: InvocationExpressionSyntax invocation } => invocation,
+        _ => null,
+    };
+
+    private static bool IsSelfWritingInvocation(InvocationExpressionSyntax invocation) =>
+        CalledName(invocation) is { } name
+        && (IsDumpName(name)
+            // 先写图表 / 命令输出再返回入参：表达式模式再输出一次就是同一份数据两遍。
+            || name is "Chart" or "ChartSecondary" or "Cmd"
+            // Util.Try 只在 dumpException=true 时才写异常；仅按返回值是否已写来抑制，
+            // 其它调用形态（返回默认值 / 异常对象）必须照常显示。
+            || (name is "Try"
+                && invocation.ArgumentList.Arguments.Any(argument =>
+                    argument.Expression.IsKind(SyntaxKind.TrueLiteralExpression))));
+
+    private static string? CalledName(InvocationExpressionSyntax invocation) =>
         invocation.Expression switch
         {
-            MemberAccessExpressionSyntax member => IsDumpName(member.Name.Identifier.ValueText),
-            IdentifierNameSyntax identifier => IsDumpName(identifier.Identifier.ValueText),
-            _ => false,
+            MemberAccessExpressionSyntax member => member.Name.Identifier.ValueText,
+            // x?.Dump()：接收者在条件访问节点上，这里的调用只是一段成员绑定。
+            MemberBindingExpressionSyntax binding => binding.Name.Identifier.ValueText,
+            IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
+            _ => null,
         };
 
     // Dump 系列都会自己写结果流：外层再输出一次就是把同一份内容打印两遍。

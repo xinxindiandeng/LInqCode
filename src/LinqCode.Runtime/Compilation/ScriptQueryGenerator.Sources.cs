@@ -27,9 +27,29 @@ internal static partial class ScriptQueryGenerator
         var source = new StringBuilder(expression.Length + usings.Length + 128);
         AppendPreamble(source, usings);
         source.AppendLine($"#line 1 \"{sourcePath}\"");
-        source.AppendLine(expression + ";");
+        source.AppendLine(UnwrapParenthesized(expression) + ";");
         source.AppendLine("#line default");
         return source.ToString();
+    }
+
+    /// <summary>
+    /// 去掉整段表达式最外层的括号：括号包住的调用不能直接当语句（CS0201），
+    /// <c>(42.Dump())</c> 必须落成 <c>42.Dump();</c> 才能编译通过。
+    /// </summary>
+    private static string UnwrapParenthesized(string expression)
+    {
+        if (SyntaxFactory.ParseExpression(expression) is not { ContainsDiagnostics: false } parsed)
+        {
+            return expression;
+        }
+
+        var unwrapped = parsed;
+        while (unwrapped is ParenthesizedExpressionSyntax parenthesized)
+        {
+            unwrapped = parenthesized.Expression;
+        }
+
+        return ReferenceEquals(unwrapped, parsed) ? expression : unwrapped.ToString();
     }
 
     private static string BuildStatementsSource(
