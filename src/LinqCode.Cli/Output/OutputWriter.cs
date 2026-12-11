@@ -208,7 +208,11 @@ public sealed class OutputWriter : IResultSink
             chunk.Sequence.ToString(CultureInfo.InvariantCulture),
             chunk.Kind.ToString(),
             chunk.Title,
-            chunk.Text ?? chunk.Html ?? string.Empty,            chunk.Error?.Code,
+            // 表格块的 text/html 可能都没生成（GUI 向的格式选项）；CSV 是块级 schema，
+            // 不能为此多出几行，把网格载荷按 JSON 塞进 text 列，消费方仍有数据可读。
+            chunk.Text ?? chunk.Html
+                ?? (chunk.Grid is { } grid ? JsonSerializer.Serialize(grid, JsonOptions) : string.Empty),
+            chunk.Error?.Code,
             chunk.Error?.Message,
             chunk.Timestamp.ToString("O", CultureInfo.InvariantCulture),
         };

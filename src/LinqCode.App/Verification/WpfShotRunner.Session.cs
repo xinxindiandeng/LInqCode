@@ -111,9 +111,10 @@ internal static partial class WpfShotRunner
 
             note($"composition ready: data={dataRoot}");
 
-            // 【为什么必须 Show】ResultsView 只在 IsLoaded 之后才初始化 WebView2 与 DataGrid 的列；
+            // 【为什么必须 Show】ResultsView 只在 IsLoaded 之后才初始化控件与绑定；
             // 只做 Measure/Arrange 时 Loaded 永不触发，截出来的结果区必然是空白（实测就是全白）。
             // 窗口移到屏幕外、不显示在任务栏、不激活：用户看不到也点不到，但 HWND 是真的。
+            // （截图模式另外用 LINQCODE_SHOT_NO_WEBVIEW 关掉 WebView2，见 WpfShotRunner.RunAsync。）
             ShowOffscreen(composition.Window);
             note("window shown offscreen");
 

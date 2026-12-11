@@ -34,7 +34,8 @@ namespace LinqCode.App.Verification;
 /// </para>
 /// <para>
 /// 【判据不是「生成了文件」】产物清单 + 末行 <c>done</c> + 退出码，三者缺一不可 ——
-/// 空白 PNG 也是 PNG，只看文件存在等于没验。
+/// 空白 PNG 也是 PNG，只看文件存在等于没验。因此每张截图还要过两道像素级检查：
+/// 抽样颜色数（不是白底）与场景截图哈希互不相同（不同结果的画面确实不同）。
 /// </para>
 /// </remarks>
 internal static partial class WpfShotRunner
@@ -63,6 +64,10 @@ internal static partial class WpfShotRunner
         try
         {
             Note("start");
+            // WebView2 的像素由浏览器进程合成，RenderTargetBitmap 截不到：不关掉它，
+            // 三个场景的结果区截图都会是同一张白底。关掉后结果落进 WPF 自绘的降级文本，
+            // 像素才真正来自结果内容。
+            Environment.SetEnvironmentVariable("LINQCODE_SHOT_NO_WEBVIEW", "1");
             using var session = ShotSession.Create(directory, dataRoot, Note);
             await session.RunScenariosAsync().ConfigureAwait(true);
             Note("done");

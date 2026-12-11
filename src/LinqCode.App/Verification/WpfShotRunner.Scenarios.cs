@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
+using LinqCode.UI.Results;
 using LinqCode.UI.Shell;
 
 namespace LinqCode.App.Verification;
@@ -22,9 +24,8 @@ internal static partial class WpfShotRunner
     /// </summary>
     /// <remarks>
     /// 【为什么只挑这三种】它们覆盖结果区的三条主路径：对象图 HTML / 文本块 / 错误块。
-    /// 图表与交互控件走 WebView2 渲染，在无 GPU 的自动化会话里浏览器进程必崩（实测），
-    /// 截出来只会是降级文本，不构成「图表画对了」的证据 —— 那部分由 Arc 的
-    /// <c>--shot</c>（Skia 自绘）与 CLI 的图表导出负责，WPF 侧不重复验。
+    /// 截图模式会关掉 WebView2（像素截不到），结果统一落进 WPF 自绘的降级文本 ——
+    /// 验的是「结果内容进了控件、排版非空」，HTML 版式由 Arc 的 <c>--shot</c> 与人工覆盖。
     /// </remarks>
     private static readonly Scenario[] Scenarios =
     [
@@ -39,6 +40,12 @@ internal static partial class WpfShotRunner
         await WaitUntilAsync(() => window.IsLoaded, "窗口完成加载").ConfigureAwait(true);
         _note("window loaded");
 
+        // 空结果区的基线：之后每张结果截图都必须与它不同，否则证明不了「查询结果进了界面」。
+        var views = FindDescendant<ResultsView>((FrameworkElement)window.Content)
+            ?? throw new InvalidOperationException("主窗口可视树里找不到 ResultsView。");
+        RenderTo(views, Path.Combine(_directory, "results-empty.png"), 1200, 560);
+        _note("captured results-empty.png");
+
         foreach (var scenario in Scenarios)
         {
             await RunOneAsync(scenario).ConfigureAwait(true);
@@ -48,6 +55,30 @@ internal static partial class WpfShotRunner
         var root = (FrameworkElement)window.Content;
         RenderTo(root, Path.Combine(_directory, "main.png"), WindowWidth, WindowHeight);
         _note("captured main.png");
+
+        // 空基线负责抓「结果区还是空壳」，两两不同负责抓「三个场景截到同一张图」——
+        // 审计里三张 PNG 同 SHA 的假通过，就是这两条判据都缺。
+        var shots = new[] { "empty" }
+            .Concat(Scenarios.Select(scenario => scenario.Name))
+            .Select(name => Path.Combine(_directory, $"results-{name}.png"))
+            .Select(path => (Path: path, Hash: Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)))))
+            .ToArray();
+        var scenarioShots = shots.Skip(1).ToArray();
+        if (scenarioShots.Any(shot => shot.Hash == shots[0].Hash))
+        {
+            throw new InvalidOperationException(
+                "有结果截图与空结果区基线完全相同：结果内容没有画进界面，截图不能当验收证据。");
+        }
+
+        if (scenarioShots.Select(shot => shot.Hash).Distinct(StringComparer.Ordinal).Count() != scenarioShots.Length)
+        {
+            throw new InvalidOperationException(
+                "results-*.png 内容完全相同：不同场景截到了同一张图，截图不能当验收证据。");
+        }
+
+        _note("results hashes: " + string.Join(
+            ", ",
+            shots.Select(shot => $"{Path.GetFileName(shot.Path)}={shot.Hash[..8]}")));
     }
 
     private async Task RunOneAsync(Scenario scenario)

@@ -1,3 +1,5 @@
+using System.Data;
+using System.Data.Common;
 using LinqCode.Abstractions.Execution;
 using LinqCode.Abstractions.Results;
 using LinqCode.Core.Charts;
@@ -64,6 +66,13 @@ public sealed class ResultsWriter
             return;
         }
 
+        // 行列数据源直接铺成数据网格：DataTable 的普通反射图会把 Columns→DataType→Assembly
+        // →DefinedTypes 整个掀开（两行数据实测能产出几 MB），DataReader 更是只剩游标内部状态。
+        if (TryWriteTable(value, title, sourceLine, slot))
+        {
+            return;
+        }
+
         var limits = maxDepth is { } depth
             ? Limits with { MaxDepth = Math.Max(depth, 0) }
             : Limits;
@@ -96,14 +105,129 @@ public sealed class ResultsWriter
     }
 
     /// <summary>
-    /// 横表（<c>Dump(toGrid: true)</c> 或顶层匿名对象）的结构化版本：成员名做表头，一行装下全部成员值。
+    /// 把 <see cref="DataTable"/> / <see cref="DataView"/> / <see cref="DbDataReader"/> 铺成数据网格块。
     /// </summary>
     /// <remarks>
-    /// 只认「顶层对象铺成一行横表」这一种形态，判定必须与 <see cref="HtmlResultsFormatter"/> 的
-    /// 横表分支一致（同一份 HTML，两种出口）；列表与嵌套表格自带行列结构，不在这里另起一套。
+    /// 行列表数据源与 SQL 直跑的结果集是同一件事，共用 <see cref="GridPayload"/> 加文本/HTML 副本。
+    /// DataReader 只读第一个结果集并停在 <see cref="FormatOptions.MaxRows"/>：多结果集请用 SQL 语言模式。
+    /// </remarks>
+    private bool TryWriteTable(object value, string? title, int? sourceLine, string? slot)
+    {
+        var maxRows = FormatOptions.MaxRows;
+        IReadOnlyList<string> columns;
+        var rows = new List<IReadOnlyList<string?>>();
+        var truncated = false;
+
+        switch (value)
+        {
+            case DataTable table:
+                columns = table.Columns.Cast<DataColumn>().Select(static column => column.ColumnName).ToArray();
+                foreach (DataRow row in table.Rows)
+                {
+                    if (rows.Count >= maxRows)
+                    {
+                        truncated = true;
+                        break;
+                    }
+
+                    rows.Add(ReadRow(row.ItemArray));
+                }
+
+                break;
+
+            // DataView.Table 在可空注解里允许为 null（脱离 DataTable 的 DataView 实际不存在）。
+            case DataView view when view.Table is { } viewTable:
+                columns = viewTable.Columns.Cast<DataColumn>().Select(static column => column.ColumnName).ToArray();
+                foreach (DataRowView row in view)
+                {
+                    if (rows.Count >= maxRows)
+                    {
+                        truncated = true;
+                        break;
+                    }
+
+                    rows.Add(ReadRow(row.Row.ItemArray));
+                }
+
+                break;
+
+            case DbDataReader reader:
+                // 只影响行数的语句（INSERT/UPDATE）没有列：与 SQL 直跑一样给一句受影响行数。
+                if (reader.FieldCount == 0)
+                {
+                    WriteText($"{reader.RecordsAffected} row(s) affected.", title, sourceLine, slot);
+                    return true;
+                }
+
+                columns = Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToArray();
+                while (reader.Read())
+                {
+                    if (rows.Count >= maxRows)
+                    {
+                        truncated = true;
+                        break;
+                    }
+
+                    var cells = new string?[reader.FieldCount];
+                    for (var index = 0; index < cells.Length; index++)
+                    {
+                        cells[index] = reader.IsDBNull(index)
+                            ? null
+                            : GridTextFormatter.FormatCell(reader.GetValue(index));
+                    }
+
+                    rows.Add(cells);
+                }
+
+                break;
+
+            default:
+                return false;
+        }
+
+        Emit(new ResultChunk(
+            QueryId,
+            Interlocked.Increment(ref _sequence),
+            ResultPayloadKind.Grid,
+            title,
+            FormatOptions.EmitPlainText ? GridTextFormatter.BuildText(columns, rows, truncated) : null,
+            FormatOptions.EmitGridHtml ? GridTextFormatter.BuildHtml(columns, rows, truncated) : null,
+            null,
+            DateTimeOffset.Now,
+            new GridPayload(columns, rows, truncated ? null : rows.Count),
+            SourceLine: sourceLine,
+            Slot: slot));
+        return true;
+    }
+
+    private static string?[] ReadRow(object?[] values)
+    {
+        var cells = new string?[values.Length];
+        for (var index = 0; index < cells.Length; index++)
+        {
+            cells[index] = values[index] is null or DBNull
+                ? null
+                : GridTextFormatter.FormatCell(values[index]);
+        }
+
+        return cells;
+    }
+
+    /// <summary>
+    /// 横表（<c>Dump(toGrid: true)</c> 或顶层匿名对象）与 <c>Dump(toGrid: true)</c> 序列的结构化版本。
+    /// </summary>
+    /// <remarks>
+    /// 判定必须与 <see cref="HtmlResultsFormatter"/> 的表格分支一致（同一份 HTML，两种出口）：
+    /// 顶层对象铺成一行横表；<c>toGrid</c> 下的顶层序列铺成多行表，列名复用 HTML 那边的同构列判定。
     /// </remarks>
     private GridPayload? BuildGrid(ObjectNode node, FormatOptions options)
     {
+        if (node is ListNode { MemberName: null } list)
+        {
+            // 空序列在 HTML 里只是一句 "(empty)" 提示，没有表格可搬。
+            return options.ToGrid && list.Items.Count > 0 ? BuildListGrid(list, options) : null;
+        }
+
         if (node is not ObjectNode { Kind: ObjectNodeKind.Object, MemberName: null } obj
             || obj.Members.Count == 0)
         {
@@ -122,12 +246,56 @@ public sealed class ResultsWriter
         {
             var member = obj.Members[index];
             columns[index] = member.MemberName ?? string.Empty;
-            // 单元格必须单行：网格按行渲染，带换行的文本会把行高撑开（与 HTML 解析那条路一致）。
-            cells[index] = member is ScalarNode scalar ? scalar.Text : CollapseCellText(_text.Format(member, options));
+            cells[index] = GridCell(member, options);
         }
 
         return new GridPayload(columns, new[] { (IReadOnlyList<string?>)cells }, 1);
     }
+
+    /// <summary>序列铺成多行表：列名与 HTML 表格同源；不能铺成表时退成一列 <c>Value</c>。</summary>
+    private GridPayload BuildListGrid(ListNode list, FormatOptions options)
+    {
+        var columns = HtmlResultsFormatter.TryGetColumns(list.Items);
+        var rows = new List<IReadOnlyList<string?>>();
+        var truncated = false;
+        foreach (var item in list.Items)
+        {
+            if (rows.Count >= options.MaxRows)
+            {
+                truncated = true;
+                break;
+            }
+
+            if (columns is null)
+            {
+                rows.Add(new[] { GridCell(item, options) });
+                continue;
+            }
+
+            var cells = new string?[columns.Length];
+            for (var index = 0; index < columns.Length; index++)
+            {
+                // 缺列照 HTML 的规则留空格子（HTML 是 "-"），不拿占位符冒充数据。
+                var member = item.Members.FirstOrDefault(m => m.MemberName == columns[index]);
+                cells[index] = member is null ? null : GridCell(member, options);
+            }
+
+            rows.Add(cells);
+        }
+
+        // 元素上限把序列截断时总行数未知：与 SQL 结果集同一约定（null 表示还有更多）。
+        var total = truncated || list.IsTruncated ? (int?)null : rows.Count;
+        return new GridPayload(columns ?? new[] { "Value" }, rows, total);
+    }
+
+    /// <summary>单元格文本：null 落成 null（不是 "null" 字符串），嵌套结构压成单行。</summary>
+    private string? GridCell(ObjectNode node, FormatOptions options) => node switch
+    {
+        ScalarNode { IsNull: true } => null,
+        ScalarNode scalar => scalar.Text,
+        // 网格按行渲染，带换行的文本会把行高撑开（与 HTML 解析那条路一致）。
+        _ => CollapseCellText(_text.Format(node, options)),
+    };
 
     private static string CollapseCellText(string text) =>
         string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));

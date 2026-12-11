@@ -31,8 +31,20 @@ internal static partial class WpfShotRunner
 
         var results = FindDescendant<ResultsView>(root)
             ?? throw new InvalidOperationException("主窗口可视树里找不到 ResultsView。");
+
+        // 截图模式下 WebView2 是关的，结果只能落在降级文本里：文本为空就只剩空壳，
+        // 截图再「不是白纸」也证明不了内容 —— 这一条必须在截图之前判。
+        var fallback = FindDescendants<System.Windows.Controls.TextBox>(results)
+            .FirstOrDefault(box => box.Name == "FallbackBox");
+        if (fallback is { Visibility: Visibility.Visible, Text.Length: 0 })
+        {
+            throw new InvalidOperationException($"[{scenario.Name}] 降级文本为空：结果内容没有进入界面。");
+        }
+
+        // 先记状态再截图：截图失败（例如被判空白）时，日志里仍有「当时控件长什么样」。
+        _note($"rendering results-{scenario.Name}.png（{DescribeResults(results)}）");
         RenderTo(results, Path.Combine(_directory, $"results-{scenario.Name}.png"), 1200, 560);
-        _note($"captured results-{scenario.Name}.png（{DescribeResults(results)}）");
+        _note($"captured results-{scenario.Name}.png");
 
         WriteEvidence(scenario, tab);
     }

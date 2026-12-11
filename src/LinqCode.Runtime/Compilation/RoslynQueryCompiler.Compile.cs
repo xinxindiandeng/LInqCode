@@ -79,6 +79,21 @@ public sealed partial class RoslynQueryCompiler : IQueryCompiler
                 document, options, sourcePath, firstLine, script, stopwatch, cancellationToken, out var incompatible);
             if (!incompatible)
             {
+                // 表达式模式把整段包成 ScriptDump.WriteAsync(expr)；expr 返回 void（Util.RawHtml 之类）
+                // 时会报 CS1503。改成语句形态（不自动输出）再编一次，只在失败路径多编一遍。
+                if (scriptResult is { IsSuccess: false }
+                    && scriptResult.Diagnostics.Any(diagnostic => diagnostic.Id == "CS1503")
+                    && ScriptQueryGenerator.TryGenerate(
+                        document, sourcePath, out var statementScript, options.EntryPoint, forceStatement: true))
+                {
+                    var retry = TryCompilePlan(
+                        document, options, sourcePath, firstLine, statementScript, stopwatch, cancellationToken, out var retryIncompatible);
+                    if (!retryIncompatible && retry is { IsSuccess: true })
+                    {
+                        return retry;
+                    }
+                }
+
                 return scriptResult!;
             }
 

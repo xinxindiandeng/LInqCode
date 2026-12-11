@@ -76,7 +76,9 @@ public sealed partial class HtmlResultsFormatter : IResultsFormatter
             .Append("</div>");
     }
 
-    private static string[]? TryGetColumns(IReadOnlyList<ObjectNode> items)
+    /// <summary>同构对象列表的列名；不能铺成表（含非对象元素 / 超过 12 列）返回 <c>null</c>。</summary>
+    /// <remarks>保持 internal：网格载荷的列判定要跟 HTML 表格同源，否则列数与单元格数会错位。</remarks>
+    internal static string[]? TryGetColumns(IReadOnlyList<ObjectNode> items)
     {
         const int maxColumns = 12;
         var columns = new List<string>();

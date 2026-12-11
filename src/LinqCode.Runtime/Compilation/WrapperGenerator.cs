@@ -144,7 +144,8 @@ public static partial class WrapperGenerator
             $"{GeneratedNamespace}.{GeneratedType}",
             methodName,
             false,
-            isExpression);
+            // 表达式自身已 Dump 过（x.Dump()）时不能再由宿主自动输出一次。
+            isExpression && !DumpsItself(expression));
     }
 
     private static void AppendStatementsCall(StringBuilder builder, bool isAsync) =>

@@ -26,7 +26,7 @@ public sealed partial class LprunApp : IDisposable
     {
         if (connection is null)
         {
-            error.WriteLine("SQL 查询需要通过 -cx 指定连接。");
+            error.WriteLine("SQL 查询需要通过 -cx 指定连接，或在脚本头部保存连接。");
             return ExitCodes.Usage;
         }
 

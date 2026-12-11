@@ -160,6 +160,29 @@ public sealed class CliTests : IDisposable
         Assert.Empty(json.RootElement.EnumerateArray());
     }
 
+    /// <summary>
+    /// <c>-lang</c> 把 Program 脚本改成语句/表达式时，<c>Main(string[] args)</c> 不会被展开成顶层语句：
+    /// 旧实现编译通过、运行成功却一个字符都不输出。这种「成功但没有输出」必须变成明确报错。
+    /// </summary>
+    [Fact]
+    public async Task LanguageOverrideOnProgramEntryFailsInsteadOfSilentNoOutput()
+    {
+        var path = WriteScript(
+            "program-entry.linq",
+            "<Query Kind=\"Program\" />\n\nstatic void Main(string[] args)\n{\n    Console.WriteLine(\"program\");\n}");
+        using var app = CreateApp();
+
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var parsed = ArgParser.Parse(["-lang=statements", "-noinfo", path]);
+
+        var exit = await app.RunAsync(parsed.Args!, stdout, stderr, CancellationToken.None);
+
+        Assert.Equal(ExitCodes.Usage, exit);
+        Assert.Contains("-lang", stderr.ToString(), StringComparison.Ordinal);
+        Assert.Equal(string.Empty, stdout.ToString().Trim());
+    }
+
     /// <summary>脚本路径之后的参数必须真的送进 Program 模式入口，而不是解析完就丢掉。</summary>
     [Fact]
     public async Task ScriptArgumentsReachProgramEntry()
@@ -337,15 +360,7 @@ public sealed class CliTests : IDisposable
     [Fact]
     public async Task SqlQueryUsesNamedConnectionAndEmitsGridJson()
     {
-        var database = Path.Combine(_dir, "sample.db");
-        using (var connection = new SqliteConnection($"Data Source={database}"))
-        {
-            connection.Open();
-            using var command = connection.CreateCommand();
-            command.CommandText = "create table Items (Id integer, Name text); insert into Items values (1, 'Ada');";
-            command.ExecuteNonQuery();
-        }
-
+        var database = WriteSampleDatabase();
         WriteConnections(database);
         var path = WriteScript(
             "query.linq",
@@ -385,6 +400,66 @@ public sealed class CliTests : IDisposable
         Assert.Contains("-cx", stderr.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task SqlQueryUsesConnectionDeclaredInScriptHeader()
+    {
+        var database = WriteSampleDatabase();
+        var id = WriteConnections(database);
+        var path = WriteScript(
+            "header-query.linq",
+            $"<Query Kind=\"Sql\">\n  <Connection>\n    <ID>{id:D}</ID>\n    <DisplayName>Sample</DisplayName>\n  </Connection>\n</Query>\n\nselect Id, Name from Items");
+        using var app = CreateApp();
+
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var exit = await app.RunAsync(
+            ArgParser.Parse(["-format=json", path]).Args!,
+            stdout,
+            stderr,
+            CancellationToken.None);
+
+        // 不带 -cx：连接来自脚本头部，与 GUI 保存的文件行为一致。
+        Assert.True(exit == ExitCodes.Success, $"exit={exit}: {stderr}");
+        using var json = JsonDocument.Parse(stdout.ToString());
+        var chunk = json.RootElement.EnumerateArray().First();
+        Assert.Equal("Grid", chunk.GetProperty("kind").GetString());
+        Assert.Equal("Ada", chunk.GetProperty("grid").GetProperty("rows")[0][1].GetString());
+    }
+
+    [Fact]
+    public async Task CSharpQueryUsesHeaderConnectionForDatabaseOpen()
+    {
+        var database = WriteSampleDatabase();
+        WriteConnections(database);
+        // 头部只写显示名（GUI 重命名连接后 ID 可能对不上），按名字回退匹配。
+        var path = WriteScript(
+            "header-csharp.linq",
+            """
+            <Query Kind="Statements">
+              <Connection>
+                <DisplayName>Sample</DisplayName>
+              </Connection>
+            </Query>
+
+            using var db = Database.Open();
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = "select count(*) from Items";
+            cmd.ExecuteScalar().Dump();
+            """);
+        using var app = CreateApp();
+
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var exit = await app.RunAsync(
+            ArgParser.Parse(["-format=json", path]).Args!,
+            stdout,
+            stderr,
+            CancellationToken.None);
+
+        Assert.True(exit == ExitCodes.Success, $"exit={exit}: {stderr}");
+        Assert.Contains("\"1\"", stdout.ToString(), StringComparison.Ordinal);
+    }
+
     private LprunApp CreateApp() => new(
         new RoslynQueryCompiler(),
         new QuerySessionFactory(
@@ -393,14 +468,27 @@ public sealed class CliTests : IDisposable
         packageRestorer: null,
         Path.Combine(_dir, "connections.json"));
 
-    private void WriteConnections(string database)
+    private string WriteSampleDatabase()
     {
+        var database = Path.Combine(_dir, "sample.db");
+        using var connection = new SqliteConnection($"Data Source={database}");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "create table Items (Id integer, Name text); insert into Items values (1, 'Ada');";
+        command.ExecuteNonQuery();
+        return database;
+    }
+
+    /// <summary>写连接清单并返回示例连接的 ID（脚本头部按 ID 匹配时要用）。</summary>
+    private Guid WriteConnections(string database)
+    {
+        var id = Guid.NewGuid();
         var json = $$"""
             {
               "version": 1,
               "connections": [
                 {
-                  "id": "{{Guid.NewGuid():D}}",
+                  "id": "{{id:D}}",
                   "name": "Sample",
                   "driverId": "lp.efcore.sqlite",
                   "connectionString": "Data Source={{database.Replace("\\", "\\\\", StringComparison.Ordinal)}}"
@@ -409,6 +497,7 @@ public sealed class CliTests : IDisposable
             }
             """;
         File.WriteAllText(Path.Combine(_dir, "connections.json"), json);
+        return id;
     }
 
     private string WriteScript(string name, string code)

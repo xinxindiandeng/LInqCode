@@ -20,6 +20,18 @@ namespace LinqCode.UI.Results;
 public partial class ResultsView
 {
     /// <summary>
+    /// 离屏门禁专用开关：跳过 WebView2，结果区只走 WPF 自绘的降级文本。
+    /// </summary>
+    /// <remarks>
+    /// WebView2 的像素由浏览器进程合成，<c>RenderTargetBitmap</c> 截不到 —— 截图只会剩下白底，
+    /// 三张「不同场景」的 PNG 会一模一样（审计里就是这么出现的假通过）。
+    /// 门禁要的是「结果内容确实画进了控件」，那就让结果落进 WPF 能画、能截的兜底控件里。
+    /// 正常运行时该变量不存在，行为不变。
+    /// </remarks>
+    private static readonly bool WebViewDisabled =
+        Environment.GetEnvironmentVariable("LINQCODE_SHOT_NO_WEBVIEW") is "1";
+
+    /// <summary>
     /// 安全地取 <c>WebView.CoreWebView2</c>：浏览器进程崩溃后，该属性会**抛异常**而不是返回 null。
     /// </summary>
     /// <remarks>
@@ -110,10 +122,10 @@ public partial class ResultsView
         Rebuild();
     }
 
-    /// <summary>WebView2 只在真正需要展示结果时才初始化，避免每次启动都付这笔开销。</summary>
+    /// <summary>WebView2 只在真正需要展示结果时才初始化，避免每次启动都付这份开销。</summary>
     private async Task EnsureWebViewAsync()
     {
-        if (_webViewReady || _webViewInitializing || _webViewFailed)
+        if (_webViewReady || _webViewInitializing || _webViewFailed || WebViewDisabled)
         {
             return;
         }

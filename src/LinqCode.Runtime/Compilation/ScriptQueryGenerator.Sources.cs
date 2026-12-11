@@ -21,6 +21,17 @@ internal static partial class ScriptQueryGenerator
         return source.ToString();
     }
 
+    /// <summary>表达式自身已经输出过结果（<c>x.Dump()</c>）：只求值，不再由外层自动输出。</summary>
+    private static string BuildExpressionStatementSource(string usings, string expression, string sourcePath)
+    {
+        var source = new StringBuilder(expression.Length + usings.Length + 128);
+        AppendPreamble(source, usings);
+        source.AppendLine($"#line 1 \"{sourcePath}\"");
+        source.AppendLine(expression + ";");
+        source.AppendLine("#line default");
+        return source.ToString();
+    }
+
     private static string BuildStatementsSource(
         string usings,
         string code,

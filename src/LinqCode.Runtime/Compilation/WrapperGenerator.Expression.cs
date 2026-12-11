@@ -95,6 +95,30 @@ public static partial class WrapperGenerator
         return replaced.ToFullString();
     }
 
+    /// <summary>
+    /// 表达式自身已经把值写进结果流（含 <c>Dump</c> 系列调用），外层不能再自动输出一次。
+    /// </summary>
+    /// <remarks>
+    /// 判「能当语句」是硬条件：表达式模式下整段要原样落成一条语句，
+    /// <c>a.Dump() + 1</c> 这种非语句形态仍然交给外层输出（重复与否由用户自己决定，
+    /// 硬塞成裸语句只会换来 CS0201）。
+    /// </remarks>
+    internal static bool DumpsItself(string expression) =>
+        SyntaxFactory.ParseExpression(expression) is { ContainsDiagnostics: false } parsed
+        && IsStatementExpression(parsed)
+        && parsed.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>().Any(IsDumpInvocation);
+
+    private static bool IsDumpInvocation(InvocationExpressionSyntax invocation) =>
+        invocation.Expression switch
+        {
+            MemberAccessExpressionSyntax member => IsDumpName(member.Name.Identifier.ValueText),
+            IdentifierNameSyntax identifier => IsDumpName(identifier.Identifier.ValueText),
+            _ => false,
+        };
+
+    // Dump 系列都会自己写结果流：外层再输出一次就是把同一份内容打印两遍。
+    private static bool IsDumpName(string name) => name is "Dump" or "DumpText" or "DumpTell" or "DumpAll";
+
     /// <summary>C# 规范里允许作为语句的表达式形态（CS0201 白名单）。</summary>
     private static bool CanBeStatementExpression(ExpressionSyntax expression) => expression switch
     {

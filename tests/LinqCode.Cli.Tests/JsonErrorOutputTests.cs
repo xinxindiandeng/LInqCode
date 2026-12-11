@@ -55,6 +55,38 @@ public sealed class JsonErrorOutputTests
         Assert.Contains("连接超时", error.GetProperty("message").GetString(), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// CSV 是块级 schema（一行一块），表格块没有 text/html 副本时要把网格载荷塞进 text 列，
+    /// 否则 <c>-format=csv</c> 拿到的是一行没有数据的空记录。
+    /// </summary>
+    [Fact]
+    public async Task CsvTextColumnFallsBackToGridPayload()
+    {
+        var writer = new StringWriter();
+        var sink = new OutputWriter(writer, TextWriter.Null, OutputFormat.Csv, showInfo: false);
+
+        await sink.WriteAsync(
+            new ResultChunk(
+                "query-1",
+                1,
+                ResultPayloadKind.Grid,
+                "订单",
+                Text: null,
+                Html: null,
+                Error: null,
+                Timestamp: DateTimeOffset.Now,
+                Grid: new GridPayload(["Id", "Name"], [new[] { "1", "Ada" }], 1)),
+            CancellationToken.None);
+        sink.Complete();
+
+        var lines = writer.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var row = Assert.Single(lines, line => !line.StartsWith("queryId,", StringComparison.Ordinal));
+        // Csv.Field 会把 JSON 里的引号翻倍：解回去后必须是一份完整的网格载荷。
+        Assert.Contains("\"\"columns\"\":[\"\"Id\"\",\"\"Name\"\"]", row, StringComparison.Ordinal);
+        Assert.Contains("\"\"rows\"\":[[\"\"1\"\",\"\"Ada\"\"]]", row, StringComparison.Ordinal);
+        Assert.Contains("\"\"totalRows\"\":1", row, StringComparison.Ordinal);
+    }
+
     private static ResultChunk ChunkWithError(string message, string? details) =>
         new(
             "query-1",

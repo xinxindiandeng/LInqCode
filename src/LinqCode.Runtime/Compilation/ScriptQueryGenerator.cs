@@ -19,11 +19,16 @@ internal static partial class ScriptQueryGenerator
 {
     public const string ScriptClassName = "LpSubmission";
 
+    /// <param name="forceStatement">
+    /// 强制按语句形态生成（不自动输出）。给「整段是表达式、但它返回 void」的重试用：
+    /// <c>Util.RawHtml(...)</c> 这类工具方法包进 <c>ScriptDump.WriteAsync</c> 会 CS1503。
+    /// </param>
     public static bool TryGenerate(
         QueryDocument document,
         string sourcePath,
         out GeneratedQuery query,
-        string? entryPoint = null)
+        string? entryPoint = null,
+        bool forceStatement = false)
     {
         ArgumentNullException.ThrowIfNull(document);
         query = null!;
@@ -52,14 +57,25 @@ internal static partial class ScriptQueryGenerator
         var usings = WrapperGenerator.BuildUsings(document.Header);
         if (WrapperGenerator.TryExtractExpression(code, out var expression))
         {
+            // 表达式自己已经 Dump 过（如 x.Dump()）：再包一层 ScriptDump 会把同一份内容输出两次。
+            // forceStatement 是编译失败后的重试：整段表达式返回 void，只能按语句跑。
+            var asStatement = forceStatement || WrapperGenerator.DumpsItself(expression);
             query = new GeneratedQuery(
-                BuildExpressionSource(usings, expression, sourcePath),
+                asStatement
+                    ? BuildExpressionStatementSource(usings, expression, sourcePath)
+                    : BuildExpressionSource(usings, expression, sourcePath),
                 EntryTypeName: null,
                 EntryMethodName: null,
                 IsProgram: false,
-                AutoDumpResult: true,
+                AutoDumpResult: !asStatement,
                 IsScript: true);
             return true;
+        }
+
+        if (forceStatement)
+        {
+            // 不是单个表达式，语句形态与上一次编译完全一样，重试没有意义。
+            return false;
         }
 
         code = WrapperGenerator.AutoDumpBareExpressions(code);

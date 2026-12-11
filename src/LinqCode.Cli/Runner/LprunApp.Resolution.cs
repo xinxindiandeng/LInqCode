@@ -15,8 +15,43 @@ namespace LinqCode.Cli.Runner;
 
 public sealed partial class LprunApp : IDisposable
 {
-    // 查找：按名字找连接、把脚本参数解析成存在的绝对路径。
-    private ConnectionInfo? FindConnection(string name)
+    // 查找：按名字或脚本头部声明找连接、把脚本参数解析成存在的绝对路径。
+    private ConnectionInfo? FindConnection(string name) =>
+        ReadConnections()?.FirstOrDefault(connection =>
+            string.Equals(connection.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// 按脚本头部保存的 <c>&lt;Connection&gt;</c> 找连接：先 ID 后显示名。
+    /// </summary>
+    /// <remarks>
+    /// 匹配规则必须与 GUI 打开脚本时一致（<c>ConnectionCoordinator.Find</c>），
+    /// 否则同一份 .linq 在界面里能连上、命令行却报找不到。
+    /// </remarks>
+    private ConnectionInfo? FindConnection(ConnectionHeader header)
+    {
+        var connections = ReadConnections();
+        if (connections is null)
+        {
+            return null;
+        }
+
+        if (Guid.TryParse(header.Id, out var id))
+        {
+            var byId = connections.FirstOrDefault(connection => connection.Id == id);
+            if (byId is not null)
+            {
+                return byId;
+            }
+        }
+
+        return string.IsNullOrWhiteSpace(header.DisplayName)
+            ? null
+            : connections.FirstOrDefault(connection =>
+                string.Equals(connection.Name, header.DisplayName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>读取连接清单；文件缺失、超大或不可读一律按「没有连接」处理。</summary>
+    private List<ConnectionInfo>? ReadConnections()
     {
         if (!File.Exists(_connectionsPath))
         {
@@ -42,9 +77,7 @@ public sealed partial class LprunApp : IDisposable
             File.ReadAllText(_connectionsPath),
             ConnectionJsonOptions);
 
-        return file?.Connections?
-            .FirstOrDefault(connection =>
-                string.Equals(connection.Name, name, StringComparison.OrdinalIgnoreCase));
+        return file?.Connections;
     }
 
     private static string? ResolveScriptPath(string script)

@@ -16,41 +16,11 @@ public static partial class WrapperGenerator
         var root = Parse(code);
         foreach (var member in root.Members)
         {
-            SyntaxNode declaration = member is GlobalStatementSyntax global ? global.Statement : member;
-            if (declaration is not (LocalFunctionStatementSyntax or MethodDeclarationSyntax))
+            if (!TryDescribeMain(member, out var declaration, out var body, out var parameterCount, out var returnType))
             {
                 continue;
             }
 
-            var name = declaration switch
-            {
-                LocalFunctionStatementSyntax function => function.Identifier.ValueText,
-                MethodDeclarationSyntax method => method.Identifier.ValueText,
-                _ => string.Empty,
-            };
-            if (name != "Main")
-            {
-                continue;
-            }
-
-            var body = declaration switch
-            {
-                LocalFunctionStatementSyntax function => function.Body,
-                MethodDeclarationSyntax method => method.Body,
-                _ => null,
-            };
-            var parameterCount = declaration switch
-            {
-                LocalFunctionStatementSyntax function => function.ParameterList.Parameters.Count,
-                MethodDeclarationSyntax method => method.ParameterList.Parameters.Count,
-                _ => 0,
-            };
-            var returnType = declaration switch
-            {
-                LocalFunctionStatementSyntax function => NormalizeReturnType(function.ReturnType),
-                MethodDeclarationSyntax method => NormalizeReturnType(method.ReturnType),
-                _ => string.Empty,
-            };
             if (body is null || parameterCount != 0 || returnType != "void")
             {
                 return code;
@@ -66,6 +36,67 @@ public static partial class WrapperGenerator
         }
 
         return code;
+    }
+
+    /// <summary>
+    /// 脚本里有 <c>Main</c> 但 <see cref="UnwrapMain"/> 展开不了（带参数/带返回值/无方法体）。
+    /// </summary>
+    /// <remarks>
+    /// 命令行 <c>-lang</c> 把 Program 脚本改成语句/表达式时，这类 Main 只会留在脚本类里当普通方法，
+    /// 编译能过、运行时什么都不执行 —— 「成功但没有任何输出」比直接报错更难查。
+    /// </remarks>
+    public static bool HasUninlinableMain(string code) =>
+        Parse(code).Members.Any(member =>
+            TryDescribeMain(member, out _, out var body, out var parameterCount, out var returnType)
+            && (body is null || parameterCount != 0 || returnType != "void"));
+
+    /// <summary>识别成员位置上的 <c>Main</c>（顶层方法或顶层语句里的局部函数）。</summary>
+    private static bool TryDescribeMain(
+        MemberDeclarationSyntax member,
+        out SyntaxNode declaration,
+        out BlockSyntax? body,
+        out int parameterCount,
+        out string returnType)
+    {
+        SyntaxNode candidate = member is GlobalStatementSyntax global ? global.Statement : member;
+        if (candidate is LocalFunctionStatementSyntax or MethodDeclarationSyntax)
+        {
+            var name = candidate switch
+            {
+                LocalFunctionStatementSyntax function => function.Identifier.ValueText,
+                MethodDeclarationSyntax method => method.Identifier.ValueText,
+                _ => string.Empty,
+            };
+            if (name == "Main")
+            {
+                declaration = candidate;
+                body = candidate switch
+                {
+                    LocalFunctionStatementSyntax function => function.Body,
+                    MethodDeclarationSyntax method => method.Body,
+                    _ => null,
+                };
+                parameterCount = candidate switch
+                {
+                    LocalFunctionStatementSyntax function => function.ParameterList.Parameters.Count,
+                    MethodDeclarationSyntax method => method.ParameterList.Parameters.Count,
+                    _ => 0,
+                };
+                returnType = candidate switch
+                {
+                    LocalFunctionStatementSyntax function => NormalizeReturnType(function.ReturnType),
+                    MethodDeclarationSyntax method => NormalizeReturnType(method.ReturnType),
+                    _ => string.Empty,
+                };
+                return true;
+            }
+        }
+
+        declaration = member;
+        body = null;
+        parameterCount = 0;
+        returnType = string.Empty;
+        return false;
     }
 
     /// <summary>Span/ReadOnlySpan 是 ref struct，不能作字段；Program 模式只能把它们留在 Main 里。</summary>

@@ -342,7 +342,47 @@ public sealed class LanguageModeTests
             CancellationToken.None);
     }
 
-    private static async Task<string> RunAsync(CompiledQuery query)
+    /// <summary>
+    /// 表达式模式下 <c>x.Dump()</c> 不能再由外层自动输出一次：旧实现把整段包成
+    /// <c>ScriptDump.WriteAsync(x.Dump())</c>，Dump 写一条、ScriptDump 又写一条。
+    /// </summary>
+    [Theory]
+    [InlineData(QueryKind.Expression)]
+    [InlineData(QueryKind.Statements)]
+    [InlineData(QueryKind.Program)]
+    public async Task DumpWithoutSemicolonEmitsSingleChunk(QueryKind kind)
+    {
+        var compiled = await CompileAsync(kind, "42.Dump()");
+
+        Assert.True(compiled.IsSuccess, FormatDiagnostics(compiled));
+        Assert.False(compiled.Query!.AutoDumpResult, "表达式自己已经输出，宿主不能再输出一次。");
+
+        var chunk = Assert.Single(await RunCollectAsync(compiled.Query));
+        Assert.Equal("42", chunk.Text);
+    }
+
+    /// <summary>
+    /// 整段是一个返回 void 的调用（<c>Util.RawHtml(...)</c> 这类工具方法）时，
+    /// 表达式模式包成 <c>ScriptDump.WriteAsync(expr)</c> 会 CS1503；编译失败后必须按语句形态重试成功。
+    /// </summary>
+    [Theory]
+    [InlineData(QueryKind.Expression)]
+    [InlineData(QueryKind.Statements)]
+    public async Task VoidMethodCallWithoutSemicolonFallsBackToStatement(QueryKind kind)
+    {
+        var compiled = await CompileAsync(kind, "Console.WriteLine(\"void call\")");
+
+        Assert.True(compiled.IsSuccess, FormatDiagnostics(compiled));
+        Assert.False(compiled.Query!.AutoDumpResult, "语句形态没有返回值可自动输出。");
+
+        var output = await RunAsync(compiled.Query);
+        Assert.Contains("void call", output, StringComparison.Ordinal);
+    }
+
+    private static async Task<string> RunAsync(CompiledQuery query) =>
+        string.Concat((await RunCollectAsync(query)).Select(chunk => chunk.Text ?? chunk.Html));
+
+    private static async Task<List<ResultChunk>> RunCollectAsync(CompiledQuery query)
     {
         var sink = new CollectingSink();
         await using var session = new LocalQuerySession(new ExecutionOptions { UseProcessIsolation = false });
@@ -350,7 +390,7 @@ public sealed class LanguageModeTests
         var summary = await session.ExecuteAsync("test", query, sink, CancellationToken.None);
 
         Assert.Equal(QueryStatus.Completed, summary.Status);
-        return string.Concat(sink.Chunks.Select(chunk => chunk.Text ?? chunk.Html));
+        return sink.Chunks;
     }
 
     private static string FormatDiagnostics(CompileResult result) =>
