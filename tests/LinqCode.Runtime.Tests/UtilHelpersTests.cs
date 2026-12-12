@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using LINQPad;
 using LinqCode.Abstractions.Results;
 using LinqCode.Core.Results;
@@ -69,17 +71,32 @@ public sealed class UtilHelpersTests
         Assert.Contains("hello", chunk.Text, StringComparison.Ordinal);
     }
 
-    /// <summary>子进程按控制台代码页写字节，读回来必须是原文，不能是一串「�」。</summary>
+    /// <summary>子进程按自己的代码页写字节，读回来不能是一串「�」。</summary>
     /// <remarks>
     /// 修前在中文 Windows 上 <c>cmd.exe</c> 写 936 而读取端按 UTF-8 解码，中文全变替换符；
     /// ASCII 一直是正常的，所以只有非 ASCII 用例能钉住这条（见审计 §10 N10）。
+    /// 西欧/英文 Windows 的 OEM 代码页装不下中文，子进程只能写出 <c>?</c>（子进程丢字，不是解码错），
+    /// 因此逐字相等只在代码页装得下时要求，任何平台都必须满足「不含替换符」。
     /// </remarks>
     [Fact]
     public void CmdDecodesNonAsciiOutputFromTheChildProcess()
     {
         var lines = Util.Cmd("echo 中文输出");
 
-        Assert.Equal(["中文输出"], lines);
+        var line = Assert.Single(lines);
+        Assert.DoesNotContain('\uFFFD', line);
+        if (OperatingSystem.IsWindows())
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        }
+
+        var consoleCodePage = OperatingSystem.IsWindows()
+            ? Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage)
+            : Encoding.UTF8;
+        if (consoleCodePage.GetString(consoleCodePage.GetBytes("中文输出")) is "中文输出")
+        {
+            Assert.Equal("中文输出", line);
+        }
     }
 
     /// <summary>给了时限就要按时限返回，不能等命令自己跑完；超时后必须把子进程结束掉。</summary>
