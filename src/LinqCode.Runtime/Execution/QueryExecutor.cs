@@ -87,6 +87,10 @@ public static partial class QueryExecutor
         ResultsWriter.Current = writer;
         ScriptDispatcher.Current = writer.Dispatcher;
         ScriptSessions.Register(writer.Dispatcher);
+        // 脚本参数也走执行上下文：Program 模式从 Main(string[]) 拿，语句/表达式模式
+        // 只能从 Util.CommandLineArgs 拿 —— 两条路读的必须是同一份。
+        var previousArguments = LinqCode.Runtime.Script.ScriptArguments.Current;
+        LinqCode.Runtime.Script.ScriptArguments.Current = arguments is null ? [] : [.. arguments];
         Console.SetOut(new ConsoleTextWriter(writer));
         Console.SetError(new ConsoleTextWriter(writer));
         using var databaseScope = Database.Use(connectionFactory);
@@ -160,6 +164,7 @@ public static partial class QueryExecutor
 
             Console.SetOut(previousOut);
             Console.SetError(previousError);
+            LinqCode.Runtime.Script.ScriptArguments.Current = previousArguments;
             ResultsWriter.Current = previousWriter;
             ScriptDispatcher.Current = null;
             ScriptSessions.Unregister(queryId);

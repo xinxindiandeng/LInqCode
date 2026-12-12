@@ -15,6 +15,10 @@ internal static class Program
     {
         Console.OutputEncoding = Encoding.UTF8;
 
+        // 声明「这个宿主能从控制台读一行」：脚本里的 Util.ReadLine 靠它决定
+        // 是走标准输入，还是像 GUI 那样返回空串（没有输入源时不该挂起）。
+        Runtime.Script.ScriptInput.ConsoleAvailable = true;
+
         // 品牌改名：迁移旧的 %APPDATA%\Lp、%LOCALAPPDATA%\Lp 数据目录。
         Core.Storage.AppDataMigration.EnsureMigrated();
 

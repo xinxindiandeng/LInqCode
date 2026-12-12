@@ -105,7 +105,7 @@ public static class ArgParser
 
                         if (!TryParseLanguage(value, out var kind))
                         {
-                            return ArgParseResult.Fail($"无法识别语言“{value}”，可用值：e/expression、s/statements、p/program。");
+                            return ArgParseResult.Fail($"无法识别语言“{value}”，可用值：e/expression、s/statements、p/program、sql。");
                         }
 
                         language = kind;
@@ -197,6 +197,13 @@ public static class ArgParser
                 return true;
             case "p" or "program" or "c# program":
                 kind = QueryKind.Program;
+                return true;
+            // SQL 是独立语言模式（不走 Roslyn）：没有 XML 头的 .sql 文本、
+            // 或临时把一份 C# 脚本按 SQL 跑，都要能显式指定。
+            // 「设置里的默认语言」那份映射（QueryLanguageSetting）本来就有 sql，
+            // 只有这里漏了，于是两个入口对同一件事给出不同答案。
+            case "sql":
+                kind = QueryKind.Sql;
                 return true;
             default:
                 kind = QueryKind.Expression;

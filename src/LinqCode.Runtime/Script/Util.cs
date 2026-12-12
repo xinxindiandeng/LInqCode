@@ -17,6 +17,19 @@ namespace LINQPad;
 /// </remarks>
 public static partial class Util
 {
+    /// <summary>
+    /// 传给脚本的命令行参数（<c>lprun script.linq a b</c> 里的 <c>a b</c>）。
+    /// </summary>
+    /// <remarks>
+    /// 参考实现里脚本靠它读参数，而 <c>Environment.GetCommandLineArgs()</c> 拿到的是宿主进程的
+    /// 完整命令行（含 <c>lprun.exe</c> 自己的开关），两者不能互相替代。
+    /// <para>
+    /// 没有参数时返回空数组而不是 <see langword="null"/>：脚本里的 <c>args[0]</c> 或
+    /// <c>args.Length</c> 是常规写法，null 只会把「没给参数」变成一次 NRE。
+    /// </para>
+    /// </remarks>
+    public static string[] CommandLineArgs => LinqCode.Runtime.Script.ScriptArguments.Current;
+
     // 图表接线：把序列接到 Dump 的图表通道上（主轴/副轴）。
     /// <inheritdoc cref="ChartExtensions.Chart{T}(IEnumerable{T}, Func{T, object?}, Func{T, double}, string?, ChartKind)"/>
     public static IEnumerable<T> Chart<T>(

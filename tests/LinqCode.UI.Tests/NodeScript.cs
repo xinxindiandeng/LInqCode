@@ -27,7 +27,8 @@ internal sealed class NodeFactAttribute : FactAttribute
     {
         if (!NodeScript.Available)
         {
-            Skip = "本机没有 node：生成的 JS 只能在字符串层面检查";
+            Skip = "本机没有 node（已试 PATH 与常规安装目录）：生成的 JS 只能在字符串层面检查；"
+                + "需要真跑时用 LQ_NODE 指向 node 可执行文件。";
         }
     }
 }
@@ -132,10 +133,30 @@ internal static class NodeScript
         return stdout;
     }
 
-    /// <summary>在 PATH 上找 node（Windows 带 .exe 后缀）。</summary>
+    /// <summary>
+    /// 找 node：先看显式环境变量，再扫 PATH，最后试各平台的常规安装位置。
+    /// </summary>
+    /// <remarks>
+    /// 【为什么要多路找】项目门禁把 PATH 收窄成 <c>/usr/bin:/bin:/c/Program Files/dotnet</c>
+    /// （为了不让 System32 顶掉 Git 的 find）。此时 PATH 上的 node 消失，
+    /// 六条真引擎用例全部静默 Skip —— 而 Skip 在「0 失败」的报告里不显眼。
+    /// 多一路安装位置探测，把「配置漏了」压到真正的「这台机器没装 node」。
+    /// </remarks>
     private static string? FindNode()
     {
         var name = OperatingSystem.IsWindows() ? "node.exe" : "node";
+
+        // 1. 显式指定优先：CI 或非常规安装（如 WorkBuddy 内置的 node 版本目录）用它。
+        foreach (var variable in new[] { "LQ_NODE", "NODE_EXE" })
+        {
+            var configured = Environment.GetEnvironmentVariable(variable);
+            if (!string.IsNullOrWhiteSpace(configured) && File.Exists(configured))
+            {
+                return configured;
+            }
+        }
+
+        // 2. PATH。
         foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
                  .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
@@ -150,6 +171,34 @@ internal static class NodeScript
             catch (ArgumentException)
             {
                 // PATH 里有非法字符的段直接跳过。
+            }
+        }
+
+        // 3. 常规安装位置。Windows 的官方安装器与 nvm/Volta 都会落在其中之一。
+        var roots = OperatingSystem.IsWindows()
+            ? new[]
+            {
+                Environment.GetEnvironmentVariable("ProgramFiles"),
+                Environment.GetEnvironmentVariable("ProgramFiles(x86)"),
+                Environment.GetEnvironmentVariable("LOCALAPPDATA") is { } local
+                    ? Path.Combine(local, "Programs")
+                    : null,
+            }
+            : ["/usr/local/bin", "/usr/bin", "/opt/homebrew/bin"];
+
+        foreach (var root in roots)
+        {
+            if (string.IsNullOrEmpty(root))
+            {
+                continue;
+            }
+
+            var candidate = OperatingSystem.IsWindows()
+                ? Path.Combine(root, "nodejs", name)
+                : Path.Combine(root, name);
+            if (File.Exists(candidate))
+            {
+                return candidate;
             }
         }
 

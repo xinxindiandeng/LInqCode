@@ -15,7 +15,7 @@ public static class CommandLineHelp
 
         options: (all case-insensitive)
          -format={text|json|csv}    Output format (default: text).
-         -lang=<language>           Overrides the script language (e/s/p or expression/statements/program).
+         -lang=<language>           Overrides the script language (e/s/p/sql or expression/statements/program/sql).
          -cx=<connection-name>      Sets/overrides the script's connection.
          -warn                      Writes compiler warnings to stderr.
          -compile                   Only compiles the script and emits query.dll.

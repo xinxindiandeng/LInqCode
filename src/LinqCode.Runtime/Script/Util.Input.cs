@@ -109,6 +109,17 @@ public static partial class Util
             return string.Empty;
         }
 
+        // 没有结果区接管（CLI / 批处理）：没有任何人能点「提交」。
+        // 在这里等下去就是等一个永远不会来的事件 —— 实测 lprun 下 `Util.ReadLine()` 挂到
+        // 30 秒超时被杀（exit=124），与 P0-2 的「保活」是同一个判据漏在了另一条路上。
+        // 控制台可读时退回标准输入；不可读（Arc / 测试进程）则按「没有输入源」返回空串。
+        if (!LinqCode.Runtime.Controls.ScriptSessions.HasCommandHost(writer.QueryId))
+        {
+            return LinqCode.Runtime.Script.ScriptInput.ConsoleAvailable
+                ? ReadStandardInput(prompt, defaultValue, secret)
+                : string.Empty;
+        }
+
         var box = new PromptBox(secret, defaultValue);
         string? result = null;
         box.Submitted += (_, _) =>
@@ -139,6 +150,27 @@ public static partial class Util
         }
 
         return result ?? string.Empty;
+    }
+
+    /// <summary>无结果区时的降级：读标准输入。</summary>
+    /// <remarks>
+    /// <paramref name="secret"/> 在这里没有意义（终端不做掩码），保持签名一致即可；
+    /// stdin 已关闭（<c>&lt; /dev/null</c>、GUI 宿主）时 <see cref="Console.ReadLine"/>
+    /// 返回 <see langword="null"/>，按「用户给了空输入」处理，返回默认值而不是抛。
+    /// </remarks>
+    private static string ReadStandardInput(string? prompt, string? defaultValue, bool secret)
+    {
+        _ = secret;
+        if (!string.IsNullOrEmpty(prompt))
+        {
+            // 与结果输出同一条流（CLI 把 Console.Out 传给了 OutputWriter），
+            // 否则提示会跑到重定向之外的地方，用户只看到程序在发呆。
+            Console.Out.Write(prompt);
+            Console.Out.Write(' ');
+            Console.Out.Flush();
+        }
+
+        return Console.ReadLine() ?? defaultValue ?? string.Empty;
     }
 
     /// <summary>把候选值渲染成 <c>datalist</c>；没有候选值时返回 <see langword="null"/>。</summary>
