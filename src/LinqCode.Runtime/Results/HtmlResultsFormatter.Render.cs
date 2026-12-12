@@ -45,6 +45,16 @@ public sealed partial class HtmlResultsFormatter : IResultsFormatter
             return;
         }
 
+        // 深度上限切在这里：容器没有展开，只剩一个占位。把类型名（List`1[System.Object]）
+        // 当内容打出来，用户会以为那是一段数据；提示放进 title，鼠标悬停才展开原因。
+        if (scalar.IsTruncated)
+        {
+            builder.Append("<span class=\"lp-truncated\" title=\"")
+                .Append(WebUtility.HtmlEncode(scalar.TruncationNote ?? "已截断"))
+                .Append("\">…</span>");
+            return;
+        }
+
         var text = WebUtility.HtmlEncode(scalar.Text);
         var value = scalar.Value;
         var css = value switch

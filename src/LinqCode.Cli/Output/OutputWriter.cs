@@ -141,7 +141,9 @@ public sealed class OutputWriter : IResultSink
             return;
         }
 
-        var body = chunk.Text ?? chunk.Html;
+        // 兜底：块若只带了 HTML（第三方 sink、旧路径），终端里也不该把标记原样打出来。
+        var body = chunk.Text
+            ?? (chunk.Html is { Length: > 0 } html ? LinqCode.Core.Text.HtmlToText.Convert(html) : null);
         if (body is null)
         {
             return;

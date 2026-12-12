@@ -9,6 +9,25 @@ namespace LINQPad.Controls;
 /// </remarks>
 public class StackPanel : Control
 {
+    /// <summary>用默认方向（纵向）建一个空面板，子控件随后从 <see cref="Children"/> 加。</summary>
+    /// <remarks>
+    /// 参考实现里 <c>new StackPanel()</c> 是最常见写法（先建容器再 <c>Children.Add</c>）；
+    /// 少了它，脚本里那句会落到 <c>StackPanel(bool, params Control[])</c> 上，
+    /// 报 CS1503「无法从 Control 转换为 bool」—— 一个与真实意图毫无关系的错误。
+    /// </remarks>
+    public StackPanel()
+        : this(horizontal: false)
+    {
+    }
+
+    /// <summary>只给子控件：纵向排列（参考实现的默认方向）。</summary>
+    public StackPanel(params Control[] children)
+        : base(children) => Apply(horizontal: false, gap: null);
+
+    /// <summary>只给子控件序列：纵向排列。</summary>
+    public StackPanel(IEnumerable<Control> children)
+        : base(children) => Apply(horizontal: false, gap: null);
+
     /// <summary>用方向与子控件构造。</summary>
     /// <param name="horizontal">是否横向排列。</param>
     /// <param name="children">子控件。</param>

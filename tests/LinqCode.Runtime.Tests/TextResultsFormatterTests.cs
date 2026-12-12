@@ -160,14 +160,16 @@ public sealed class TextResultsFormatterTests
     }
 
     [Fact]
-    public void DepthLimitedValuesRenderAsShapePlaceholders()
+    public void DepthLimitedValuesSayTheyWereCut()
     {
         var node = new ObjectNodeBuilder().Build(
             new { Child = new { X = 1 }, Items = new[] { 1, 2 } },
             new BuildOptions { MaxDepth = 1 });
 
+        // 以前这里打成 {} / []：读起来像「里面真的没有内容」。
+        // 截断本身是设计，静默截断才是缺陷 —— 用带引号的省略号，形状仍是 JSON。
         Assert.Equal(
-            Lines("{", "  \"Child\": {},", "  \"Items\": []", "}"),
+            Lines("{", "  \"Child\": \"…\",", "  \"Items\": \"…\"", "}"),
             Formatter.Format(node, FormatOptions.Default));
     }
 

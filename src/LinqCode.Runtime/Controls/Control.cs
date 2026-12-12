@@ -255,7 +255,18 @@ public partial class Control : IHtmlContent
     }
 
     /// <summary>同一控件的纯文本形态（剪贴板兜底、WebView 不可用时使用）。</summary>
-    public string ToPlainText() => BuildPlainText();
+    /// <remarks>
+    /// 先用控件树的直接拼接（<see cref="BuildPlainText"/>，精确且便宜）；它给不出内容时
+    /// 退到「渲染一次 HTML 再压平」。后一条路是必需的：<c>Literal</c> 的正文在 innerHTML、
+    /// <c>SelectBox</c> 的选项在子元素、<c>Table</c> 的单元格是 <c>TableCell</c> 的孩子 ——
+    /// 这些控件自己的 <c>InnerText</c> 都是空的，只靠拼接会得到空字符串，
+    /// 于是 CLI 与 WebView 降级面板里整块内容消失（实测：表格、div、栈面板全空）。
+    /// </remarks>
+    public string ToPlainText()
+    {
+        var text = BuildPlainText();
+        return text.Length > 0 ? text : LinqCode.Core.Text.HtmlToText.Convert(ToHtml());
+    }
 
     /// <inheritdoc />
     public override string ToString() => ToHtml();

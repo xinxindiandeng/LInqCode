@@ -26,9 +26,12 @@ public sealed partial class TextResultsFormatter : IResultsFormatter
             return;
         }
 
-        if (scalar.IsTruncated && scalar.TruncationNote?.Contains("最大深度", StringComparison.Ordinal) == true)
+        // 深度上限切在这里：本该是一个容器，内容没有展开。
+        // 旧实现打成 []/{}，读起来像「里面真的没有内容」—— 静默丢数据比排版难看危险得多。
+        // 用带引号的 "…" 而不是裸 …，是因为这份文本的形状接近 JSON，裸省略号会让它解析不了。
+        if (scalar.IsTruncated)
         {
-            builder.Append(scalar.Value is IEnumerable and not string ? "[]" : "{}");
+            builder.Append("\"…\"");
             return;
         }
 

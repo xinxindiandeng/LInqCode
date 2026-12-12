@@ -41,7 +41,9 @@ public sealed class UtilHelpersTests
         Assert.Equal(ResultPayloadKind.Html, chunk.Kind);
         Assert.Equal("<b>加粗</b>", chunk.Html);
         // 不转义是这一项的语义：RawHtml 的信任边界与查询代码相同。
-        Assert.Null(chunk.Text);
+        // 但同一块必须带一份纯文本：终端与降级面板没有 DOM，只能靠它，
+        // 缺了 Text 就会把标记原样打出来（见审计 §9 N1）。
+        Assert.Equal("加粗", chunk.Text);
         Assert.Equal("HTML", chunk.Title);
     }
 

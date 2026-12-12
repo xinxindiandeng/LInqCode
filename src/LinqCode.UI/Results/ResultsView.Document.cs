@@ -10,6 +10,7 @@ using System.Windows.Media;
 using LinqCode.Abstractions.Results;
 using LinqCode.Core.Charts;
 using LinqCode.Core.Results;
+using LinqCode.Core.Text;
 using LinqCode.UI.Debugging;
 using LinqCode.UI.Localization;
 using LinqCode.UI.Shell;
@@ -53,32 +54,11 @@ public partial class ResultsView
     }
 
     /// <summary>把自产的结果 HTML 压成可读文本（降级展示用，不求版式只求内容）。</summary>
-    internal static string ToPlainText(string html)
-    {
-        // 用正则而不是 XML 解析：结果 HTML 里有 <br>、实体、内联 SVG，
-        // 严格解析器会因为一处不合法直接抛，而这里的目标是「尽力给点东西看」。
-        var text = System.Text.RegularExpressions.Regex.Replace(
-            html,
-            "<(script|style)[^>]*>.*?</\\1>",
-            string.Empty,
-            System.Text.RegularExpressions.RegexOptions.Singleline
-            | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        text = System.Text.RegularExpressions.Regex.Replace(
-            text,
-            "<br\\s*/?>|</(div|p|tr|li|h[1-6])>",
-            "\n",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        text = System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", " ");
-        text = WebUtility.HtmlDecode(text);
-        text = System.Text.RegularExpressions.Regex.Replace(text, "[ \\t]+", " ");
-
-        // 逐行收边并丢掉空行：标签之间的换行会带出「行首/行尾一个空格」，
-        // 不处理的话表格行会显示成「Ada 」「 Linus」这种对齐漂移的样子。
-        var lines = text.Split('\n')
-            .Select(line => line.Trim())
-            .Where(line => line.Length > 0);
-        return string.Join('\n', lines);
-    }
+    /// <remarks>
+    /// 实现在 <see cref="HtmlToText.Convert"/>：终端输出与剪贴板兜底用的是同一份，
+    /// 同一段结果不能因为「在哪看」而长成两种样子。
+    /// </remarks>
+    internal static string ToPlainText(string html) => HtmlToText.Convert(html);
 
     private string BuildHtml(IReadOnlyList<ResultChunk> chunks)
     {
