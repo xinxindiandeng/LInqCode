@@ -69,6 +69,19 @@ public sealed class UtilHelpersTests
         Assert.Contains("hello", chunk.Text, StringComparison.Ordinal);
     }
 
+    /// <summary>子进程按控制台代码页写字节，读回来必须是原文，不能是一串「�」。</summary>
+    /// <remarks>
+    /// 修前在中文 Windows 上 <c>cmd.exe</c> 写 936 而读取端按 UTF-8 解码，中文全变替换符；
+    /// ASCII 一直是正常的，所以只有非 ASCII 用例能钉住这条（见审计 §10 N10）。
+    /// </remarks>
+    [Fact]
+    public void CmdDecodesNonAsciiOutputFromTheChildProcess()
+    {
+        var lines = Util.Cmd("echo 中文输出");
+
+        Assert.Equal(["中文输出"], lines);
+    }
+
     /// <summary>给了时限就要按时限返回，不能等命令自己跑完；超时后必须把子进程结束掉。</summary>
     /// <remarks>
     /// 不能用 <c>ping</c>/<c>timeout</c> 这类外部程序：门禁刻意把 <c>System32</c> 从 PATH 里去掉，

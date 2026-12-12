@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using LinqCode.Core.Charts;
 using LinqCode.Core.Results;
@@ -9,6 +11,9 @@ namespace LINQPad;
 
 public static partial class Util
 {
+    // 严格 UTF-8：遇到非法字节抛 DecoderFallbackException，用来判定子进程到底写的是不是 UTF-8。
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
     // 宿主交互：跑命令取输出、用默认浏览器打开链接。
     /// <summary>
     /// 执行一条 shell 命令，输出（标准输出 + 标准错误）写到结果区，返回标准输出的每一行。
@@ -51,11 +56,13 @@ public static partial class Util
             ?? throw new InvalidOperationException("无法启动命令进程。");
 
         // 两个流必须同时读：只读一个时另一路写满管道缓冲区，进程会卡在写、WaitForExit 永远不返回。
-        var stdoutTask = process.StandardOutput.ReadToEndAsync();
-        var stderrTask = process.StandardError.ReadToEndAsync();
+        // 读原始字节而不让 StreamReader 解码：子进程按哪个代码页写字节取决于它自己有没有控制台
+        // （有 = 控制台代码页，无 = 系统 OEM），父进程猜不准，交给 DecodeChildOutput 按内容判定。
+        var stdoutTask = ReadAllBytesAsync(process.StandardOutput.BaseStream);
+        var stderrTask = ReadAllBytesAsync(process.StandardError.BaseStream);
         WaitOrKill(process, command, timeout);
-        var stdout = stdoutTask.GetAwaiter().GetResult();
-        var stderr = stderrTask.GetAwaiter().GetResult();
+        var stdout = DecodeChildOutput(stdoutTask.GetAwaiter().GetResult());
+        var stderr = DecodeChildOutput(stderrTask.GetAwaiter().GetResult());
 
         var merged = (stderr.Length > 0 ? stdout + Environment.NewLine + stderr : stdout)
             .TrimEnd('\r', '\n');
@@ -124,4 +131,56 @@ public static partial class Util
         throw new TimeoutException(
             $"命令在 {limit.TotalSeconds:0.###} 秒内没有结束，已结束其进程树：{command}");
     }
+
+    /// <summary>把子进程输出的原始字节解成文本：先按严格 UTF-8，失败再按它的实际代码页。</summary>
+    /// <remarks>
+    /// 不能直接让 StreamReader 用某个固定编码：父进程的 <c>Console.OutputEncoding</c>（CLI 设成 UTF-8）
+    /// 与子进程 cmd.exe 实际写出的代码页（中文 Windows 上多为 936）不是同一件事，猜哪一边都会让另一边乱码。
+    /// 现代 Windows 的命令与工具大多输出 UTF-8，GBK 文本又几乎不可能恰好是合法 UTF-8，所以按内容判定是安全的。
+    /// </remarks>
+    private static string DecodeChildOutput(byte[] bytes)
+    {
+        if (bytes.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            return StrictUtf8.GetString(bytes);
+        }
+        catch (DecoderFallbackException)
+        {
+            return ChildFallbackEncoding().GetString(bytes);
+        }
+    }
+
+    private static async Task<byte[]> ReadAllBytesAsync(Stream stream)
+    {
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer).ConfigureAwait(false);
+        return buffer.ToArray();
+    }
+
+    /// <summary>子进程写出的字节不是 UTF-8 时按哪个代码页解：Windows 取控制台输出代码页，其余平台是 UTF-8。</summary>
+    /// <remarks>
+    /// 控制台代码页是 65001 时不采信：UTF-8 刚试过并失败了，说明子进程根本没接上这个控制台
+    /// （CLI 启动时把自身控制台设成 UTF-8，而 cmd.exe 无控制台时按系统 OEM 代码页写），此时取 OEM。
+    /// </remarks>
+    private static Encoding ChildFallbackEncoding()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return Encoding.UTF8;
+        }
+
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        var codePage = GetConsoleOutputCP();
+        return codePage is 0 or 65001
+            ? Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage)
+            : Encoding.GetEncoding((int)codePage);
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetConsoleOutputCP();
 }
