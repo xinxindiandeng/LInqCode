@@ -45,6 +45,8 @@ internal sealed class ReferenceResolver
         var packages = document.EffectiveNuGetReferences;
         if (packages.Count == 0)
         {
+            // 头部已无包：把编辑器里的旧还原结果一并清掉，避免语义分析还按上一版头部报错。
+            tab.ApplyRestoredReferences(QueryTabViewModel.ReferenceKeyFor(document), Array.Empty<string>());
             return references;
         }
 
@@ -66,6 +68,8 @@ internal sealed class ReferenceResolver
         {
             _host.StatusText = _services.Localizer["Status.Restoring"];
             var restored = await _services.Restorer.RestoreAsync(restore, cancellationToken).ConfigureAwait(true);
+            // 顺手缓存给编辑器：语义分析的引用集必须和这次编译一致。
+            tab.ApplyRestoredReferences(QueryTabViewModel.ReferenceKeyFor(document), restored);
             references.AddRange(restored);
             return references;
         }

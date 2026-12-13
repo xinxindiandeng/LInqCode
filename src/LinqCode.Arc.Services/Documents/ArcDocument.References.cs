@@ -183,15 +183,14 @@ public partial class ArcDocument
             document.Header.SetKind(overridden);
         }
 
+        // 头部声明、NuGet 还原结果与工具栏运行时的合成规则与 WPF 共用同一个工厂，避免两端漂移。
         return new DocumentSnapshot(
             document.WithCode(Code),
-            new CompileOptions
-            {
-                QueryDirectory = _executionOptions.WorkingDirectory ?? Environment.CurrentDirectory,
-                RuntimeVersion = Runtime.Version ?? document.Header.RuntimeVersion,
-                // 头部声明的 <Reference>/<GACReference> 与 NuGet 还原结果一起交给编译器与语义层。
-                AdditionalReferences = HeaderReferences.Compose(document.Header, _restoredReferences),
-            });
+            SemanticCompileOptions.Create(
+                document.Header,
+                _executionOptions.WorkingDirectory,
+                _restoredReferences,
+                Runtime.Version));
     }
 
     /// <summary>成对读取已还原结果：避免读到「新 key + 旧 paths」的半更新状态。</summary>

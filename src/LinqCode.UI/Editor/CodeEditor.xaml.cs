@@ -11,6 +11,7 @@ using ICSharpCode.AvalonEdit.Folding;
 using ICSharpCode.AvalonEdit.Highlighting;
 using ICSharpCode.AvalonEdit.Rendering;
 using LinqCode.Abstractions.Ai;
+using LinqCode.Abstractions.Execution;
 using LinqCode.Abstractions.Semantic;
 using LinqCode.Abstractions.Snippets;
 using LinqCode.Core.Queries;
@@ -221,6 +222,13 @@ public partial class CodeEditor : UserControl
     {
         get => (QueryDocument?)GetValue(DocumentProperty);
         set => SetValue(DocumentProperty, value);
+    }
+
+    /// <summary>语义分析用的编译选项；由页签按头部引用与已还原的 NuGet 路径下发。</summary>
+    public CompileOptions? SnapshotOptions
+    {
+        get => (CompileOptions?)GetValue(SnapshotOptionsProperty);
+        set => SetValue(SnapshotOptionsProperty, value);
     }
 
     public ISemanticService? SemanticService

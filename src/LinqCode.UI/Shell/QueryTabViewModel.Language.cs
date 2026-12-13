@@ -28,6 +28,7 @@ public sealed partial class QueryTabViewModel
             // 语言切换只触发后台解析，不阻塞属性 setter（UI 线程）。
             _ = EnsureSyntaxAsync();
             OnPropertyChanged(nameof(Document));
+            OnPropertyChanged(nameof(SemanticOptions));
             OnPropertyChanged(nameof(SqlText));
             OnPropertyChanged(nameof(IsFrameworkSelectorVisible));
             if (!_suppressDirty)
@@ -50,6 +51,8 @@ public sealed partial class QueryTabViewModel
 
             _document.Header.RuntimeVersion = value.Version;
             OnPropertyChanged(nameof(Document));
+            // 语义分析要跟着选中的运行时走，否则编辑器按宿主版本误报。
+            OnPropertyChanged(nameof(SemanticOptions));
             if (!_suppressDirty)
             {
                 IsDirty = true;
@@ -104,6 +107,7 @@ public sealed partial class QueryTabViewModel
 
         _document.Header.NuGetReferences.Add(new NuGetReference(id, normalized));
         OnPropertyChanged(nameof(Document));
+        OnPropertyChanged(nameof(SemanticOptions));
         IsDirty = true;
     }
 
@@ -118,6 +122,7 @@ public sealed partial class QueryTabViewModel
         }
 
         OnPropertyChanged(nameof(Document));
+        OnPropertyChanged(nameof(SemanticOptions));
         IsDirty = true;
         return true;
     }
@@ -144,6 +149,7 @@ public sealed partial class QueryTabViewModel
 
         edit(_document.Header);
         OnPropertyChanged(nameof(Document));
+        OnPropertyChanged(nameof(SemanticOptions));
         OnPropertyChanged(nameof(AssemblyReferences));
         OnPropertyChanged(nameof(Namespaces));
         OnPropertyChanged(nameof(RemovedNamespaces));

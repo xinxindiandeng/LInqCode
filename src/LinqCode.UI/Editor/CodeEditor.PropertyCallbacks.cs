@@ -24,7 +24,8 @@ public partial class CodeEditor
 {
     private DocumentSnapshot Snapshot =>
         _snapshot ??= new DocumentSnapshot(
-            (Document ?? QueryDocument.Parse(EditorBox.Text)).WithCode(EditorBox.Text));
+            (Document ?? QueryDocument.Parse(EditorBox.Text)).WithCode(EditorBox.Text),
+            SnapshotOptions);
 
     private static void OnTextPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
@@ -105,6 +106,16 @@ public partial class CodeEditor
         var editor = (CodeEditor)d;
         editor._snapshot = null;
         editor.ClearSpanHighlight();
+        editor.ScheduleDiagnostics();
+    }
+
+    /// <summary>
+    /// 编译选项变了（还原完成 / 换运行时 / 改头部引用）：缓存的快照作废，诊断重算。
+    /// </summary>
+    private static void OnSnapshotOptionsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var editor = (CodeEditor)d;
+        editor._snapshot = null;
         editor.ScheduleDiagnostics();
     }
 

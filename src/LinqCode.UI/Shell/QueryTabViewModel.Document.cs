@@ -66,6 +66,8 @@ public sealed partial class QueryTabViewModel
         _suppressDirty = true;
         Code = document.Code;
         _suppressDirty = false;
+        // 整份换文档时语义上下文也变了（头部引用 / 运行时），编辑器要重新算诊断。
+        OnPropertyChanged(nameof(SemanticOptions));
         FilePath = filePath;
         IsDirty = false;
         ClearResults();

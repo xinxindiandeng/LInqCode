@@ -516,6 +516,7 @@
                             <editor:CodeEditor Grid.Row="1"
                                                Text="{Binding Code, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                Document="{Binding Document, Mode=OneWay}"
+                                               SnapshotOptions="{Binding SemanticOptions, Mode=OneWay}"
                                                SemanticService="{Binding DataContext.SemanticService, RelativeSource={RelativeSource AncestorType=Window}}"
                                                AiCompletion="{Binding DataContext.AiInlineCompletion, RelativeSource={RelativeSource AncestorType=Window}}"
                                                Placeholder="{loc:Loc Key=Editor.Placeholder}"

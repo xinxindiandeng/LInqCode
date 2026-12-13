@@ -5,6 +5,7 @@ using System.Windows.Input;
 using ICSharpCode.AvalonEdit.Folding;
 using ICSharpCode.AvalonEdit.Highlighting;
 using LinqCode.Abstractions.Ai;
+using LinqCode.Abstractions.Execution;
 using LinqCode.Abstractions.Semantic;
 using LinqCode.Abstractions.Snippets;
 using LinqCode.Core.Queries;
@@ -91,6 +92,19 @@ public partial class CodeEditor
         typeof(QueryDocument),
         typeof(CodeEditor),
         new PropertyMetadata(null, OnDocumentPropertyChanged));
+
+    /// <summary>
+    /// 语义分析用的编译选项：头部引用、NuGet 还原结果、所选 .NET 版本。
+    /// </summary>
+    /// <remarks>
+    /// 少了它，编辑器会按「空上下文」报诊断：能跑的脚本一片 CS0246，或按宿主运行时误报。
+    /// 由页签下发（见 <c>QueryTabViewModel.SemanticOptions</c>），编辑器不自己拼引用。
+    /// </remarks>
+    public static readonly DependencyProperty SnapshotOptionsProperty = DependencyProperty.Register(
+        nameof(SnapshotOptions),
+        typeof(CompileOptions),
+        typeof(CodeEditor),
+        new PropertyMetadata(null, OnSnapshotOptionsChanged));
 
     public static readonly DependencyProperty SemanticServiceProperty = DependencyProperty.Register(
         nameof(SemanticService),

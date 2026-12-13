@@ -136,6 +136,8 @@ public sealed partial class RoslynSemanticService
     private static bool OptionsEqual(CompileOptions left, CompileOptions right) =>
         left.Optimize == right.Optimize &&
         string.Equals(left.Language, right.Language, StringComparison.Ordinal) &&
+        // 换运行时要重建上下文：引用包整个不同，沿用旧编译会让编辑器按旧 API 面报错。
+        string.Equals(left.RuntimeVersion, right.RuntimeVersion, StringComparison.OrdinalIgnoreCase) &&
         string.Equals(left.QueryDirectory, right.QueryDirectory, StringComparison.OrdinalIgnoreCase) &&
         left.Defines.SequenceEqual(right.Defines, StringComparer.Ordinal) &&
         left.AdditionalReferences.SequenceEqual(right.AdditionalReferences, StringComparer.OrdinalIgnoreCase);

@@ -94,13 +94,52 @@ public partial class MainViewModel
         try
         {
             StatusText = _localizer["Status.Restoring"];
-            await _packageRestorer.RestoreAsync(packages, CancellationToken.None).ConfigureAwait(true);
+            var restored = await _packageRestorer.RestoreAsync(packages, CancellationToken.None).ConfigureAwait(true);
+            // 把路径交给编辑器，语义分析才和真实编译同口径。
+            tab.ApplyRestoredReferences(tab.ReferenceKey, restored);
             StatusText = _localizer.Format("Status.NuGetRestored", packages.Length);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _reporter.Report(ex, "RestoreNuGet");
             StatusText = _localizer.Format("Status.NuGetRestoreFailed", ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// 切到某页签时静默预还原它的 NuGet 引用，让编辑器诊断与真实编译同口径。
+    /// </summary>
+    /// <remarks>
+    /// 失败不弹窗也不写状态栏：运行或「还原 NuGet 依赖」会给出具体原因，这里只留错误报告。
+    /// 引用签名没变时直接跳过（<see cref="QueryTabViewModel.ReferencesRestored"/>），避免反复联网。
+    /// </remarks>
+    private async Task PreloadReferencesAsync(QueryTabViewModel? tab)
+    {
+        if (tab is null || _packageRestorer is null || tab.ReferencesRestored)
+        {
+            return;
+        }
+
+        var key = tab.ReferenceKey;
+        var references = tab.Document.EffectiveNuGetReferences;
+        if (references.Count == 0)
+        {
+            tab.ApplyRestoredReferences(key, Array.Empty<string>());
+            return;
+        }
+
+        var packages = references
+            .Select(reference => new PackageRef(reference.Id, reference.Version ?? string.Empty))
+            .ToArray();
+
+        try
+        {
+            var restored = await _packageRestorer.RestoreAsync(packages, CancellationToken.None).ConfigureAwait(true);
+            tab.ApplyRestoredReferences(key, restored);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _reporter.Report(ex, "NuGetPreload");
         }
     }
 

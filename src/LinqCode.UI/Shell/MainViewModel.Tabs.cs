@@ -45,6 +45,8 @@ public partial class MainViewModel
                 _tabs.RecordHistory(value);
                 OnPropertyChanged(nameof(EditorStatusText));
                 RaiseCommandStates();
+                // 与 Arc 打开文档即预还原一致：编辑器诊断要按真实的包引用算。
+                _ = PreloadReferencesAsync(value);
             }
         }
     }
