@@ -8,6 +8,20 @@ LINQPad 风格的 .NET 10 查询工作台：C#/SQL 脚本、结果可视化、�
 
 > 参考 LINQPad 的产品形态自行实现；仓库不包含 LINQPad 的安装文件与商业控件。
 
+## 界面
+
+WPF 前端（`LinqCode.App`）：
+
+<img src="docs/screenshots/wpf-main.png" width="960" alt="WPF 前端：脚本编辑区、连接树与结果区" />
+
+Avalonia 前端（`LinqCode.Arc`）：结果表格、图表与导出、调试面板。
+
+<img src="docs/screenshots/arc-main.png" width="960" alt="Avalonia 前端：LINQ 查询结果表格" />
+
+<img src="docs/screenshots/arc-chart.png" width="960" alt="图表结果与 SVG/PNG 导出" />
+
+<img src="docs/screenshots/arc-debug.png" width="960" alt="调试面板：断点、调用堆栈、局部变量与监视" />
+
 ## 环境
 
 - .NET 10 SDK（`global.json` 锁定）
