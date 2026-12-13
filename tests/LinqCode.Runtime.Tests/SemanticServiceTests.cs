@@ -205,6 +205,20 @@ public sealed class SemanticServiceTests
         Assert.Empty(again);
     }
 
+    /// <summary>格式化不能把内联 <c>#r "nuget:…"</c> 当差异改掉：生成源码里那一行是等长空格。</summary>
+    [Fact]
+    public async Task FormatKeepsInlineNuGetDirectives()
+    {
+        const string code = "#r \"nuget:Dapper, 2.1.35\"\nint  x=1;\nConsole.WriteLine( x );";
+        var snapshot = DocumentSnapshot.FromCode(code, new CompileOptions { QueryDirectory = Path.GetTempPath() });
+
+        var edits = await new RoslynSemanticService().FormatAsync(snapshot, CancellationToken.None);
+        var formatted = Apply(code, edits);
+
+        Assert.Contains("#r \"nuget:Dapper, 2.1.35\"", formatted, StringComparison.Ordinal);
+        Assert.Contains("int x = 1;", formatted, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task CompletionAndDiagnosticsStayResponsive()
     {
