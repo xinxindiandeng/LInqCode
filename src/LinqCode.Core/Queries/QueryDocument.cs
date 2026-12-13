@@ -36,6 +36,38 @@ public sealed class QueryDocument
 
     public IReadOnlyList<string> Warnings => Header.Warnings;
 
+    /// <summary>正文里内联 <c>#r "nuget:…"</c> 声明的包。</summary>
+    /// <remarks>只读属性、不写回头部：保存时不会凭空多出 <c>&lt;NuGetReference&gt;</c>，用户的写法保持原样。</remarks>
+    public IReadOnlyList<NuGetReference> InlineNuGetReferences => NuGetInlineDirectives.Parse(Code);
+
+    /// <summary>实际要还原的包：头部声明 + 内联声明，同一个包以头部为准。</summary>
+    public IReadOnlyList<NuGetReference> EffectiveNuGetReferences
+    {
+        get
+        {
+            var declared = Header.NuGetReferences;
+            var inline = InlineNuGetReferences;
+            if (inline.Count == 0)
+            {
+                return declared;
+            }
+
+            var result = new List<NuGetReference>(declared);
+            var seen = new HashSet<string>(
+                declared.Select(reference => reference.Id),
+                StringComparer.OrdinalIgnoreCase);
+            foreach (var reference in inline)
+            {
+                if (seen.Add(reference.Id))
+                {
+                    result.Add(reference);
+                }
+            }
+
+            return result;
+        }
+    }
+
     public static QueryDocument Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);

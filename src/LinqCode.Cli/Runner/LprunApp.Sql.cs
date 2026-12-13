@@ -77,7 +77,7 @@ public sealed partial class LprunApp : IDisposable
             return false;
         }
 
-        var packages = document.Header.NuGetReferences
+        var packages = document.EffectiveNuGetReferences
             .Select(reference => new PackageRef(
                 reference.Id,
                 args.RefreshNuGet ? string.Empty : reference.Version ?? string.Empty))

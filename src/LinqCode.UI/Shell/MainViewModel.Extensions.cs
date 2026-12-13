@@ -80,7 +80,7 @@ public partial class MainViewModel
             return;
         }
 
-        var references = tab.Document.Header.NuGetReferences;
+        var references = tab.Document.EffectiveNuGetReferences;
         if (references.Count == 0)
         {
             StatusText = _localizer["Status.NoNuGetReferences"];

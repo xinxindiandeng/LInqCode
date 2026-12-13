@@ -71,7 +71,8 @@ public static partial class WrapperGenerator
         }
 
         // File-Based App 的 #: 指令不是 C# 语法；剥离时用空格等长覆盖，行号与偏移不变。
-        var code = FileBasedAppDirectives.StripDirectives(document.Code);
+        // 内联 #r "nuget:…" 同理：包引用已由 QueryDocument 并入头部，编译时不能再让编译器看到指令。
+        var code = NuGetInlineDirectives.Strip(FileBasedAppDirectives.StripDirectives(document.Code));
 
         var usings = BuildUsings(document.Header);
         var isAsync = CodeText.ContainsAwait(code);
@@ -196,9 +197,9 @@ public static partial class WrapperGenerator
 
     private static CompilationUnitSyntax Parse(string code)
     {
-        // 语法制导的拆分同样不能看到 #: 指令，否则会当成非法预处理指令产生错误节点。
+        // 语法制导的拆分同样不能看到 #: 指令与内联 #r，否则会当成非法预处理指令产生错误节点。
         var tree = CSharpSyntaxTree.ParseText(
-            FileBasedAppDirectives.StripDirectives(code),
+            NuGetInlineDirectives.Strip(FileBasedAppDirectives.StripDirectives(code)),
             new CSharpParseOptions(LanguageVersion.Latest));
         return tree.GetCompilationUnitRoot();
     }

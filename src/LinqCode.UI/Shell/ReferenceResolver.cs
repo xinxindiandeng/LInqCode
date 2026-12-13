@@ -41,7 +41,9 @@ internal sealed class ReferenceResolver
 
         // 与 Arc / CLI 同口径：<Reference> 与 <GACReference> 的合成交给运行时那一份实现。
         var references = HeaderReferences.Compose(document.Header).ToList();
-        if (document.Header.NuGetReferences.Count == 0)
+        // 还原范围含正文里内联的 #r "nuget:…"（由 QueryDocument 统一并入生效引用）。
+        var packages = document.EffectiveNuGetReferences;
+        if (packages.Count == 0)
         {
             return references;
         }
@@ -52,18 +54,18 @@ internal sealed class ReferenceResolver
                 tab,
                 _services.Localizer.Format(
                     "Error.NuGetUnavailable",
-                    string.Join(", ", document.Header.NuGetReferences))));
+                    string.Join(", ", packages))));
             return references;
         }
 
-        var packages = document.Header.NuGetReferences
+        var restore = packages
             .Select(reference => new PackageRef(reference.Id, reference.Version ?? string.Empty))
             .ToArray();
 
         try
         {
             _host.StatusText = _services.Localizer["Status.Restoring"];
-            var restored = await _services.Restorer.RestoreAsync(packages, cancellationToken).ConfigureAwait(true);
+            var restored = await _services.Restorer.RestoreAsync(restore, cancellationToken).ConfigureAwait(true);
             references.AddRange(restored);
             return references;
         }

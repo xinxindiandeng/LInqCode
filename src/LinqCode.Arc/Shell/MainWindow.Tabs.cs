@@ -160,7 +160,7 @@ public partial class MainWindow
             return;
         }
 
-        if (document.NuGetReferences.Count == 0)
+        if (document.EffectiveNuGetReferences.Count == 0)
         {
             document.ReportStatus(ArcLocalizationHub.Current?["Status.NoNuGetReferences"]
                 ?? "本脚本没有 NuGet 引用");

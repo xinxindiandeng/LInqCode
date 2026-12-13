@@ -39,7 +39,8 @@ internal static partial class ScriptQueryGenerator
             return false;
         }
 
-        var code = FileBasedAppDirectives.StripDirectives(document.Code);
+        // 内联 #r "nuget:…" 的包引用已经进头部，脚本里不能再保留指令行（脚本模式会自己去解析它）。
+        var code = NuGetInlineDirectives.Strip(FileBasedAppDirectives.StripDirectives(document.Code));
         // UnwrapMain 会丢掉 Main 上的 unsafe 修饰符；脚本类本身不能声明 unsafe，交回旧包装器。
         if (HasUnsafeMain(code))
         {

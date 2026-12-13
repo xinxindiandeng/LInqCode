@@ -42,6 +42,29 @@ public sealed partial class RoslynQueryCompiler : IQueryCompiler
                 false);
         }
 
+        // 内联 #r 只实现了 nuget 形式：其余写法直接交给 Roslyn 会得到 CS7011「仅脚本中允许使用 #r」，
+        // 把「没实现」伪装成「用错模式」（与 #load 同一类问题）。
+        if (NuGetInlineDirectives.TryFindUnsupported(document.Code, out var referenceLine))
+        {
+            return new CompileResult(
+                false,
+                null,
+                new[]
+                {
+                    new DiagnosticInfo(
+                        "RT.REFERENCE_UNSUPPORTED",
+                        Abstractions.Execution.DiagnosticSeverity.Error,
+                        "内联 #r 只支持 nuget 形式（#r \"nuget:包名, 版本\"）；本地程序集请写在查询头部的 <Reference> 里。",
+                        referenceLine,
+                        1,
+                        referenceLine,
+                        1),
+                },
+                Array.Empty<string>(),
+                stopwatch.Elapsed,
+                false);
+        }
+
         // My Extensions：把扩展库产物与它声明的命名空间并进本次编译。
         // 单一注入点意味着 WPF / Arc / CLI / 调试共用同一条链路，没有「哪个前端忘了加」的分叉。
         if (!MyExtensionsLibrary.IsCompilingSelf

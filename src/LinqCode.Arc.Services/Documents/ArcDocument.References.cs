@@ -78,6 +78,9 @@ public partial class ArcDocument
     /// <summary>文件头里的 NuGet 引用；头部暂时写坏时返回空表，不让读取动作抛异常。</summary>
     public IReadOnlyList<NuGetReference> NuGetReferences => ParseForEdit().Header.NuGetReferences;
 
+    /// <summary>实际要还原的包：文件头 + 正文内联 <c>#r "nuget:…"</c>（同一个包以头部为准）。</summary>
+    public IReadOnlyList<NuGetReference> EffectiveNuGetReferences => ParseForEdit().EffectiveNuGetReferences;
+
     /// <summary>文件头里的程序集引用（<c>&lt;Reference&gt;</c>），供「引用与属性」对话框与冒烟核对。</summary>
     public IReadOnlyList<string> AssemblyReferences => ParseForEdit().Header.References;
 
@@ -142,7 +145,7 @@ public partial class ArcDocument
     /// <remarks>命中缓存时只读目录，不联网；引用没变时直接复用上一次的结果。</remarks>
     public async Task<IReadOnlyList<string>> RestoreNuGetAsync(CancellationToken cancellationToken = default)
     {
-        var references = NuGetReferences;
+        var references = ParseForEdit().EffectiveNuGetReferences;
         var key = string.Join("|", references.Select(reference => reference.ToString()));
         if (TryGetRestored(key, out var restored))
         {

@@ -131,7 +131,8 @@ public sealed partial class LprunApp : IDisposable
         // 引用合成只此一处：Reference → GACReference（按简单名映射到 TPA）→ NuGet 还原结果。
         var references = HeaderReferences.Compose(document.Header).ToList();
 
-        if (document.Header.NuGetReferences.Count > 0 && !await RestorePackagesAsync(args, document, references, error, cancellationToken)
+        // 还原范围含正文里内联的 #r "nuget:…"：它们由 QueryDocument 统一并入生效引用。
+        if (document.EffectiveNuGetReferences.Count > 0 && !await RestorePackagesAsync(args, document, references, error, cancellationToken)
                 .ConfigureAwait(false))
         {
             return ExitCodes.Failure;
