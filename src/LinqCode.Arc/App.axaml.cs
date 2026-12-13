@@ -77,6 +77,8 @@ public partial class App : Application
                     }
                 },
                 Clipboard = new AvaloniaClipboardBackend(),
+                // 进程插件申请权限时要当面征询：不给入口宿主会直接拒绝，插件就永远激活不了。
+                PermissionPrompt = new Dialogs.PluginPermissionPrompt(),
                 IsDarkMode = () => shell?.Settings.IsDarkTheme ?? initialDark,
             });
 

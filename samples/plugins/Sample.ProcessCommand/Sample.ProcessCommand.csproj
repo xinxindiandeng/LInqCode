@@ -9,4 +9,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\LinqCode.Protocol\LinqCode.Protocol.csproj" />
   </ItemGroup>
+
+  <Target Name="CopyManifestToOutput" AfterTargets="Build">
+    <!-- 清单必须落在输出目录根，否则插件发现扫不到（与 Sample.InsertTemplate 同一做法）。 -->
+    <Copy SourceFiles="plugin.json" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>
