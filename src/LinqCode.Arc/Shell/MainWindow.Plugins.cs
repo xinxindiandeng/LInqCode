@@ -122,9 +122,19 @@ public partial class MainWindow
 
     private async void OnPluginCommandClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem { DataContext: ArcPluginCommand command } && _shell is { } shell)
+        if (sender is not MenuItem { DataContext: ArcPluginCommand command } || _shell is not { } shell)
+        {
+            return;
+        }
+
+        try
         {
             await shell.RunPluginAsync(command, CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            // 懒激活插件在命令触发时才加载：拒绝权限或插件自身抛错都在这里收口并回执状态栏。
+            ArcExceptionLog.Write(ex, "PluginCommand");
         }
     }
 

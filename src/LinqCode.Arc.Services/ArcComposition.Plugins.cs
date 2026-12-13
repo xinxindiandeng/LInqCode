@@ -64,8 +64,9 @@ public static partial class ArcComposition
             DataRoot = dataRoot,
             StateRoot = stateRoot,
             Enabled = options.PluginsEnabled,
-            // 新前端没有配置界面，权限一律走「需要确认」的保守默认，等接了审批对话框再放开。
+            // 权限一律走「需要确认」，征询入口由界面层注入；没注入时宿主按拒绝处理。
             RequirePermissionConfirm = true,
+            PermissionPrompt = options.PermissionPrompt,
         };
     }
 }
