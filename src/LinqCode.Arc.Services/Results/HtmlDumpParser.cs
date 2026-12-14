@@ -1,3 +1,4 @@
+using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using LinqCode.Core.Results;
@@ -19,7 +20,7 @@ namespace LinqCode.Arc.Services.Results;
 /// <c>类型 {n}</c> 占位，压平后就是 <c>Customer {3}</c> 这样的短文本（见 <see cref="ResultNesting"/>）。
 /// </para>
 /// </remarks>
-internal static class HtmlDumpParser
+internal static partial class HtmlDumpParser
 {
     /// <summary>把一份 <c>lp-dump</c> HTML 拆成若干结果块。</summary>
     /// <param name="html">结果 HTML 原文。</param>
@@ -67,8 +68,13 @@ internal static class HtmlDumpParser
     }
 
     /// <summary>
-    /// 按自家的标记逐层展开。只认识三种东西：表格、异常块、其余文本。
+    /// 按自家的标记逐层展开：表格 / 图片 / 等宽块是结构，其余按行内文字收。
     /// </summary>
+    /// <remarks>
+    /// 必须按节点遍历，不能只遍历子元素：块级元素里常混着文字与行内标签
+    /// （<c>&lt;p&gt;正文 &lt;strong&gt;粗体&lt;/strong&gt; 与 &lt;code&gt;代码&lt;/code&gt;&lt;/p&gt;</c>），
+    /// 只认子元素会把「正文」「与」这类纯文本节点整段丢掉 —— 前端渲染出来就只剩加粗片段。
+    /// </remarks>
     private static void Visit(List<DocumentResult> items, XElement parent, string title, int depth)
     {
         if (depth > 8)
@@ -76,8 +82,67 @@ internal static class HtmlDumpParser
             return;
         }
 
-        foreach (var child in parent.Elements())
+        var pending = new StringBuilder();
+
+        // 一段行内文字收完才落成一块：标题 / 正文里夹着 <strong>、<code> 时，用户看到的应是一句话。
+        void Flush()
         {
+            var text = pending.ToString().Trim('\n', ' ');
+            if (text.Length > 0)
+            {
+                items.Add(new TextResult(title, text));
+            }
+
+            pending.Clear();
+        }
+
+        void Append(string raw)
+        {
+            if (raw.Length == 0)
+            {
+                return;
+            }
+
+            if (raw == "\n")
+            {
+                pending.Append('\n');
+                return;
+            }
+
+            var collapsed = Collapse(raw);
+            if (collapsed.Length == 0)
+            {
+                return;
+            }
+
+            if (pending.Length > 0 && pending[^1] != '\n')
+            {
+                pending.Append(' ');
+            }
+
+            pending.Append(collapsed);
+        }
+
+        foreach (var node in parent.Nodes())
+        {
+            if (node is XText textNode)
+            {
+                Append(textNode.Value);
+                continue;
+            }
+
+            if (node is not XElement child)
+            {
+                continue; // 注释与处理指令
+            }
+
+            if (!IsStructural(child))
+            {
+                Append(InlineText(child));
+                continue;
+            }
+
+            Flush();
             switch (child.Name.LocalName)
             {
                 case "table":
@@ -107,7 +172,7 @@ internal static class HtmlDumpParser
                     }
 
                     break;
-                case "pre" or "code":
+                case "pre":
                     // 等宽块的内容本来就有换行语义：压成一行会把栈、代码、多行文本挤成一句。
                     // 文本块最终渲染成 <pre>，换行能原样保留。
                     AddPreformatted(items, title, child.Value);
@@ -115,178 +180,48 @@ internal static class HtmlDumpParser
                 case "summary":
                     AddText(items, title, Collapse(child.Value));
                     break;
-                case "details":
-                    // Arc 没有折叠控件：内容全部展开（比折叠着看不见更有用），
-                    // 有子元素就逐层下钻，否则把文字收下。
-                    if (child.HasElements)
-                    {
-                        Visit(items, child, title, depth + 1);
-                    }
-                    else
-                    {
-                        AddText(items, title, Collapse(child.Value));
-                    }
-
-                    break;
-                case "a":
-                    AddLink(items, title, child);
-                    break;
                 case "hr":
                     // 分隔线在块式结果里没有对应的视觉元素，跳过而不是输出一条空文本。
                     break;
-                case "p" or "li" or "ul" or "ol" or "blockquote" or "h1" or "h2" or "h3" or "h4" or "h5" or "h6":
-                    if (child.HasElements)
-                    {
-                        Visit(items, child, title, depth + 1);
-                    }
-                    else
-                    {
-                        AddText(items, title, Collapse(child.Value));
-                    }
-
-                    break;
-                case "div" or "span":
-                    // lp-dump / lp-note / 其它包装层：有子元素就继续下钻，没有就把文字收下。
-                    if (child.HasElements)
-                    {
-                        Visit(items, child, title, depth + 1);
-                    }
-                    else
-                    {
-                        AddText(items, title, Collapse(child.Value));
-                    }
-
-                    break;
                 default:
-                    AddText(items, title, Collapse(child.Value));
+                    // 块级容器（div / details / p / li / ul / ol / blockquote / h1–h6）：
+                    // 内容逐层下钻，文字由内层的文本节点收。
+                    Visit(items, child, title, depth + 1);
                     break;
             }
         }
+
+        Flush();
     }
 
-    private static void AddTable(List<DocumentResult> items, XElement table, string title)
-    {
-        var rows = table.Elements().Where(element => element.Name.LocalName == "tr").ToList();
-        if (rows.Count == 0)
-        {
-            return;
-        }
-
-        // 表头只认第一行里真正是 th 的单元格；没有 th 的表格（理论上不会有）按列数编号。
-        var first = rows[0];
-        var headerCells = first.Elements().Where(cell => cell.Name.LocalName == "th").ToList();
-        var hasHeader = headerCells.Count > 0;
-
-        var headers = hasHeader
-            ? headerCells.Select(cell => Collapse(cell.Value)).ToArray()
-            : EnumerateColumns(first);
-
-        var body = (hasHeader ? rows.Skip(1) : rows)
-            .Select(row => row.Elements()
-                              .Where(cell => cell.Name.LocalName is "td" or "th")
-                              .Select(cell => Collapse(cell.Value))
-                              .ToArray())
-            .ToArray();
-
-        items.Add(GridLayout.Build(
-            title,
-            headers,
-            body.Select(cells => (IReadOnlyList<string?>)cells).ToArray()));
-    }
-
-    private static string[] EnumerateColumns(XElement first) =>
-        Enumerable.Range(0, Math.Max(1, first.Elements().Count()))
-                  .Select(index => $"列{index + 1}")
-                  .ToArray();
-
-    /// <summary>
-    /// 内嵌 data URI 的图片 → 原生图片块；其它 <c>src</c>（外链 / 相对路径）只留 alt 文字。
-    /// </summary>
+    /// <summary>结构元素：要单独成块（或单独下钻）的；其余（strong / em / code / span / br…）都算行内。</summary>
     /// <remarks>
-    /// 功能层只发 data URI，所以这里不需要「去磁盘或网上取图」的分支 ——
-    /// 真出现外链时退成文字，比显示一个裂图更像样的失败。
+    /// 用「认识的结构白名单」而不是「行内黑名单」：功能层以后新增标记时，未知标签默认按文字收下，
+    /// 漏掉一整段内容的代价比多一块文本大得多。
     /// </remarks>
-    private static void AddImage(List<DocumentResult> items, XElement img, string title)
+    private static bool IsStructural(XElement element) => element.Name.LocalName is
+        "table" or "img" or "pre" or "div" or "details" or "summary" or "hr"
+        or "p" or "li" or "ul" or "ol" or "blockquote"
+        or "h1" or "h2" or "h3" or "h4" or "h5" or "h6";
+
+    /// <summary>行内元素的文字：<c>br</c> 是换行，链接把地址跟在文字后面（Arc 的结果块不可点击）。</summary>
+    private static string InlineText(XElement element) => element.Name.LocalName switch
     {
-        var src = img.Attribute("src")?.Value;
-        if (src is null || !src.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
-        {
-            AddText(items, title, img.Attribute("alt")?.Value ?? string.Empty);
-            return;
-        }
+        "br" => "\n",
+        "a" => AnchorText(element),
+        _ => element.Value,
+    };
 
-        var comma = src.IndexOf(',');
-        var meta = comma > 5 ? src[5..comma] : string.Empty;
-        if (comma < 0 || !meta.EndsWith(";base64", StringComparison.OrdinalIgnoreCase))
-        {
-            AddText(items, title, img.Attribute("alt")?.Value ?? string.Empty);
-            return;
-        }
-
-        // 解码前先按 base64 长度算上界：第三方 HTML 也可能塞进来一张几百 MB 的图，
-        // 先分配字节数组再判断等于把内存问题留到最坏的时刻。
-        var payload = src.Length - comma - 1;
-        if (ImagePayload.DecodedUpperBound(payload) > ImagePayload.MaxBytes)
-        {
-            AddText(items, title, ImagePayload.DescribeLimit(ImagePayload.DecodedUpperBound(payload)));
-            return;
-        }
-
-        try
-        {
-            items.Add(new ImageResult(
-                title,
-                Convert.FromBase64String(src[(comma + 1)..]),
-                meta[..^";base64".Length]));
-        }
-        catch (FormatException)
-        {
-            // 坏 base64 只坏这一块：给一句提示，别让后续块一起消失。
-            AddText(items, title, "[图片数据无法解码]");
-        }
-    }
-
-    private static void AddText(List<DocumentResult> items, string title, string text)
-    {
-        if (text.Length == 0)
-        {
-            return;
-        }
-
-        items.Add(new TextResult(title, text));
-    }
-
-    /// <summary>等宽内容：只去掉首尾空行，中间的缩进与换行都是信息，不能压。</summary>
-    private static void AddPreformatted(List<DocumentResult> items, string title, string text)
-    {
-        var trimmed = text.Replace("\r\n", "\n", StringComparison.Ordinal).Trim('\n', '\r', ' ');
-        AddText(items, title, trimmed);
-    }
-
-    /// <summary>
-    /// 链接：Arc 的结果块没有可点击元素，但把目标地址写在文字后面，
-    /// 至少能让用户复制到浏览器里 —— 比只剩一句「站点」有用。
-    /// </summary>
-    private static void AddLink(List<DocumentResult> items, string title, XElement anchor)
+    private static string AnchorText(XElement anchor)
     {
         var text = Collapse(anchor.Value);
         var href = anchor.Attribute("href")?.Value;
 
         if (string.IsNullOrWhiteSpace(href) || string.Equals(href, text, StringComparison.Ordinal))
         {
-            AddText(items, title, text);
-            return;
+            return text;
         }
 
-        AddText(items, title, text.Length == 0 ? href : $"{text} ({href})");
+        return text.Length == 0 ? href : $"{text} ({href})";
     }
-
-    private static bool HasClass(XElement element, string name) =>
-        (element.Attribute("class")?.Value ?? string.Empty)
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Contains(name, StringComparer.Ordinal);
-
-    /// <summary>单元格里的换行与多余空白压成单空格：表格行高要稳定，不能一行被一段折行撑开。</summary>
-    private static string Collapse(string text) =>
-        string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 }

@@ -228,4 +228,61 @@ public sealed class HtmlDumpParserTests
         Assert.Contains("第二条", texts);
         Assert.Contains("结语", texts);
     }
+
+    [Fact]
+    public void MarkdownInlineMarkupKeepsTheSurroundingText()
+    {
+        // Util.Markdown 的段落是「文字 + <strong>/<code> + 文字」的行内混合；
+        // 只遍历子元素时两侧的纯文本节点会被整段丢掉，用户只看到加粗片段。
+        const string html = """
+            <div class="lp-dump"><div class="lp-control lp-md"><h1 class="lp-md-h">标题 <strong>加粗</strong></h1>
+            <p class="lp-md-p">正文 <strong>粗体</strong> 与 <code class="lp-md-inline">代码</code></p></div></div>
+            """;
+
+        var texts = HtmlDumpParser.Parse(html, "Dump")
+            .OfType<TextResult>()
+            .Select(item => item.Text)
+            .ToArray();
+
+        Assert.Contains("标题 加粗", texts);
+        Assert.Contains("正文 粗体 与 代码", texts);
+    }
+
+    [Fact]
+    public void LineBreakInsideParagraphKeepsBothLines()
+    {
+        // Util.RawHtml("<p>第一行<br/>第二行</p>")：旧实现因为 p 里有子元素就下钻，
+        // 两个文本节点都不在子元素里，整段变成空块。
+        const string html = """<div class="lp-dump"><p>第一行<br/>第二行</p></div>""";
+
+        var item = Assert.IsType<TextResult>(Assert.Single(HtmlDumpParser.Parse(html, "Dump")));
+
+        Assert.Equal("第一行\n第二行", item.Text);
+    }
+
+    [Fact]
+    public void InlineBoldKeepsTheTextAroundIt()
+    {
+        const string html = """<div class="lp-dump"><div>文字 <b>粗</b> 结尾</div></div>""";
+
+        var item = Assert.IsType<TextResult>(Assert.Single(HtmlDumpParser.Parse(html, "Dump")));
+
+        Assert.Equal("文字 粗 结尾", item.Text);
+    }
+
+    [Fact]
+    public void TableWithTheadAndTbodyBecomesGrid()
+    {
+        // 手写 / 第三方 HTML 的表格按标准套 thead / tbody；只认 table 的直接 tr 时整块是空的。
+        const string html = """
+            <table><thead><tr><th>甲</th><th>乙</th></tr></thead>
+            <tbody><tr><td>1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr></tbody></table>
+            """;
+
+        var grid = Assert.IsType<GridResult>(Assert.Single(HtmlDumpParser.Parse(html, "表")));
+
+        Assert.Equal(["甲", "乙"], grid.Columns.Select(column => column.Header));
+        Assert.Equal(2, grid.Rows.Count);
+        Assert.Equal("3", grid.Rows[1].Cells[0].Text);
+    }
 }
