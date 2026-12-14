@@ -99,8 +99,10 @@ public partial class GridView : UserControl
             DataGrid.ItemsSource = BuildTable(columns, page.Items).DefaultView;
             BuildColumns(columns, page.Items.Count);
 
+            // 截断时总数后面带 +：与 Arc 端 GridPager 同一口径，用户才知道后面还有。
+            var suffix = HasMore ? "+" : string.Empty;
             RowsText.Text = page.TotalCount is { } total
-                ? Format("Grid.RowsOfTotal", page.Items.Count, total)
+                ? Format("Grid.RowsOfTotal", page.Items.Count, total.ToString(CultureInfo.InvariantCulture) + suffix)
                 : Format("Grid.Rows", page.Items.Count);
 
             UpdatePaging(page.Items.Count);
@@ -128,8 +130,9 @@ public partial class GridView : UserControl
     {
         var first = count == 0 ? 0 : _pageOffset + 1;
         var last = _pageOffset + count;
+        var suffix = HasMore ? "+" : string.Empty;
         PageText.Text = _totalCount is { } total
-            ? Format("Grid.PageOfTotal", first, last, total)
+            ? Format("Grid.PageOfTotal", first, last, total.ToString(CultureInfo.InvariantCulture) + suffix)
             : first == 0
                 ? string.Empty
                 : Format("Grid.PageRange", first, last);

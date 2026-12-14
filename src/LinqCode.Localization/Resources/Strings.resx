@@ -912,6 +912,9 @@
   <data name="Grid.RowsOfTotal" xml:space="preserve">
     <value>{0} of {1} rows</value>
   </data>
+  <data name="Grid.Truncated" xml:space="preserve">
+    <value>… (truncated, more rows not shown)</value>
+  </data>
   <data name="Grid.Loading" xml:space="preserve">
     <value>Loading...</value>
   </data>

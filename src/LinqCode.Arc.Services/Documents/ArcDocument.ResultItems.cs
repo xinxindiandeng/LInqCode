@@ -99,7 +99,8 @@ public partial class ArcDocument
     {
         ResultPayloadKind.Grid when chunk.Grid is { } grid =>
         [
-            GridLayout.Build(TitleOf(chunk), grid.Columns, grid.Rows, grid.TotalRows),
+            // TotalRows 为 null 就是「被上限截断，后面还有」——载荷里唯一的截断信号，必须带到界面上。
+            GridLayout.Build(TitleOf(chunk), grid.Columns, grid.Rows, grid.TotalRows, grid.TotalRows is null),
         ],
         ResultPayloadKind.Html when !string.IsNullOrWhiteSpace(chunk.Html) =>
             HtmlDumpParser.Parse(chunk.Html, TitleOf(chunk), nestingLevel),

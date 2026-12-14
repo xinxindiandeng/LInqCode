@@ -51,7 +51,7 @@ internal static class GridText
                     builder.Append('\t');
                 }
 
-                SharedCsv.AppendTsvField(builder, CellText(row, index));
+                SharedCsv.AppendTsvField(builder, CellValue(row, index));
             }
 
             builder.AppendLine();
@@ -94,7 +94,7 @@ internal static class GridText
                     builder.Append(',');
                 }
 
-                SharedCsv.AppendField(builder, CellText(row, index));
+                SharedCsv.AppendField(builder, CellValue(row, index));
             }
 
             builder.AppendLine();
@@ -103,13 +103,24 @@ internal static class GridText
         return builder.ToString();
     }
 
-    /// <summary>取单元格文字；行比列短时按空串处理（截断的结果常有这种行）。</summary>
+    /// <summary>取单元格的显示文字；行比列短时按空串处理（截断的结果常有这种行）。</summary>
     public static string CellText(GridRow row, int index) =>
         index < row.Cells.Count ? row.Cells[index].Text : string.Empty;
 
+    /// <summary>取单元格的原始值（<c>null</c> 表示没有数据）。复制与导出只能用这个：把显示用的 <c>null</c> 写进 CSV 等于造假数据。</summary>
+    public static string? CellValue(GridRow row, int index) =>
+        index < row.Cells.Count ? row.Cells[index].Value : null;
+
     /// <summary>行数文案统一在这里拼，界面与冒烟报告看到的数字才一致。</summary>
-    public static string RowsText(int visible, int total) =>
-        visible == total
-            ? string.Create(CultureInfo.InvariantCulture, $"{visible} 行")
-            : string.Create(CultureInfo.InvariantCulture, $"{visible} / {total} 行");
+    /// <remarks>
+    /// <paramref name="hasMore"/> 为真时总数后面跟 <c>+</c>：源结果被上限截断，
+    /// 只报 <c>10000 行</c> 会让用户以为表就这么长。
+    /// </remarks>
+    public static string RowsText(int visible, int total, bool hasMore = false)
+    {
+        var suffix = hasMore ? "+" : string.Empty;
+        return visible == total
+            ? string.Create(CultureInfo.InvariantCulture, $"{visible}{suffix} 行")
+            : string.Create(CultureInfo.InvariantCulture, $"{visible} / {total}{suffix} 行");
+    }
 }

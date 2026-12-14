@@ -36,7 +36,8 @@ public sealed class TableDumpTests
         Assert.Contains("Id\tName", chunk.Text, StringComparison.Ordinal);
         Assert.Contains("Ada", chunk.Text, StringComparison.Ordinal);
         Assert.Contains("<th>Id</th>", chunk.Html, StringComparison.Ordinal);
-        Assert.Contains("NULL", chunk.Html, StringComparison.Ordinal);
+        // 空值与两个 GUI（Arc、WPF 网格）写法一致：表格里是 null，导出（Text/CSV）才是空。
+        Assert.Contains("<td>null</td>", chunk.Html, StringComparison.Ordinal);
         // 反射图的标志性成员不该再出现。
         Assert.DoesNotContain("DefinedTypes", chunk.Text, StringComparison.Ordinal);
     }

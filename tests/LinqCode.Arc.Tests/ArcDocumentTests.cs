@@ -20,6 +20,24 @@ namespace LinqCode.Arc.Tests;
 public sealed class ArcDocumentTests
 {
     [Fact]
+    public async Task TruncatedGridChunkKeepsThePlusInRowCount()
+    {
+        var document = Create(
+            QueryDoubles.Success("ok"),
+            sink => sink.WriteAsync(
+                Chunk(ResultPayloadKind.Grid, grid: new GridPayload(["N"], [["1"]], null)),
+                CancellationToken.None));
+
+        await document.RunAsync();
+
+        // TotalRows 为 null 是载荷里唯一的截断信号：块上的行数必须带 +，
+        // 否则 10000 行的上限结果看起来就是一张完整的表。
+        var grid = Assert.IsType<GridResult>(Assert.Single(document.Results));
+        Assert.True(grid.HasMore);
+        Assert.Equal("1+ 行", grid.RowCountText);
+    }
+
+    [Fact]
     public async Task RunPublishesGridAndTextResults()
     {
         var document = Create(

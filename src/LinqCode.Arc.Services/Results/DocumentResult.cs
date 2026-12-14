@@ -58,10 +58,13 @@ public sealed class GridColumn(string header, double width)
 }
 
 /// <summary>一个单元格：文字与所属列的宽度。</summary>
-public sealed class GridCell(string? text, double width)
+public sealed class GridCell(string? value, double width)
 {
+    /// <summary>原始值：<c>null</c> 表示这一格没有数据。复制/导出要用它，不能拿显示文本冒充数据。</summary>
+    public string? Value { get; } = value;
+
     /// <summary>空值统一写成 <c>null</c>，与 LINQPad 的显示习惯一致。</summary>
-    public string Text { get; } = text ?? "null";
+    public string Text { get; } = value ?? "null";
 
     public double Width { get; } = width;
 }
@@ -79,12 +82,14 @@ public sealed class GridResult : DocumentResult
         string title,
         IReadOnlyList<GridColumn> columns,
         IReadOnlyList<GridRow> rows,
-        int? totalRows = null)
+        int? totalRows = null,
+        bool hasMore = false)
         : base(title)
     {
         Columns = columns;
         Rows = rows;
         TotalRows = totalRows;
+        HasMore = hasMore;
     }
 
     public IReadOnlyList<GridColumn> Columns { get; }
@@ -94,9 +99,17 @@ public sealed class GridResult : DocumentResult
     /// <summary>未截断时的总行数；为空表示就是 <see cref="Rows"/> 这么长。</summary>
     public int? TotalRows { get; }
 
-    public string RowCountText => TotalRows is null or 0 || TotalRows == Rows.Count
-        ? $"{Rows.Count} 行"
-        : $"{Rows.Count} / {TotalRows} 行";
+    /// <summary>
+    /// 源结果被上限截断（后面还有没传过来的行）。行数必须写成 <c>10000+</c>：
+    /// 写成 <c>10000</c> 等于告诉用户「这就是全部」。
+    /// </summary>
+    public bool HasMore { get; }
+
+    public string RowCountText => HasMore
+        ? $"{Rows.Count}+ 行"
+        : TotalRows is null or 0 || TotalRows == Rows.Count
+            ? $"{Rows.Count} 行"
+            : $"{Rows.Count} / {TotalRows} 行";
 }
 
 /// <summary>图表块：只带数据描述，坐标与颜色由界面层的 `<c>ChartView</c>` 从同一份几何算。</summary>/// <remarks>

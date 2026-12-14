@@ -51,7 +51,9 @@ internal static class GridTextFormatter
             builder.Append("<tr>");
             foreach (var cell in row)
             {
-                builder.Append("<td>").Append(WebUtility.HtmlEncode(cell ?? "NULL")).Append("</td>");
+                // 空值与两个 GUI（Arc GridCell.Text / WPF GridView）同一写法：表格里写 null，
+                // 数据出口（TSV/CSV）才写空单元格。
+                builder.Append("<td>").Append(WebUtility.HtmlEncode(cell ?? "null")).Append("</td>");
             }
 
             builder.Append("</tr>");

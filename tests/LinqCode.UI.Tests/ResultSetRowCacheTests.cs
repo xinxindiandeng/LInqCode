@@ -64,6 +64,20 @@ public sealed class ResultSetRowCacheTests
     }
 
     [Fact]
+    public void NullCellsStayNullSoExportDoesNotInventAValue()
+    {
+        var cache = new ResultSetRowCache();
+        var chunk = GridChunk([new string?[] { null, "2" }]);
+
+        var rows = cache.GetOrAdd(chunk);
+
+        // 显示层（GridView.BuildTable）才把空值画成 null；缓存必须留原值，
+        // 否则 CSV 导出会把 NULL 写成字符串 "null"。
+        Assert.Null(rows[0]["A"]);
+        Assert.Equal("2", rows[0]["B"]);
+    }
+
+    [Fact]
     public void EmptyAndDuplicateColumnsKeepTheirOriginalNaming()
     {
         var cache = new ResultSetRowCache();

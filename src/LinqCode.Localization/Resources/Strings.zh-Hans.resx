@@ -912,6 +912,9 @@
   <data name="Grid.RowsOfTotal" xml:space="preserve">
     <value>第 {0}/{1} 行</value>
   </data>
+  <data name="Grid.Truncated" xml:space="preserve">
+    <value>…（已截断，后面还有未显示的行）</value>
+  </data>
   <data name="Grid.Loading" xml:space="preserve">
     <value>正在加载...</value>
   </data>
