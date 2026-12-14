@@ -26,6 +26,12 @@ public partial class GridView : UserControl
         typeof(GridView),
         new PropertyMetadata(500, OnPageSizeChanged));
 
+    public static readonly DependencyProperty HasMoreProperty = DependencyProperty.Register(
+        nameof(HasMore),
+        typeof(bool),
+        typeof(GridView),
+        new PropertyMetadata(false, OnSourceChanged));
+
     private readonly Dictionary<(Type Type, string Name), PropertyInfo> _propertyCache = [];
     private IReadOnlyList<object?> _pageItems = [];
     private int _loadVersion;
@@ -55,6 +61,16 @@ public partial class GridView : UserControl
     {
         get => (int)GetValue(PageSizeProperty);
         set => SetValue(PageSizeProperty, value);
+    }
+
+    /// <summary>
+    /// 源结果被行数上限截断（后面还有没传过来的行）。为真时行数文案写成 <c>10000+</c>：
+    /// 只报 <c>10000</c> 会让用户把截断的表当成完整表。
+    /// </summary>
+    public bool HasMore
+    {
+        get => (bool)GetValue(HasMoreProperty);
+        set => SetValue(HasMoreProperty, value);
     }
 
     public GridDataSource? DataSource { get; private set; }

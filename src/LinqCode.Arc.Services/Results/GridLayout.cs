@@ -17,7 +17,8 @@ internal static class GridLayout
         string title,
         IReadOnlyList<string> headers,
         IReadOnlyList<IReadOnlyList<string?>> rows,
-        int? totalRows = null)
+        int? totalRows = null,
+        bool hasMore = false)
     {
         var widths = ComputeWidths(headers, rows);
         var columns = headers
@@ -31,7 +32,7 @@ internal static class GridLayout
                      .ToArray()))
             .ToArray();
 
-        return new GridResult(title, columns, gridRows, totalRows);
+        return new GridResult(title, columns, gridRows, totalRows, hasMore);
     }
 
     /// <summary>列宽按「这一列最长的那条」估算：中日韩字符算两个西文宽度。</summary>

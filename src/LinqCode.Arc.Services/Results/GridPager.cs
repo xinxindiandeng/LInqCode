@@ -75,8 +75,11 @@ public sealed class GridPager : ObservableObject
         _pageRows = _rows.GetRange(start, count);
     }
 
+    /// <summary>源结果被行数上限截断：行数文案要把 <c>+</c> 带上，否则表格看起来是完整的。</summary>
+    public bool HasMore => _source?.HasMore == true;
+
     /// <summary>表头右上的行数：本页行数与总数不同时写成 <c>500 / 12000 行</c>。</summary>
-    public string RowsText => GridText.RowsText(PageRows.Count, _rows.Count);
+    public string RowsText => GridText.RowsText(PageRows.Count, _rows.Count, HasMore);
 
     /// <summary>表头右下的页码：<c>第 1-500 / 共 12000 行</c>。</summary>
     public string PageText
@@ -90,9 +93,10 @@ public sealed class GridPager : ObservableObject
 
             var first = (_pageIndex * PageSize) + 1;
             var last = first + PageRows.Count - 1;
+            var suffix = HasMore ? "+" : string.Empty;
             return string.Create(
                 System.Globalization.CultureInfo.InvariantCulture,
-                $"第 {first}-{last} / 共 {_rows.Count} 行");
+                $"第 {first}-{last} / 共 {_rows.Count}{suffix} 行");
         }
     }
 

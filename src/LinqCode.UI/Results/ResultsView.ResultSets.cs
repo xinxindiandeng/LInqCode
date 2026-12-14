@@ -94,7 +94,8 @@ public partial class ResultsView
             var title = string.IsNullOrEmpty(chunk.Title)
                 ? (LocalizationHub.Current?.Format("Grid.ResultSet", index + 1) ?? $"Result {index + 1}")
                 : chunk.Title;
-            items[index] = new ResultSetItem(title, rows);
+            // TotalRows 为 null 就是被行数上限截断（载荷里唯一的信号）。
+            items[index] = new ResultSetItem(title, rows, chunk.Grid!.TotalRows is null);
         }
 
         // 换文档/清空后淘汰旧块，避免长期持有已不显示的大表。
@@ -106,6 +107,7 @@ public partial class ResultsView
         ResultSetPicker.SelectedIndex = selected >= 0 && selected < items.Length ? selected : 0;
         if (items.Length <= 1)
         {
+            GridResults.HasMore = items[0].HasMore;
             GridResults.Source = items[0].Rows;
         }
     }
@@ -114,11 +116,12 @@ public partial class ResultsView
     {
         if (ResultSetPicker.SelectedItem is ResultSetItem item)
         {
+            GridResults.HasMore = item.HasMore;
             GridResults.Source = item.Rows;
         }
     }
 
-    private sealed record ResultSetItem(string Title, IReadOnlyList<IDictionary<string, string?>> Rows);
+    private sealed record ResultSetItem(string Title, IReadOnlyList<IDictionary<string, string?>> Rows, bool HasMore);
 
     /// <summary>混合输出里 Grid 块不能走独立 GridHost，否则会退化成空文本而从结果页消失。</summary>
     private static void AppendGridHtml(StringBuilder builder, ResultChunk chunk)
@@ -143,8 +146,9 @@ public partial class ResultsView
             builder.Append("<tr>");
             for (var index = 0; index < grid.Columns.Count; index++)
             {
+                var text = index < row.Count ? row[index] : null;
                 builder.Append("<td>")
-                    .Append(WebUtility.HtmlEncode(index < row.Count ? row[index] : null))
+                    .Append(WebUtility.HtmlEncode(text ?? "null"))
                     .Append("</td>");
             }
 
@@ -152,6 +156,13 @@ public partial class ResultsView
         }
 
         builder.Append("</tbody></table>");
+        if (grid.TotalRows is null)
+        {
+            // 与内核 GridTextFormatter.BuildHtml 的截断提示同义：混合输出里也必须是「还有更多」的样子。
+            builder.Append("<div class=\"lp-note\">")
+                .Append(WebUtility.HtmlEncode(LocalizationHub.Current?["Grid.Truncated"] ?? "(truncated)"))
+                .Append("</div>");
+        }
     }
 
 }

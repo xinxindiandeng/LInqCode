@@ -45,7 +45,9 @@ public partial class GridView : UserControl
             var cells = new object?[columns.Count];
             for (var index = 0; index < columns.Count; index++)
             {
-                cells[index] = item is null ? null : ReadCell(item, columns[index].Name);
+                // 空值按 Arc 端（GridCell.Text）与 LINQPad 的习惯显示成 null：
+                // 导出口走 GridDataSource 拿原始值，不受这里影响，CSV 里仍是空单元格。
+                cells[index] = item is null ? "null" : ReadCell(item, columns[index].Name) ?? "null";
             }
 
             table.Rows.Add(cells);

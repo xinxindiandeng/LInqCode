@@ -182,6 +182,38 @@ public sealed class GridPagerTests
         Assert.Equal("第 1-100 / 共 1200 行", pager.PageText);
     }
 
+    [Fact]
+    public void CsvKeepsNullCellsEmptyWhileTheGridShowsNull()
+    {
+        var pager = new GridPager();
+        pager.Load(new GridResult(
+            "表格",
+            [new GridColumn("A", 80), new GridColumn("B", 80)],
+            [new GridRow([new GridCell(null, 80), new GridCell("x", 80)])]));
+
+        // 看的时候是 null（与 LINQPad / WPF 网格一致），导出时必须留空：
+        // 把显示文本当数据写进 CSV，等于给 NULL 编了一个叫 "null" 的字符串值。
+        Assert.Equal("null", pager.PageRows[0].Cells[0].Text);
+        var lines = pager.ToCsv().ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(",x", lines[1]);
+    }
+
+    [Fact]
+    public void TruncatedGridMarksRowCountsWithPlus()
+    {
+        var pager = new GridPager();
+        pager.Load(new GridResult(
+            "表格",
+            [new GridColumn("序号", 80)],
+            [.. ResultDoubles.NumberRows(1200).Select(cells => new GridRow([new GridCell(cells[0], 80)]))],
+            totalRows: null,
+            hasMore: true));
+
+        // 载荷被上限截断（TotalRows 为 null）时，行数不能报成「就这么长」。
+        Assert.Equal("500 / 1200+ 行", pager.RowsText);
+        Assert.Equal("第 1-500 / 共 1200+ 行", pager.PageText);
+    }
+
     private static string[] Texts(GridPager pager, int column = 0) =>
         [.. pager.PageRows.Select(row => row.Cells[column].Text)];
 }
