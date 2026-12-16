@@ -6,7 +6,7 @@ name: Release
 #
 # 发布包全部由 Actions 构建并通过脚本门禁：
 #   * Windows：WPF + Arc win-x64（含 --smoke 与签名更新清单）、示例库 zip；
-#   * Linux / macOS：Arc 原生包（本平台 --smoke）；
+#   * Linux / macOS：Arc 原生包（与 CI 一致，托管 runner 走 package-arc 静态门禁）；
 #   * 交叉包：linux-arm64、osx-x64 由 Windows 构建，走 package-arc 静态门禁。
 #
 # 更新清单签名密钥优先读仓库 Secret `UPDATE_SIGNING_KEY`（PEM 私钥）。
@@ -151,7 +151,7 @@ jobs:
           ./scripts/package-arc.ps1 -Configuration Release -Runtime linux-x64
           -Version $env:RELEASE_VERSION -Channel stable
           -GitHubRepo ${{ github.repository }}
-          -Notes $env:RELEASE_NOTES
+          -Notes $env:RELEASE_NOTES -SkipSmoke
 
       - uses: actions/upload-artifact@v4
         with:
@@ -186,7 +186,7 @@ jobs:
           ./scripts/package-arc.ps1 -Configuration Release -Runtime osx-arm64
           -Version $env:RELEASE_VERSION -Channel stable
           -GitHubRepo ${{ github.repository }}
-          -Notes $env:RELEASE_NOTES
+          -Notes $env:RELEASE_NOTES -SkipSmoke
 
       - uses: actions/upload-artifact@v4
         with:

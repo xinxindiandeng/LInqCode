@@ -231,7 +231,8 @@ artifacts\publish\LinqCode.Arc\release_win-x64\LinqCode.Arc.exe --update-check <
 5. 私有仓库的 Release 下载需要令牌，本版不支持——开源仓库可直接用。
 6. 自动发布：`main` 推送并经 CI 全绿后，推送标签 `v<Directory.Build.props 版本>`（如 `v0.1.3`）会触发
    `.github/workflows/release.yml`：Actions 在 Windows / Linux / macOS 上构建并门禁便携包、生成更新清单与校验和，
-   最后创建或更新同名 GitHub Release。仓库 Secret `UPDATE_SIGNING_KEY` 应配置为更新清单签名 PEM 私钥，
+   最后创建或更新同名 GitHub Release。Windows job 执行含 `--smoke` 的完整功能门禁；Linux/macOS 与交叉包
+   沿用 CI 口径执行 `package-arc.ps1` 静态门禁。仓库 Secret `UPDATE_SIGNING_KEY` 应配置为更新清单签名 PEM 私钥，
    否则 Windows job 会生成临时密钥（旧版本客户端无法验签新清单，仅适合全新安装）。
 
 ### 4.3 启动交接与自动回滚
