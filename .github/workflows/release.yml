@@ -255,7 +255,7 @@ jobs:
           mkdir -p release-assets
           find dist -type f -exec cp -t release-assets/ {} +
           ls -lh release-assets
-          sha256sum release-assets/* > release-assets/SHA256SUMS.txt
+          (cd release-assets && sha256sum * > SHA256SUMS.txt)
           cat > release-notes.md <<EOF
           ## LinqCode ${VERSION}
 
