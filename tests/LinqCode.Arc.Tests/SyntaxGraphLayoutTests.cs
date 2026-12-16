@@ -142,7 +142,9 @@ public sealed class SyntaxGraphViewportTests
 
         viewport.Fit(4000, 2000, 800, 600);
 
-        Assert.True(viewport.Scale < 0.5);
+        // 超大图不再一路缩到 25%：停在可读下限，配合根节点居中可以继续展开或平移。
+        Assert.Equal(SyntaxGraphViewport.FitMinScale, viewport.Scale);
+        Assert.True(viewport.Scale < 1.0);
         Assert.InRange(viewport.Scale, SyntaxGraphViewport.MinScale, 1.0);
     }
 

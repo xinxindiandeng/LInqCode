@@ -65,7 +65,7 @@ public sealed class ScalarNode : ObjectNode
         TimeSpan span => span.ToString(),
         Guid guid => guid.ToString("D"),
         Enum enumeration => enumeration.ToString(),
-        byte[] bytes => $"byte[{bytes.Length}]",
+        byte[] bytes => string.Create(CultureInfo.InvariantCulture, $"byte[{bytes.Length}]"),
         IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture) ?? string.Empty,
         _ => limits.Clamp(value.ToString() ?? string.Empty),
     };

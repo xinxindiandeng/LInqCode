@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Globalization;
 using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -38,7 +39,9 @@ public sealed partial class ObjectNodeBuilder
         {
             var exhausted = ScalarNode.From(value, limits);
             exhausted.IsTruncated = true;
-            exhausted.TruncationNote = $"[结果过大，已截断：节点上限 {options.MaxNodes}]";
+            exhausted.TruncationNote = string.Create(
+                CultureInfo.InvariantCulture,
+                $"[结果过大，已截断：节点上限 {options.MaxNodes}]");
             return exhausted;
         }
 
@@ -78,7 +81,9 @@ public sealed partial class ObjectNodeBuilder
         {
             var truncated = ScalarNode.From(value, limits);
             truncated.IsTruncated = true;
-            truncated.TruncationNote = $"[已达到最大深度 {options.MaxDepth}]";
+            truncated.TruncationNote = string.Create(
+                CultureInfo.InvariantCulture,
+                $"[已达到最大深度 {options.MaxDepth}]");
             return truncated;
         }
 

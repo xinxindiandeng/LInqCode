@@ -73,8 +73,9 @@ public sealed class InteractiveSmokeTests
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
 
-        // 20 秒上限：编译 + 执行通常 2–4 秒；到点还在跑就是「保活挂死」这类回归。
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        // 上限放宽到 60 秒：并行跑全量测试时子进程编译会明显变慢（实测曾超过 20 秒）；
+        // 真正的保活挂死是无限等待，60 秒仍能稳定抓到。
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         try
         {
             await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
@@ -82,7 +83,7 @@ public sealed class InteractiveSmokeTests
         catch (OperationCanceledException)
         {
             process.Kill(entireProcessTree: true);
-            Assert.Fail("lprun 20 秒内没有退出：交互脚本挂死了（保活循环在等一个不会来的点击？）。");
+            Assert.Fail("lprun 60 秒内没有退出：交互脚本挂死了（保活循环在等一个不会来的点击？）。");
         }
 
         return (process.ExitCode, await stdout.ConfigureAwait(false), await stderr.ConfigureAwait(false));

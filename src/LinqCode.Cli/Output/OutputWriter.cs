@@ -172,13 +172,14 @@ public sealed class OutputWriter : IResultSink
         }
 
         _jsonEmpty = false;
+        var hasError = chunk.Error is not null;
         var payload = new JsonChunk(
             chunk.QueryId,
             chunk.Sequence,
             chunk.Kind.ToString(),
             chunk.Title,
-            chunk.Text,
-            chunk.Html,
+            hasError ? ScrubPath(chunk.Text) : chunk.Text,
+            hasError ? ScrubPath(chunk.Html) : chunk.Html,
             chunk.Error is { } error
                 // stdout 是给程序消费的：消息与栈里的本机绝对路径折叠成文件名，
                 // 否则一份 JSON 会带上目录结构与用户名（日志通道另有 Redactor 兜密钥）。
@@ -186,9 +187,9 @@ public sealed class OutputWriter : IResultSink
                     error.Code,
                     error.MessageKey,
                     PathScrubber.Scrub(error.Message),
-                    PathScrubber.Scrub(error.Details),
+                    ScrubPath(error.Details),
                     error.ExceptionType,
-                    error.StackTrace is null ? null : PathScrubber.Scrub(error.StackTrace))
+                    ScrubPath(error.StackTrace))
                 : null,
             chunk.Grid,
             chunk.Timestamp,
@@ -204,6 +205,14 @@ public sealed class OutputWriter : IResultSink
             _csvHeaderWritten = true;
         }
 
+        var hasError = chunk.Error is not null;
+        var body = chunk.Text ?? chunk.Html
+            ?? (chunk.Grid is { } grid ? JsonSerializer.Serialize(grid, JsonOptions) : null);
+        if (hasError && body is not null)
+        {
+            body = PathScrubber.Scrub(body);
+        }
+
         var fields = new[]
         {
             chunk.QueryId,
@@ -212,15 +221,17 @@ public sealed class OutputWriter : IResultSink
             chunk.Title,
             // 表格块的 text/html 可能都没生成（GUI 向的格式选项）；CSV 是块级 schema，
             // 不能为此多出几行，把网格载荷按 JSON 塞进 text 列，消费方仍有数据可读。
-            chunk.Text ?? chunk.Html
-                ?? (chunk.Grid is { } grid ? JsonSerializer.Serialize(grid, JsonOptions) : string.Empty),
+            body ?? string.Empty,
             chunk.Error?.Code,
-            chunk.Error?.Message,
+            hasError ? ScrubPath(chunk.Error?.Message) : chunk.Error?.Message,
             chunk.Timestamp.ToString("O", CultureInfo.InvariantCulture),
         };
 
         _output.WriteLine(string.Join(',', fields.Select(Csv.Field)));
     }
+
+    private static string? ScrubPath(string? value) =>
+        value is null ? null : PathScrubber.Scrub(value);
 
     /// <summary>
     /// JSON 里的一块结果。

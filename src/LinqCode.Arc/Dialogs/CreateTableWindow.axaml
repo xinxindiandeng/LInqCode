@@ -34,10 +34,12 @@
 
             <DataGrid Grid.Row="1"
                       x:Name="ColumnsGrid"
+                      Classes="results"
                       x:CompileBindings="False"
                       AutoGenerateColumns="False"
                       CanUserReorderColumns="False"
                       CanUserSortColumns="False"
+                      CanUserResizeColumns="False"
                       HeadersVisibility="Column"
                       SelectionMode="Single"
                       RowHeight="28"
@@ -57,7 +59,7 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridCheckBoxColumn Header="{loc:Loc Dialog.CreateTable.Nullable}"
-                                            Width="80"
+                                            Width="96"
                                             Binding="{Binding IsNullable, Mode=TwoWay}" />
                     <DataGridCheckBoxColumn Header="{loc:Loc Dialog.CreateTable.PrimaryKey}"
                                             Width="80"

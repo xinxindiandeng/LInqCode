@@ -33,7 +33,7 @@ public partial class TableDataWindow : Window
 
     private async void OnDeleteRowClick(object? sender, RoutedEventArgs e)
     {
-        if (_busy || !_schema?.IsEditable == true || RowsGrid.SelectedItem is not TableRowModel row)
+        if (_busy || _schema?.IsEditable != true || RowsGrid.SelectedItem is not TableRowModel row)
         {
             return;
         }

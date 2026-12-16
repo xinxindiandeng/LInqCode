@@ -1,3 +1,4 @@
+using System.Globalization;
 using LinqCode.Abstractions.Results;
 using LinqCode.Core.Results;
 using LinqCode.Runtime.Results;
@@ -17,6 +18,30 @@ public sealed class TextResultsFormatterTests
         Assert.Equal("True", Format(true));
         Assert.Equal("hello", Format("hello"));
         Assert.Equal("null", Format(null));
+    }
+
+    [Fact]
+    public void RootScalarsDoNotFollowMachineCulture()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+
+            // 根标量也会进 CSV/JSON/日志出口，日期与非有限数不能随机器文化变形（AC-LOC-04）。
+            Assert.Equal("2026-01-02 03:04:05", Format(new DateTime(2026, 1, 2, 3, 4, 5)));
+            Assert.Equal(
+                "2026-01-02 03:04:05 +08:00",
+                Format(new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.FromHours(8))));
+            Assert.Equal("2026-01-02", Format(new DateOnly(2026, 1, 2)));
+            Assert.Equal("03:04:05", Format(new TimeOnly(3, 4, 5)));
+            Assert.Equal("NaN", Format(double.NaN));
+            Assert.Equal("Infinity", Format(double.PositiveInfinity));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
     }
 
     [Fact]

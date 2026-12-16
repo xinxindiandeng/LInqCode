@@ -1,3 +1,4 @@
+using System.Globalization;
 using LinqCode.Arc.Localization;
 using LinqCode.Core.Charts;
 
@@ -105,11 +106,26 @@ public sealed class GridResult : DocumentResult
     /// </summary>
     public bool HasMore { get; }
 
-    public string RowCountText => HasMore
-        ? $"{Rows.Count}+ 行"
-        : TotalRows is null or 0 || TotalRows == Rows.Count
-            ? $"{Rows.Count} 行"
-            : $"{Rows.Count} / {TotalRows} 行";
+    public string RowCountText
+    {
+        get
+        {
+            var hub = ArcLocalizationHub.Current;
+            var count = Rows.Count.ToString(CultureInfo.InvariantCulture);
+            if (HasMore)
+            {
+                return hub?.Format("Grid.Rows", count + "+") ?? $"{count}+ 行";
+            }
+
+            if (TotalRows is null or 0 || TotalRows == Rows.Count)
+            {
+                return hub?.Format("Grid.Rows", count) ?? $"{count} 行";
+            }
+
+            return hub?.Format("Grid.RowsOfTotal", count, TotalRows.Value.ToString(CultureInfo.InvariantCulture))
+                ?? $"{count} / {TotalRows} 行";
+        }
+    }
 }
 
 /// <summary>图表块：只带数据描述，坐标与颜色由界面层的 `<c>ChartView</c>` 从同一份几何算。</summary>/// <remarks>

@@ -1,6 +1,7 @@
 using System.Text;
 using LinqCode.Abstractions.Collections;
 using LinqCode.Abstractions.Debugging;
+using LinqCode.Arc.Localization;
 using LinqCode.Arc.Services.Documents;
 using LinqCode.Arc.Services.Mvvm;
 
@@ -103,6 +104,8 @@ public sealed partial class ArcDebugController
         document.VerifiedBreakpoints.ClearAll();
     }
 
+    private static string Loc(string key, string fallback) => ArcLocalizationHub.Current?[key] ?? fallback;
+
     private void UpdateState(DebugState state)
     {
         IsActive = state is not (DebugState.Idle or DebugState.Terminated);
@@ -115,11 +118,11 @@ public sealed partial class ArcDebugController
 
         StateText = state switch
         {
-            DebugState.Starting => "启动中…",
-            DebugState.Running => "运行中…",
-            DebugState.Paused => "已暂停",
-            DebugState.Terminated => "已停止",
-            _ => "空闲",
+            DebugState.Starting => Loc("Debug.State.Starting", "启动中…"),
+            DebugState.Running => Loc("Debug.State.Running", "运行中…"),
+            DebugState.Paused => Loc("Debug.State.Paused", "已暂停"),
+            DebugState.Terminated => Loc("Debug.State.Terminated", "已停止"),
+            _ => Loc("Debug.State.Idle", "空闲"),
         };
         RaiseCommandStates();
     }

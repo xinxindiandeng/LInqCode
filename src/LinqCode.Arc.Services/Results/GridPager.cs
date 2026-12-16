@@ -1,3 +1,5 @@
+using System.Globalization;
+using LinqCode.Arc.Localization;
 using LinqCode.Arc.Services.Mvvm;
 
 namespace LinqCode.Arc.Services.Results;
@@ -79,7 +81,27 @@ public sealed class GridPager : ObservableObject
     public bool HasMore => _source?.HasMore == true;
 
     /// <summary>表头右上的行数：本页行数与总数不同时写成 <c>500 / 12000 行</c>。</summary>
-    public string RowsText => GridText.RowsText(PageRows.Count, _rows.Count, HasMore);
+    public string RowsText
+    {
+        get
+        {
+            var visible = PageRows.Count;
+            var total = _rows.Count;
+            var hub = ArcLocalizationHub.Current;
+            if (hub is null)
+            {
+                return GridText.RowsText(visible, total, HasMore);
+            }
+
+            var suffix = HasMore ? "+" : string.Empty;
+            return visible == total
+                ? hub.Format("Grid.Rows", visible.ToString(CultureInfo.InvariantCulture) + suffix)
+                : hub.Format(
+                    "Grid.RowsOfTotal",
+                    visible.ToString(CultureInfo.InvariantCulture),
+                    total.ToString(CultureInfo.InvariantCulture) + suffix);
+        }
+    }
 
     /// <summary>表头右下的页码：<c>第 1-500 / 共 12000 行</c>。</summary>
     public string PageText
@@ -94,8 +116,18 @@ public sealed class GridPager : ObservableObject
             var first = (_pageIndex * PageSize) + 1;
             var last = first + PageRows.Count - 1;
             var suffix = HasMore ? "+" : string.Empty;
+            var hub = ArcLocalizationHub.Current;
+            if (hub is not null)
+            {
+                return hub.Format(
+                    "Grid.PageOfTotal",
+                    first.ToString(CultureInfo.InvariantCulture),
+                    last.ToString(CultureInfo.InvariantCulture),
+                    _rows.Count.ToString(CultureInfo.InvariantCulture) + suffix);
+            }
+
             return string.Create(
-                System.Globalization.CultureInfo.InvariantCulture,
+                CultureInfo.InvariantCulture,
                 $"第 {first}-{last} / 共 {_rows.Count}{suffix} 行");
         }
     }

@@ -14,24 +14,52 @@
         Foreground="{DynamicResource ForegroundBrush}"
         FontFamily="{DynamicResource UiFontFamily}"
         FontSize="12">
+    <Window.Styles>
+      <!-- 连接列表用浅底选中（与结果/语法列表一致）：默认强调蓝实底会把灰色路径压得看不清。 -->
+      <Style Selector="ListBox.connections ListBoxItem">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Cursor" Value="Hand" />
+      </Style>
+      <Style Selector="ListBox.connections ListBoxItem:pointerover">
+        <Setter Property="Background" Value="{DynamicResource DisassemblyHoverBrush}" />
+      </Style>
+      <Style Selector="ListBox.connections ListBoxItem:selected">
+        <Setter Property="Background" Value="{DynamicResource DisassemblySelectionBrush}" />
+      </Style>
+      <Style Selector="ListBox.connections ListBoxItem:selected:pointerover">
+        <Setter Property="Background" Value="{DynamicResource DisassemblySelectionBrush}" />
+      </Style>
+      <Style Selector="ListBox.connections TextBlock.subtitle">
+        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+      </Style>
+      <Style Selector="ListBox.connections ListBoxItem:selected TextBlock.subtitle">
+        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+      </Style>
+    </Window.Styles>
     <Grid Margin="18,14" RowDefinitions="*,Auto" RowSpacing="12">
         <Border Background="{DynamicResource PanelBrush}"
                 BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1"
                 CornerRadius="6">
             <ListBox x:Name="ConnectionList"
+                     Classes="connections"
                      Background="Transparent"
                      BorderThickness="0"
                      Padding="4"
                      DoubleTapped="OnEditClick">
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="connections:ArcConnection">
-                        <Grid ColumnDefinitions="*,Auto" Margin="4,3">
+                        <Grid ColumnDefinitions="*,Auto" Margin="8,5" ToolTip.Tip="{Binding Description}">
                             <StackPanel Grid.Column="0" Spacing="2">
-                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis" />
                                 <TextBlock Text="{Binding Description}"
+                                           Classes="subtitle"
                                            FontSize="11"
-                                           Foreground="{DynamicResource MutedForegroundBrush}"
                                            TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                             <!-- 文件缺失的连接是验收残留或已删掉的临时库：标出来，用户才知道哪几条该清。 -->

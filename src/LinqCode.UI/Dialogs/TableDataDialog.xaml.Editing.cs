@@ -173,7 +173,7 @@ public partial class TableDataDialog : Window
 
     private object KeyOf(DataRow row, DataRowVersion version)
     {
-        var key = row[KeyColumn, version];
+        var key = row[_keyColumn, version];
         return key is null or DBNull
             ? throw new InvalidOperationException(_localizer["Dialog.TableData.KeyRequired"])
             : key;

@@ -1,5 +1,6 @@
 using System.Data;
 using System.Data.Common;
+using System.Globalization;
 using LinqCode.Abstractions.Results;
 using LinqCode.Core.Results;
 
@@ -61,7 +62,11 @@ public sealed partial class ResultsWriter
                 // 只影响行数的语句（INSERT/UPDATE）没有列：与 SQL 直跑一样给一句受影响行数。
                 if (reader.FieldCount == 0)
                 {
-                    WriteText($"{reader.RecordsAffected} row(s) affected.", title, sourceLine, slot);
+                    WriteText(
+                        string.Create(CultureInfo.InvariantCulture, $"{reader.RecordsAffected} row(s) affected."),
+                        title,
+                        sourceLine,
+                        slot);
                     return true;
                 }
 

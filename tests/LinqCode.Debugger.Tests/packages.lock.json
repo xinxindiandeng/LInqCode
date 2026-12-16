@@ -465,7 +465,7 @@
       "linqcode.abstractions": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Core": "[0.1.1, )",
+          "LinqCode.Core": "[0.1.3, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, 10.0.15]",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, 10.0.15]"
         }
@@ -476,20 +476,20 @@
       "linqcode.debugger": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Abstractions": "[0.1.1, )"
+          "LinqCode.Abstractions": "[0.1.3, )"
         }
       },
       "linqcode.diagnostics": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Abstractions": "[0.1.1, )",
+          "LinqCode.Abstractions": "[0.1.3, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, 10.0.15]"
         }
       },
       "linqcode.drivers.efcore": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Extensibility": "[0.1.1, )",
+          "LinqCode.Extensibility": "[0.1.3, )",
           "Microsoft.Data.SqlClient": "[7.1.2, 7.1.2]",
           "Microsoft.Data.Sqlite": "[10.0.15, 10.0.15]",
           "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.15, 10.0.15]",
@@ -499,19 +499,19 @@
       "linqcode.extensibility": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Abstractions": "[0.1.1, )",
-          "LinqCode.Core": "[0.1.1, )"
+          "LinqCode.Abstractions": "[0.1.3, )",
+          "LinqCode.Core": "[0.1.3, )"
         }
       },
       "linqcode.host": {
         "type": "Project",
         "dependencies": {
           "Iced": "[1.17.0, 1.17.0]",
-          "LinqCode.Diagnostics": "[0.1.1, )",
-          "LinqCode.Drivers.EFCore": "[0.1.1, )",
-          "LinqCode.Localization": "[0.1.1, )",
-          "LinqCode.Protocol": "[0.1.1, )",
-          "LinqCode.Runtime": "[0.1.1, )",
+          "LinqCode.Diagnostics": "[0.1.3, )",
+          "LinqCode.Drivers.EFCore": "[0.1.3, )",
+          "LinqCode.Localization": "[0.1.3, )",
+          "LinqCode.Protocol": "[0.1.3, )",
+          "LinqCode.Runtime": "[0.1.3, )",
           "Microsoft.Extensions.Logging": "[10.0.15, 10.0.15]"
         }
       },
@@ -521,8 +521,8 @@
       "linqcode.protocol": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Abstractions": "[0.1.1, )",
-          "LinqCode.Core": "[0.1.1, )",
+          "LinqCode.Abstractions": "[0.1.3, )",
+          "LinqCode.Core": "[0.1.3, )",
           "StreamJsonRpc": "[2.26.150, 2.26.150]"
         }
       },
@@ -530,10 +530,10 @@
         "type": "Project",
         "dependencies": {
           "ICSharpCode.Decompiler": "[9.1.0.7988, 9.1.0.7988]",
-          "LinqCode.Abstractions": "[0.1.1, )",
-          "LinqCode.Core": "[0.1.1, )",
-          "LinqCode.Diagnostics": "[0.1.1, )",
-          "LinqCode.Protocol": "[0.1.1, )",
+          "LinqCode.Abstractions": "[0.1.3, )",
+          "LinqCode.Core": "[0.1.3, )",
+          "LinqCode.Diagnostics": "[0.1.3, )",
+          "LinqCode.Protocol": "[0.1.3, )",
           "Microsoft.CodeAnalysis.CSharp.Workspaces": "[4.14.0, 4.14.0]",
           "Mono.Cecil": "[0.11.6, 0.11.6]"
         }

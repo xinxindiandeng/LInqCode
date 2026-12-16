@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Globalization;
 using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -64,7 +65,9 @@ public sealed partial class ObjectNodeBuilder
             if (added >= options.MaxElements)
             {
                 result.IsTruncated = true;
-                result.TruncationNote = $"[仅显示前 {options.MaxElements} 个成员]";
+                result.TruncationNote = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"[仅显示前 {options.MaxElements} 个成员]");
                 break;
             }
 
@@ -107,7 +110,9 @@ public sealed partial class ObjectNodeBuilder
             if (added >= options.MaxElements)
             {
                 result.IsTruncated = true;
-                result.TruncationNote = $"[仅显示前 {options.MaxElements} 个成员]";
+                result.TruncationNote = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"[仅显示前 {options.MaxElements} 个成员]");
                 break;
             }
 

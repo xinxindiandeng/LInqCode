@@ -35,6 +35,7 @@ public partial class TableDataWindow : Window
     {
         InitializeComponent();
         Closing += OnWindowClosing;
+        RowsGrid.SizeChanged += (_, _) => ApplyColumnWidths();
         Opened += async (_, _) => await ReloadAsync(0).ConfigureAwait(true);
     }
 

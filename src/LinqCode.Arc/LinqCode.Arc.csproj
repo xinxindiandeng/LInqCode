@@ -14,6 +14,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>LinqCode.Arc</AssemblyName>
     <RootNamespace>LinqCode.Arc</RootNamespace>
+    <!-- 复用桌面端同一份多尺寸 ico：apphost 嵌入图标资源，资源管理器/任务栏/快捷方式一致。 -->
+    <ApplicationIcon>..\LinqCode.UI\Assets\app.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
     <!-- .NET 11 SDK 的优化发布会把 Avalonia 的编译期 XAML 丢掉（启动报 No precompiled XAML found）。 -->

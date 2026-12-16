@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 
 namespace LinqCode.Arc.Dialogs;
 
@@ -8,7 +9,15 @@ namespace LinqCode.Arc.Dialogs;
 /// 不引入 WPF 那套命令注册表：Arc 的菜单动作已经是 code-behind 方法，
 /// 再抽一层注册表只会多一份需要同步的清单。这里的列表本身就是面板的数据源。
 /// </remarks>
-public sealed record PaletteCommand(string Label, string Gesture, Action Run);
+public sealed record PaletteCommand(string Label, string Gesture, Action Run, string Keywords = "")
+{
+    /// <summary>与 WPF 面板同口径：按显示文案或快捷键匹配，不区分大小写。</summary>
+    public bool Matches(string query) =>
+        query.Length == 0
+        || Label.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || Gesture.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || Keywords.Contains(query, StringComparison.OrdinalIgnoreCase);
+}
 
 /// <summary>命令面板：输入过滤命令，回车或双击执行。</summary>
 public partial class CommandPaletteDialog : Window
@@ -37,6 +46,12 @@ public partial class CommandPaletteDialog : Window
 
     private void OnSearchTextChanged(object? sender, TextChangedEventArgs e) => UpdateResults();
 
+    private void OnClearSearchClick(object? sender, RoutedEventArgs e)
+    {
+        SearchBox.Text = string.Empty;
+        SearchBox.Focus();
+    }
+
     private void OnSearchKeyDown(object? sender, KeyEventArgs e)
     {
         switch (e.Key)
@@ -64,13 +79,11 @@ public partial class CommandPaletteDialog : Window
     private void UpdateResults()
     {
         var query = (SearchBox.Text ?? string.Empty).Trim();
-        var matches = _commands
-            .Where(item => query.Length == 0
-                           || item.Label.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        var matches = _commands.Where(item => item.Matches(query)).ToList();
         ResultList.ItemsSource = matches;
         ResultList.SelectedIndex = matches.Count > 0 ? 0 : -1;
         EmptyHint.IsVisible = matches.Count == 0;
+        ClearSearchButton.IsVisible = (SearchBox.Text ?? string.Empty).Length > 0;
     }
 
     private void MoveSelection(int delta)

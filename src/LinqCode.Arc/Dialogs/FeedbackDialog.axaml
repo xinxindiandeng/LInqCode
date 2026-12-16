@@ -63,11 +63,13 @@
                     Spacing="8">
             <Button x:Name="CopyButton"
                     Content="{loc:Loc Dialog.Feedback.Copy}"
+                    Classes="dialog"
                     MinWidth="84"
                     IsDefault="True"
                     Click="OnCopyClick" />
             <Button x:Name="SaveButton"
                     Content="{loc:Loc Dialog.Feedback.Save}"
+                    Classes="dialog"
                     MinWidth="84"
                     Click="OnSaveClick" />
             <Button Content="{loc:Loc Dialog.Ok}"

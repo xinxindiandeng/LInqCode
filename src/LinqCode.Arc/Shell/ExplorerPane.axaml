@@ -92,12 +92,25 @@
           </TreeView.ItemTemplate>
         </TreeView>
 
-        <StackPanel Margin="12,12" Spacing="6" IsVisible="{Binding ShowSchemaEmpty}">
+        <StackPanel Margin="18"
+                    Spacing="7"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    IsVisible="{Binding ShowSchemaEmpty}">
+          <Path Data="{x:Static icons:Icons.Database}"
+                Width="26" Height="26" Stretch="Uniform"
+                HorizontalAlignment="Center"
+                Opacity="0.45"
+                Fill="{DynamicResource MutedForegroundBrush}" />
           <TextBlock Text="{loc:Loc Schema.NoConnection}"
                      FontSize="12"
+                     FontWeight="SemiBold"
+                     HorizontalAlignment="Center"
                      Foreground="{DynamicResource StatusBarForegroundBrush}" />
           <TextBlock Text="{loc:Loc Schema.NoConnectionHint}"
                      FontSize="11"
+                     MaxWidth="180"
+                     TextAlignment="Center"
                      TextWrapping="Wrap"
                      Foreground="{DynamicResource MutedForegroundBrush}" />
         </StackPanel>
@@ -232,12 +245,23 @@
           </TreeView.ItemTemplate>
         </TreeView>
 
-        <TextBlock Text="{loc:Loc Explorer.EmptyFolder}"
-                   IsVisible="{Binding ShowScriptsEmpty}"
-                   Margin="10,8"
-                   FontSize="11"
-                   TextWrapping="Wrap"
-                   Foreground="{DynamicResource MutedForegroundBrush}" />
+        <StackPanel IsVisible="{Binding ShowScriptsEmpty}"
+                    Margin="12,18"
+                    Spacing="7"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Orientation="Vertical">
+          <Path Data="{x:Static icons:Icons.FolderOpen}"
+                Width="22" Height="22" Stretch="Uniform"
+                HorizontalAlignment="Center"
+                Opacity="0.45"
+                Fill="{DynamicResource MutedForegroundBrush}" />
+          <TextBlock Text="{loc:Loc Explorer.EmptyFolder}"
+                     FontSize="11"
+                     TextAlignment="Center"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource MutedForegroundBrush}" />
+        </StackPanel>
       </Panel>
     </Grid>
   </Grid>

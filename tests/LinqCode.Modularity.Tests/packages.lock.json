@@ -111,7 +111,7 @@
       "linqcode.abstractions": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Core": "[0.1.1, )",
+          "LinqCode.Core": "[0.1.3, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, 10.0.15]",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, 10.0.15]"
         }
@@ -122,14 +122,14 @@
       "linqcode.diagnostics": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Abstractions": "[0.1.1, )",
+          "LinqCode.Abstractions": "[0.1.3, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, 10.0.15]"
         }
       },
       "linqcode.modularity": {
         "type": "Project",
         "dependencies": {
-          "LinqCode.Abstractions": "[0.1.1, )",
+          "LinqCode.Abstractions": "[0.1.3, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.15, 10.0.15]",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, 10.0.15]"
         }

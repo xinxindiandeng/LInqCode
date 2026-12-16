@@ -62,6 +62,18 @@ public sealed class HtmlToTextTests
     }
 
     [Fact]
+    public void InlineTagsDoNotInsertSpacesIntoChineseText()
+    {
+        // Markdown 的 <strong>/<code> 夹在中文里没有空格；按标签补空格会把句子读散。
+        var markdown = HtmlToText.Convert(
+            "<p class=\"lp-md-p\">这是<strong>粗体</strong>文本，<code class=\"lp-md-inline\">代码</code>。</p>");
+        var raw = HtmlToText.Convert("<div>甲<span>乙</span>丙</div>");
+
+        Assert.Equal("这是粗体文本，代码。", markdown);
+        Assert.Equal("甲乙丙", raw);
+    }
+
+    [Fact]
     public void PlainTextPassesThrough()
     {
         Assert.Equal("hello from wpf", HtmlToText.Convert("hello from wpf"));

@@ -26,11 +26,19 @@ public sealed partial class SqliteTableService : ITableDataService
 
         EnsureRequiredValues(columns);
 
-        var insert = new StringBuilder("INSERT INTO ").Append(QuoteIdentifier(schema.Name)).Append(" (");
-        insert.AppendJoin(", ", columns.Select(item => QuoteIdentifier(item.column.Name)));
-        insert.Append(") VALUES (");
-        insert.AppendJoin(", ", columns.Select((_, index) => "$p" + index));
-        insert.Append(')');
+        var insert = new StringBuilder("INSERT INTO ").Append(QuoteIdentifier(schema.Name));
+        if (columns.Count == 0)
+        {
+            // 全是自增主键且未给值：SQL 不允许空的 "() VALUES ()"。
+            insert.Append(" DEFAULT VALUES");
+        }
+        else
+        {
+            insert.Append(" (").AppendJoin(", ", columns.Select(item => QuoteIdentifier(item.column.Name)));
+            insert.Append(") VALUES (");
+            insert.AppendJoin(", ", columns.Select((_, index) => "$p" + index));
+            insert.Append(')');
+        }
 
         await using var command = connection.CreateCommand();
         command.CommandText = insert.ToString();

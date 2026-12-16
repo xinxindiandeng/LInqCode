@@ -14,6 +14,32 @@
         Foreground="{DynamicResource ForegroundBrush}"
         FontFamily="{DynamicResource UiFontFamily}"
         FontSize="12">
+    <Window.Styles>
+      <!-- 指令列表用浅底选中（与连接/表清单一致），选中时分类副标题也提亮。 -->
+      <Style Selector="ListBox.instructions ListBoxItem">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Cursor" Value="Hand" />
+      </Style>
+      <Style Selector="ListBox.instructions ListBoxItem:pointerover">
+        <Setter Property="Background" Value="{DynamicResource DisassemblyHoverBrush}" />
+      </Style>
+      <Style Selector="ListBox.instructions ListBoxItem:selected">
+        <Setter Property="Background" Value="{DynamicResource DisassemblySelectionBrush}" />
+      </Style>
+      <Style Selector="ListBox.instructions ListBoxItem:selected:pointerover">
+        <Setter Property="Background" Value="{DynamicResource DisassemblySelectionBrush}" />
+      </Style>
+      <Style Selector="ListBox.instructions ListBoxItem TextBlock.meta">
+        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+      </Style>
+      <Style Selector="ListBox.instructions ListBoxItem:selected TextBlock.meta">
+        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+      </Style>
+    </Window.Styles>
     <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="12">
         <Grid ColumnDefinitions="*,Auto">
             <TextBox x:Name="SearchBox"
@@ -36,26 +62,27 @@
                     CornerRadius="6">
                 <Panel>
                     <ListBox x:Name="ResultList"
+                             Classes="instructions"
                              Background="Transparent"
                              BorderThickness="0"
-                             Padding="2"
+                             Padding="4"
                              SelectionChanged="OnSelectionChanged">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="instructions:ArcInstruction">
-                                <StackPanel Margin="4,3" Spacing="1">
+                                <StackPanel Margin="8,5" Spacing="1">
                                     <TextBlock Text="{Binding Mnemonic}"
                                                FontFamily="{DynamicResource MonoFontFamily}"
                                                FontWeight="SemiBold"
                                                TextTrimming="CharacterEllipsis" />
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <TextBlock Text="{Binding SetLabel}"
+                                                   Classes="meta"
                                                    FontSize="10"
-                                                   FontFamily="{DynamicResource MonoFontFamily}"
-                                                   Foreground="{DynamicResource MutedForegroundBrush}" />
+                                                   FontFamily="{DynamicResource MonoFontFamily}" />
                                         <TextBlock Text="{Binding Category}"
+                                                   Classes="meta"
                                                    FontSize="11"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   Foreground="{DynamicResource MutedForegroundBrush}" />
+                                                   TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </StackPanel>
                             </DataTemplate>

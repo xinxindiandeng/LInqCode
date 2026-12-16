@@ -1,6 +1,7 @@
 using System.Text;
 using LinqCode.Abstractions.Collections;
 using LinqCode.Abstractions.Debugging;
+using LinqCode.Arc.Localization;
 using LinqCode.Arc.Services.Documents;
 using LinqCode.Arc.Services.Mvvm;
 
@@ -35,7 +36,7 @@ public sealed partial class ArcDebugController : ObservableObject, IDisposable
     private IDebugSession? _session;
     private ArcDocument? _document;
     private ArcDebugFrame? _selectedFrame;
-    private string _stateText = "空闲";
+    private string _stateText = ArcLocalizationHub.Current?["Debug.State.Idle"] ?? "空闲";
     private string _outputText = string.Empty;
     private bool _isActive;
     private bool _isPaused;

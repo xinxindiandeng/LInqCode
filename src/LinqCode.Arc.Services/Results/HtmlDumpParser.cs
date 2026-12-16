@@ -96,38 +96,74 @@ internal static partial class HtmlDumpParser
             pending.Clear();
         }
 
-        void Append(string raw)
+        // 空白只沿用源里真实存在的：旧实现每收一段就硬塞一个空格，
+        // 把「这是<strong>粗体</strong>。」拼成「这是 粗体 。」。
+        void AppendText(string raw)
         {
-            if (raw.Length == 0)
+            foreach (var character in raw)
             {
+                if (char.IsWhiteSpace(character))
+                {
+                    if (pending.Length > 0 && pending[^1] is not (' ' or '\n'))
+                    {
+                        pending.Append(' ');
+                    }
+
+                    continue;
+                }
+
+                pending.Append(character);
+            }
+        }
+
+        void AppendBreak()
+        {
+            while (pending.Length > 0 && pending[^1] == ' ')
+            {
+                pending.Length--;
+            }
+
+            pending.Append('\n');
+        }
+
+        void AppendInline(XElement element, int inlineDepth)
+        {
+            if (inlineDepth > 16)
+            {
+                AppendText(element.Value);
                 return;
             }
 
-            if (raw == "\n")
+            switch (element.Name.LocalName)
             {
-                pending.Append('\n');
-                return;
-            }
+                case "br":
+                    AppendBreak();
+                    break;
+                case "a":
+                    AppendText(AnchorText(element));
+                    break;
+                default:
+                    foreach (var node in element.Nodes())
+                    {
+                        if (node is XText text)
+                        {
+                            AppendText(text.Value);
+                        }
+                        else if (node is XElement nested)
+                        {
+                            AppendInline(nested, inlineDepth + 1);
+                        }
+                    }
 
-            var collapsed = Collapse(raw);
-            if (collapsed.Length == 0)
-            {
-                return;
+                    break;
             }
-
-            if (pending.Length > 0 && pending[^1] != '\n')
-            {
-                pending.Append(' ');
-            }
-
-            pending.Append(collapsed);
         }
 
         foreach (var node in parent.Nodes())
         {
             if (node is XText textNode)
             {
-                Append(textNode.Value);
+                AppendText(textNode.Value);
                 continue;
             }
 
@@ -138,7 +174,7 @@ internal static partial class HtmlDumpParser
 
             if (!IsStructural(child))
             {
-                Append(InlineText(child));
+                AppendInline(child, inlineDepth: 0);
                 continue;
             }
 
@@ -175,7 +211,7 @@ internal static partial class HtmlDumpParser
                 case "pre":
                     // 等宽块的内容本来就有换行语义：压成一行会把栈、代码、多行文本挤成一句。
                     // 文本块最终渲染成 <pre>，换行能原样保留。
-                    AddPreformatted(items, title, child.Value);
+                    AddPreformatted(items, title, PreformattedText(child));
                     break;
                 case "summary":
                     AddText(items, title, Collapse(child.Value));
@@ -203,14 +239,6 @@ internal static partial class HtmlDumpParser
         "table" or "img" or "pre" or "div" or "details" or "summary" or "hr"
         or "p" or "li" or "ul" or "ol" or "blockquote"
         or "h1" or "h2" or "h3" or "h4" or "h5" or "h6";
-
-    /// <summary>行内元素的文字：<c>br</c> 是换行，链接把地址跟在文字后面（Arc 的结果块不可点击）。</summary>
-    private static string InlineText(XElement element) => element.Name.LocalName switch
-    {
-        "br" => "\n",
-        "a" => AnchorText(element),
-        _ => element.Value,
-    };
 
     private static string AnchorText(XElement anchor)
     {

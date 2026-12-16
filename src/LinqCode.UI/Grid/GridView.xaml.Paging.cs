@@ -100,10 +100,7 @@ public partial class GridView : UserControl
             BuildColumns(columns, page.Items.Count);
 
             // 截断时总数后面带 +：与 Arc 端 GridPager 同一口径，用户才知道后面还有。
-            var suffix = HasMore ? "+" : string.Empty;
-            RowsText.Text = page.TotalCount is { } total
-                ? Format("Grid.RowsOfTotal", page.Items.Count, total.ToString(CultureInfo.InvariantCulture) + suffix)
-                : Format("Grid.Rows", page.Items.Count);
+            RowsText.Text = BuildRowsText(page.Items.Count, page.TotalCount, HasMore);
 
             UpdatePaging(page.Items.Count);
             EmptyText.Visibility = page.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -128,16 +125,28 @@ public partial class GridView : UserControl
 
     private void UpdatePaging(int count)
     {
-        var first = count == 0 ? 0 : _pageOffset + 1;
-        var last = _pageOffset + count;
-        var suffix = HasMore ? "+" : string.Empty;
-        PageText.Text = _totalCount is { } total
-            ? Format("Grid.PageOfTotal", first, last, total.ToString(CultureInfo.InvariantCulture) + suffix)
-            : first == 0
-                ? string.Empty
-                : Format("Grid.PageRange", first, last);
-
+        PageText.Text = BuildPageText(_pageOffset, count, _totalCount, HasMore);
         PreviousButton.IsEnabled = _pageOffset > 0;
         NextButton.IsEnabled = CanPageNext();
+    }
+
+    internal static string BuildRowsText(int count, int? total, bool hasMore)
+    {
+        var suffix = hasMore ? "+" : string.Empty;
+        return total is { } totalCount
+            ? Format("Grid.RowsOfTotal", count, totalCount.ToString(CultureInfo.InvariantCulture) + suffix)
+            : Format("Grid.Rows", count.ToString(CultureInfo.InvariantCulture) + suffix);
+    }
+
+    internal static string BuildPageText(int offset, int count, int? total, bool hasMore)
+    {
+        var first = count == 0 ? 0 : offset + 1;
+        var last = offset + count;
+        var suffix = hasMore ? "+" : string.Empty;
+        return total is { } totalCount
+            ? Format("Grid.PageOfTotal", first, last, totalCount.ToString(CultureInfo.InvariantCulture) + suffix)
+            : first == 0
+                ? string.Empty
+                : Format("Grid.PageRange", first, last.ToString(CultureInfo.InvariantCulture) + suffix);
     }
 }

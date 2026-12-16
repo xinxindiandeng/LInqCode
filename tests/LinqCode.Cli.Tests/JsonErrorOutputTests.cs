@@ -39,6 +39,43 @@ public sealed class JsonErrorOutputTests
     }
 
     [Fact]
+    public async Task JsonScrubsErrorChunkTextAndHtml()
+    {
+        var writer = new StringWriter();
+        var sink = new OutputWriter(writer, TextWriter.Null, OutputFormat.Json, showInfo: false);
+
+        await sink.WriteAsync(
+            ChunkWithError(
+                message: @"打不开 G:\学习demo\CsharpDemo\LinqPadDemo\data\secret\missing.txt",
+                details: null,
+                text: @"Could not find a part of the path 'G:\学习demo\CsharpDemo\LinqPadDemo\data\secret\missing.txt'.",
+                html: "<p>G:\\学习demo\\CsharpDemo\\LinqPadDemo\\data\\secret\\missing.txt</p>"),
+            CancellationToken.None);
+        sink.Complete();
+
+        var json = writer.ToString();
+        Assert.DoesNotContain(@"G:\学习demo", json, StringComparison.Ordinal);
+        Assert.Contains("missing.txt", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CsvScrubsErrorChunkTextAndErrorMessage()
+    {
+        var writer = new StringWriter();
+        var sink = new OutputWriter(writer, TextWriter.Null, OutputFormat.Csv, showInfo: false);
+        var message = @"Could not find a part of the path 'G:\学习demo\CsharpDemo\LinqPadDemo\data\secret\missing.txt'.";
+
+        await sink.WriteAsync(
+            ChunkWithError(message: message, details: null, text: message),
+            CancellationToken.None);
+        sink.Complete();
+
+        var csv = writer.ToString();
+        Assert.DoesNotContain(@"G:\学习demo", csv, StringComparison.Ordinal);
+        Assert.Contains("missing.txt", csv, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task MessagesStayReadableAfterScrubbing()
     {
         var writer = new StringWriter();
@@ -50,9 +87,14 @@ public sealed class JsonErrorOutputTests
         sink.Complete();
 
         using var document = JsonDocument.Parse(writer.ToString());
-        var error = document.RootElement[0].GetProperty("error");
+        var chunk = document.RootElement[0];
+        var error = chunk.GetProperty("error");
 
         Assert.Contains("连接超时", error.GetProperty("message").GetString(), StringComparison.Ordinal);
+        // 空字段保持 null：脱敏不该把「没有」改写成空串。
+        Assert.Equal(JsonValueKind.Null, chunk.GetProperty("text").ValueKind);
+        Assert.Equal(JsonValueKind.Null, chunk.GetProperty("html").ValueKind);
+        Assert.Equal(JsonValueKind.Null, error.GetProperty("details").ValueKind);
     }
 
     /// <summary>
@@ -87,14 +129,18 @@ public sealed class JsonErrorOutputTests
         Assert.Contains("\"\"totalRows\"\":1", row, StringComparison.Ordinal);
     }
 
-    private static ResultChunk ChunkWithError(string message, string? details) =>
+    private static ResultChunk ChunkWithError(
+        string message,
+        string? details,
+        string? text = null,
+        string? html = null) =>
         new(
             "query-1",
             1,
             ResultPayloadKind.Text,
             Title: null,
-            Text: null,
-            Html: null,
+            Text: text,
+            Html: html,
             Error: new ErrorPayload("HOST.QUERY_FAILED", "Error.QueryFailed", message, details, "System.IO.IOException"),
             Timestamp: DateTimeOffset.Now);
 }

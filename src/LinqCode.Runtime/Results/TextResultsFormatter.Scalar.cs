@@ -57,23 +57,13 @@ public sealed partial class TextResultsFormatter : IResultsFormatter
 
         if (isRoot)
         {
-            builder.Append(FormatRootScalar(scalar));
+            // 根标量也会进 CSV/JSON/日志出口，必须与嵌套值一样用 invariant（AC-LOC-04）。
+            builder.Append(scalar.Text);
             return;
         }
 
         AppendNestedScalar(scalar, builder);
     }
-
-    private static string FormatRootScalar(ScalarNode scalar) => scalar.Value switch
-    {
-        DateTime dateTime => dateTime.ToString(CultureInfo.CurrentCulture),
-        DateTimeOffset offset => offset.ToString(CultureInfo.CurrentCulture),
-        DateOnly date => date.ToString(CultureInfo.CurrentCulture),
-        TimeOnly time => time.ToString(CultureInfo.CurrentCulture),
-        double number when !double.IsFinite(number) => number.ToString(CultureInfo.CurrentCulture),
-        float number when !float.IsFinite(number) => number.ToString(CultureInfo.CurrentCulture),
-        _ => scalar.Text,
-    };
 
     private static void AppendNestedScalar(ScalarNode scalar, StringBuilder builder)
     {

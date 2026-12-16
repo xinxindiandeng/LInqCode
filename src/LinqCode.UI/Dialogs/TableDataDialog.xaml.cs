@@ -23,6 +23,7 @@ public partial class TableDataDialog : Window
 
     private DataTable? _table;
     private TableSchemaInfo? _schema;
+    private string _keyColumn = KeyColumn;
     private int _offset;
     private int _total;
     private bool _busy;
@@ -64,6 +65,19 @@ public partial class TableDataDialog : Window
             _localizer["App.Title"],
             MessageBoxButton.YesNo,
             MessageBoxImage.Question) == MessageBoxResult.Yes;
+
+    /// <summary>隐藏行标识列不能和真实列重名：重名时 DataTable 会直接拒绝建表。</summary>
+    internal static string ResolveKeyColumn(IEnumerable<string> columnNames)
+    {
+        var existing = columnNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var name = KeyColumn;
+        for (var suffix = 1; existing.Contains(name); suffix++)
+        {
+            name = $"{KeyColumn}{suffix}";
+        }
+
+        return name;
+    }
 
     /// <summary>DataGrid 索引器路径里 <c>]</c> 是分隔符，需要按 WPF 规则转义。</summary>
     private static string EscapePath(string name) =>

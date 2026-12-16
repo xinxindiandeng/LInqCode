@@ -343,6 +343,50 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public async Task JsonAndCsvKeepRootDatesInvariantUnderGermanCulture()
+    {
+        var originalCulture = CultureInfo.CurrentCulture;
+        var originalUiCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+            CultureInfo.CurrentUICulture = new CultureInfo("de-DE");
+
+            var path = WriteScript(
+                "culture-date.linq",
+                "<Query Kind=\"Statements\" />\n\nnew DateTime(2026, 1, 2, 3, 4, 5);");
+            using var app = CreateApp();
+
+            var csv = new StringWriter();
+            var csvExit = await app.RunAsync(
+                ArgParser.Parse(["-format=csv", "-noinfo", path]).Args!,
+                csv,
+                new StringWriter(),
+                CancellationToken.None);
+            Assert.Equal(ExitCodes.Success, csvExit);
+            Assert.Contains("2026-01-02 03:04:05", csv.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("02.01.2026", csv.ToString(), StringComparison.Ordinal);
+
+            var jsonOut = new StringWriter();
+            var jsonExit = await app.RunAsync(
+                ArgParser.Parse(["-format=json", "-noinfo", path]).Args!,
+                jsonOut,
+                new StringWriter(),
+                CancellationToken.None);
+            Assert.Equal(ExitCodes.Success, jsonExit);
+            using var json = JsonDocument.Parse(jsonOut.ToString());
+            Assert.Equal(
+                "2026-01-02 03:04:05",
+                json.RootElement.EnumerateArray().Single().GetProperty("text").GetString());
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+            CultureInfo.CurrentUICulture = originalUiCulture;
+        }
+    }
+
+    [Fact]
     public async Task UnknownConnectionFailsWithUsageCode()
     {
         var path = WriteScript("hello.linq", "\"hello\"");

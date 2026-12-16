@@ -1,3 +1,4 @@
+using System.Globalization;
 using LinqCode.Abstractions.Inspection;
 using LinqCode.Arc.Localization;
 using LinqCode.Arc.Services.Mvvm;
@@ -64,11 +65,20 @@ public sealed partial class InspectionModel : ObservableObject
 
     public IReadOnlyList<DeclarationLine> NativeLines => _nativeLines;
 
-    public string CSharpCountText => $"C# 伪代码 · {CountCode(_csharpLines)} 行";
+    public string CSharpCountText => ArcLocalizationHub.Current?.Format(
+        "Results.Inspection.CSharpCount",
+        CountCode(_csharpLines).ToString(CultureInfo.InvariantCulture))
+        ?? $"C# 伪代码 · {CountCode(_csharpLines)} 行";
 
-    public string IlCountText => $"IL · {CountCode(_ilLines)} 行";
+    public string IlCountText => ArcLocalizationHub.Current?.Format(
+        "Results.Inspection.IlCount",
+        CountCode(_ilLines).ToString(CultureInfo.InvariantCulture))
+        ?? $"IL · {CountCode(_ilLines)} 行";
 
-    public string NativeCountText => $"原生反汇编 · {CountCode(_nativeLines)} 条";
+    public string NativeCountText => ArcLocalizationHub.Current?.Format(
+        "Results.Inspection.NativeCount",
+        CountCode(_nativeLines).ToString(CultureInfo.InvariantCulture))
+        ?? $"原生反汇编 · {CountCode(_nativeLines)} 条";
 
     public bool IsCSharpEmpty => CountCode(_csharpLines) == 0;
 

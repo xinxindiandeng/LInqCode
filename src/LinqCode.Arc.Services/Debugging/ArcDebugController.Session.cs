@@ -1,6 +1,7 @@
 using System.Text;
 using LinqCode.Abstractions.Collections;
 using LinqCode.Abstractions.Debugging;
+using LinqCode.Arc.Localization;
 using LinqCode.Arc.Services.Documents;
 using LinqCode.Arc.Services.Mvvm;
 
@@ -176,11 +177,12 @@ public sealed partial class ArcDebugController
         {
             // 异常停下与断点停下在面板上长得一样，用户会以为断点没生效：
             // 状态栏换一句文案，并把异常类型/消息写进适配器输出区。
-            StateText = "已暂停（异常）";
+            StateText = Loc("Debug.State.PausedException", "已暂停（异常）");
             AppendOutput(
                 string.IsNullOrWhiteSpace(e.Description)
-                    ? "调试器因异常暂停（适配器未提供详细信息）。"
-                    : $"异常中断：{e.Description}");
+                    ? Loc("Debug.Exception.Unnamed", "调试器因异常暂停（适配器未提供详细信息）。")
+                    : ArcLocalizationHub.Current?.Format("Debug.Exception.Stopped", e.Description)
+                        ?? $"异常中断：{e.Description}");
         }
 
         RestoreSuspendedBreakpoints(_document);

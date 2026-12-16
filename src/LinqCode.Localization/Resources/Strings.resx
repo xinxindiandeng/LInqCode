@@ -285,6 +285,15 @@
   <data name="Results.Inspection.NativeHeader" xml:space="preserve">
     <value>X64</value>
   </data>
+  <data name="Results.Inspection.CSharpCount" xml:space="preserve">
+    <value>C# pseudocode · {0} lines</value>
+  </data>
+  <data name="Results.Inspection.IlCount" xml:space="preserve">
+    <value>IL · {0} lines</value>
+  </data>
+  <data name="Results.Inspection.NativeCount" xml:space="preserve">
+    <value>Native disassembly · {0} instructions</value>
+  </data>
   <data name="Results.Inspection.Empty" xml:space="preserve">
     <value>Run a query to inspect IL and native code.</value>
   </data>
@@ -2736,6 +2745,9 @@ Ctrl+OemPlus / Ctrl+OemMinus  Increase / decrease font size</value>
   <data name="Documents.TargetExists" xml:space="preserve">
     <value>Target file already exists: {0}</value>
   </data>
+  <data name="Documents.Count" xml:space="preserve">
+    <value>{0} documents</value>
+  </data>
   <data name="Catalog.NoReferencePack" xml:space="preserve">
     <value>(no reference pack)</value>
   </data>
@@ -3077,6 +3089,9 @@ Ctrl+OemPlus / Ctrl+OemMinus  Increase / decrease font size</value>
   </data>
   <data name="Results.Nesting.All" xml:space="preserve">
     <value>All result nesting levels expanded</value>
+  </data>
+  <data name="Results.Export.NoLocalPath" xml:space="preserve">
+    <value>Can't write directly to this location. Choose a local folder.</value>
   </data>
   <data name="Results.ExportChartSvg" xml:space="preserve">
     <value>Export Charts to SVG...</value>

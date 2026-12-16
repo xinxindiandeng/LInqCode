@@ -14,6 +14,32 @@
         Foreground="{DynamicResource ForegroundBrush}"
         FontFamily="{DynamicResource UiFontFamily}"
         FontSize="12">
+    <Window.Styles>
+      <!-- 表清单用浅底选中（与连接管理一致）：默认强调蓝实底会把灰色「3 列 · 2 行」压得看不清。 -->
+      <Style Selector="ListBox.tables ListBoxItem">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Cursor" Value="Hand" />
+      </Style>
+      <Style Selector="ListBox.tables ListBoxItem:pointerover">
+        <Setter Property="Background" Value="{DynamicResource DisassemblyHoverBrush}" />
+      </Style>
+      <Style Selector="ListBox.tables ListBoxItem:selected">
+        <Setter Property="Background" Value="{DynamicResource DisassemblySelectionBrush}" />
+      </Style>
+      <Style Selector="ListBox.tables ListBoxItem:selected:pointerover">
+        <Setter Property="Background" Value="{DynamicResource DisassemblySelectionBrush}" />
+      </Style>
+      <Style Selector="ListBox.tables ListBoxItem TextBlock.detail">
+        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+      </Style>
+      <Style Selector="ListBox.tables ListBoxItem:selected TextBlock.detail">
+        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+      </Style>
+    </Window.Styles>
     <Grid RowDefinitions="Auto,*,Auto">
 
         <!-- 库选择：切换连接就重新读表清单，比关掉窗口重开快。 -->
@@ -53,19 +79,21 @@
                                Foreground="{DynamicResource MutedForegroundBrush}" />
                     <Panel Grid.Row="1">
                         <ListBox x:Name="TableList"
+                                 Classes="tables"
                                  Background="Transparent"
                                  BorderThickness="0"
                                  Padding="4"
                                  SelectionChanged="OnTableChanged">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="dialogs:DatabaseTableItem">
-                                    <StackPanel Spacing="2" Margin="4,3">
+                                    <StackPanel Spacing="2" Margin="8,5">
                                         <TextBlock Text="{Binding Name}"
                                                    FontWeight="SemiBold"
                                                    TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Detail}"
+                                                   Classes="detail"
                                                    FontSize="11"
-                                                   Foreground="{DynamicResource MutedForegroundBrush}" />
+                                                   TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>

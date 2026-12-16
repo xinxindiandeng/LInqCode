@@ -1,3 +1,4 @@
+using System.Text;
 using System.Xml.Linq;
 using LinqCode.Core.Results;
 
@@ -129,11 +130,40 @@ internal static partial class HtmlDumpParser
         items.Add(new TextResult(title, text));
     }
 
-    /// <summary>等宽内容：只去掉首尾空行，中间的缩进与换行都是信息，不能压。</summary>
+    /// <summary>等宽内容：<c>br</c> 还原成换行；只去掉首尾空行，中间的缩进与换行都是信息，不能压。</summary>
     private static void AddPreformatted(List<DocumentResult> items, string title, string text)
     {
         var trimmed = text.Replace("\r\n", "\n", StringComparison.Ordinal).Trim('\n', '\r', ' ');
         AddText(items, title, trimmed);
+    }
+
+    private static string PreformattedText(XElement element)
+    {
+        var builder = new StringBuilder();
+        Collect(element);
+        return builder.ToString();
+
+        void Collect(XElement parent)
+        {
+            foreach (var node in parent.Nodes())
+            {
+                if (node is XText text)
+                {
+                    builder.Append(text.Value);
+                }
+                else if (node is XElement child)
+                {
+                    if (child.Name.LocalName == "br")
+                    {
+                        builder.Append('\n');
+                    }
+                    else
+                    {
+                        Collect(child);
+                    }
+                }
+            }
+        }
     }
 
     private static bool HasClass(XElement element, string name) =>

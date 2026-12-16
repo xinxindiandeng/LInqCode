@@ -14,6 +14,25 @@
         Foreground="{DynamicResource ForegroundBrush}"
         FontFamily="{DynamicResource UiFontFamily}"
         FontSize="12">
+    <Window.Styles>
+      <!-- 主题列表用浅底选中（与其他列表对话框一致），避免蓝实底压暗正文。 -->
+      <Style Selector="ListBox.topics ListBoxItem">
+        <Setter Property="Padding" Value="8,5" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Cursor" Value="Hand" />
+      </Style>
+      <Style Selector="ListBox.topics ListBoxItem:pointerover">
+        <Setter Property="Background" Value="{DynamicResource DisassemblyHoverBrush}" />
+      </Style>
+      <Style Selector="ListBox.topics ListBoxItem:selected">
+        <Setter Property="Background" Value="{DynamicResource DisassemblySelectionBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+      </Style>
+      <Style Selector="ListBox.topics ListBoxItem:selected:pointerover">
+        <Setter Property="Background" Value="{DynamicResource DisassemblySelectionBrush}" />
+      </Style>
+    </Window.Styles>
     <Grid Margin="18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -28,13 +47,23 @@
                  TextChanged="OnSearchChanged" />
 
         <Grid Grid.Row="1" Margin="0,12,0,12" ColumnDefinitions="200,12,*">
-            <ListBox x:Name="TopicList" SelectionChanged="OnTopicChanged">
-                <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="dialogs:HelpEntry">
-                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+            <Border Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="4">
+                <ListBox x:Name="TopicList"
+                         Classes="topics"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         SelectionChanged="OnTopicChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="dialogs:HelpEntry">
+                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
 
             <TextBox Grid.Column="2"
                      x:Name="BodyBox"

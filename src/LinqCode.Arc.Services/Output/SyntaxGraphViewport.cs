@@ -7,6 +7,10 @@ namespace LinqCode.Arc.Services.Output;
 public sealed class SyntaxGraphViewport
 {
     public const double MinScale = 0.25;
+
+    /// <summary>适应窗口时最多缩到这里：再小标签只剩几个像素，整棵树看得见也认不出。</summary>
+    public const double FitMinScale = 0.6;
+
     public const double MaxScale = 2.4;
 
     private const double FitMargin = 20;
@@ -52,7 +56,7 @@ public sealed class SyntaxGraphViewport
 
         var scaleX = (viewportWidth - FitMargin) / extentWidth;
         var scaleY = (viewportHeight - FitMargin) / extentHeight;
-        Scale = Math.Clamp(Math.Min(scaleX, scaleY), MinScale, 1.0);
+        Scale = Math.Clamp(Math.Min(scaleX, scaleY), FitMinScale, 1.0);
 
         var contentHeight = extentHeight * Scale;
         OffsetX = Math.Max(0, (viewportWidth - (extentWidth * Scale)) / 2);

@@ -518,7 +518,7 @@
                    Foreground="{DynamicResource MutedForegroundBrush}"
                    IsHitTestVisible="False" />
 
-        <!-- 全局搜索：WPF 是 252×26 的输入框 + 左侧放大镜 + 右侧快捷键提示。 -->
+        <!-- 全局搜索：与 WPF 对齐，输入即显示清除按钮与快捷键提示，回车把查询词交给命令面板。 -->
         <Border Grid.Column="3"
                 Width="252"
                 Height="26"
@@ -527,8 +527,9 @@
                 Background="{DynamicResource InputBackgroundBrush}"
                 BorderBrush="{DynamicResource InputBorderBrush}"
                 BorderThickness="1"
-                CornerRadius="4">
-          <Grid ColumnDefinitions="Auto,*,Auto">
+                CornerRadius="4"
+                ToolTip.Tip="{loc:Loc Key=Search.Placeholder}">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto">
             <Path Grid.Column="0"
                   Data="{x:Static icons:Icons.Search}"
                   Width="12"
@@ -539,13 +540,39 @@
                   Fill="{DynamicResource MutedForegroundBrush}" />
             <TextBox Grid.Column="1"
                      x:Name="GlobalSearch"
-                     PlaceholderText="{loc:Loc Key=Search.Placeholder}"
                      FontSize="11"
                      Background="Transparent"
                      BorderThickness="0"
-                     VerticalContentAlignment="Center" />
-            <TextBlock Grid.Column="2"
-                       Text="Ctrl+Q"
+                     VerticalContentAlignment="Center"
+                     KeyDown="OnGlobalSearchKeyDown"
+                     TextChanged="OnGlobalSearchTextChanged" />
+            <TextBlock Grid.Column="1"
+                       x:Name="GlobalSearchPlaceholder"
+                       Text="{loc:Loc Key=Search.Placeholder}"
+                       Margin="4,0,8,0"
+                       FontSize="11"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource MutedForegroundBrush}"
+                       IsHitTestVisible="False" />
+            <Button Grid.Column="2"
+                    x:Name="ClearSearchButton"
+                    Classes="tabClose"
+                    Width="18"
+                    Height="18"
+                    Margin="0,0,2,0"
+                    VerticalAlignment="Center"
+                    IsVisible="False"
+                    ToolTip.Tip="{loc:Loc Key=Search.Clear}"
+                    Click="OnClearGlobalSearchClick">
+              <Path Data="{x:Static icons:Icons.Close}"
+                    Width="8"
+                    Height="8"
+                    Stretch="Uniform"
+                    Fill="{DynamicResource MutedForegroundBrush}" />
+            </Button>
+            <TextBlock Grid.Column="3"
+                       x:Name="GlobalSearchShortcut"
+                       Text="{loc:Loc Key=Search.Shortcut}"
                        Margin="2,0,8,0"
                        FontSize="10"
                        VerticalAlignment="Center"

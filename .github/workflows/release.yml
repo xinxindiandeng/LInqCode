@@ -1,0 +1,288 @@
+name: Release
+
+# 触发方式：
+#   * 推送 v* 标签：先确认 main 上的 CI 全绿，再打标签触发本工作流。
+#   * 手动 workflow_dispatch：从 main 当前 commit 构建，标签取 Directory.Build.props 的 v<Version>。
+#
+# 发布包全部由 Actions 构建并通过脚本门禁：
+#   * Windows：WPF + Arc win-x64（含 --smoke 与签名更新清单）、示例库 zip；
+#   * Linux / macOS：Arc 原生包（本平台 --smoke）；
+#   * 交叉包：linux-arm64、osx-x64 由 Windows 构建，走 package-arc 静态门禁。
+#
+# 更新清单签名密钥优先读仓库 Secret `UPDATE_SIGNING_KEY`（PEM 私钥）。
+# 未配置时 release 脚本会生成临时密钥，仅适用于全新安装，旧版本客户端会因公钥不匹配无法验签更新清单。
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+  RestoreIgnoreFailedSources: 'true'
+
+jobs:
+  meta:
+    name: 校验版本与标签
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      notes: ${{ steps.version.outputs.notes }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 读取版本并校验标签
+        id: version
+        shell: pwsh
+        run: |
+          [xml]$props = Get-Content Directory.Build.props -Raw
+          $version = ($props.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+          if (-not $version) { throw 'Directory.Build.props 缺少 Version。' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $tag = $env:GITHUB_REF_NAME
+            if ($tag -ne "v$version") {
+              throw "标签 $tag 与 Directory.Build.props 的版本 v$version 不一致。"
+            }
+          }
+          else {
+            $tag = "v$version"
+          }
+          $notes = "LinqCode $version：Arc 应用图标、全局搜索与命令面板审计修复、界面本地化与结果链路稳定性修复。"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "notes=$notes" >> $env:GITHUB_OUTPUT
+          Write-Host "Release version=$version tag=$tag"
+
+  windows:
+    name: 构建发布包 (win-x64 · WPF + Arc)
+    needs: meta
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+          cache: true
+          cache-dependency-path: Directory.Packages.props
+
+      - name: 获取 netcoredbg
+        shell: pwsh
+        run: ./scripts/fetch-netcoredbg.ps1 -Runtime win-x64
+
+      - name: 还原
+        run: dotnet restore LinqCode.sln --ignore-failed-sources
+
+      - name: 准备更新签名密钥
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          $keyPath = Join-Path $PWD 'artifacts/update/keys/update-private.pem'
+          New-Item (Split-Path -Parent $keyPath) -ItemType Directory -Force | Out-Null
+          if ($env:UPDATE_SIGNING_KEY) {
+            [System.IO.File]::WriteAllText($keyPath, $env:UPDATE_SIGNING_KEY, [System.Text.UTF8Encoding]::new($false))
+            Write-Host '已从仓库 Secret UPDATE_SIGNING_KEY 写入更新签名密钥。'
+          }
+          else {
+            Write-Host '::warning::未配置 UPDATE_SIGNING_KEY，将生成临时更新签名密钥（旧版本客户端无法验签新清单）。'
+          }
+
+      - name: 发布并门禁（WPF + Arc）
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.meta.outputs.version }}
+          RELEASE_NOTES: ${{ needs.meta.outputs.notes }}
+        run: >
+          ./scripts/release.ps1 -App all -Runtime win-x64
+          -Version $env:RELEASE_VERSION
+          -GitHubRepo ${{ github.repository }}
+          -Notes $env:RELEASE_NOTES
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-win-x64
+          path: |
+            artifacts/portable/LinqCode-${{ needs.meta.outputs.version }}-win-x64.zip
+            artifacts/portable/LinqCode.Arc-${{ needs.meta.outputs.version }}-win-x64.zip
+            artifacts/portable/LinqCode-${{ needs.meta.outputs.version }}-sample-library.zip
+            artifacts/update/manifest-wpf-stable.json
+            artifacts/update/manifest-arc-stable.json
+            artifacts/release/RELEASE-${{ needs.meta.outputs.version }}-win-x64.md
+            artifacts/release/RELEASE-${{ needs.meta.outputs.version }}-win-x64.json
+          if-no-files-found: error
+
+  linux:
+    name: 构建发布包 (linux-x64 · Arc)
+    needs: meta
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+          cache: true
+          cache-dependency-path: Directory.Packages.props
+
+      - name: 获取 netcoredbg
+        shell: pwsh
+        run: ./scripts/fetch-netcoredbg.ps1 -Runtime linux-x64
+
+      - name: 发布并门禁（Arc linux-x64）
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.meta.outputs.version }}
+          RELEASE_NOTES: ${{ needs.meta.outputs.notes }}
+        run: >
+          ./scripts/package-arc.ps1 -Configuration Release -Runtime linux-x64
+          -Version $env:RELEASE_VERSION -Channel stable
+          -GitHubRepo ${{ github.repository }}
+          -Notes $env:RELEASE_NOTES
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-x64
+          path: artifacts/portable/LinqCode.Arc-${{ needs.meta.outputs.version }}-linux-x64.tar.gz
+          if-no-files-found: error
+
+  macos:
+    name: 构建发布包 (osx-arm64 · Arc)
+    needs: meta
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+          cache: true
+          cache-dependency-path: Directory.Packages.props
+
+      - name: 获取 netcoredbg
+        shell: pwsh
+        run: ./scripts/fetch-netcoredbg.ps1 -Runtime osx-arm64
+
+      - name: 发布并门禁（Arc osx-arm64）
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.meta.outputs.version }}
+          RELEASE_NOTES: ${{ needs.meta.outputs.notes }}
+        run: >
+          ./scripts/package-arc.ps1 -Configuration Release -Runtime osx-arm64
+          -Version $env:RELEASE_VERSION -Channel stable
+          -GitHubRepo ${{ github.repository }}
+          -Notes $env:RELEASE_NOTES
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-arm64
+          path: artifacts/portable/LinqCode.Arc-${{ needs.meta.outputs.version }}-osx-arm64.tar.gz
+          if-no-files-found: error
+
+  cross:
+    name: 构建交叉包 (linux-arm64 / osx-x64 · 静态门禁)
+    needs: meta
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+          cache: true
+          cache-dependency-path: Directory.Packages.props
+
+      - name: 获取 netcoredbg (linux-arm64)
+        shell: pwsh
+        run: ./scripts/fetch-netcoredbg.ps1 -Runtime linux-arm64
+
+      - name: 打包 linux-arm64（静态门禁）
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.meta.outputs.version }}
+        run: >
+          ./scripts/package-arc.ps1 -Configuration Release -Runtime linux-arm64
+          -Version $env:RELEASE_VERSION -Channel stable -SkipSmoke
+
+      - name: 打包 osx-x64（静态门禁）
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.meta.outputs.version }}
+        run: >
+          ./scripts/package-arc.ps1 -Configuration Release -Runtime osx-x64
+          -Version $env:RELEASE_VERSION -Channel stable -SkipSmoke
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-cross
+          path: |
+            artifacts/portable/LinqCode.Arc-${{ needs.meta.outputs.version }}-linux-arm64.tar.gz
+            artifacts/portable/LinqCode.Arc-${{ needs.meta.outputs.version }}-osx-x64.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: 发布 GitHub Release
+    needs: [meta, windows, linux, macos, cross]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: release-*
+          merge-multiple: true
+
+      - name: 生成校验和与发布说明
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          ls -lh dist
+          sha256sum dist/* > dist/SHA256SUMS.txt
+          cat > release-notes.md <<EOF
+          ## LinqCode ${VERSION}
+
+          - Arc 可执行文件嵌入应用图标（与 WPF 共用 \`app.ico\`）。
+          - Arc 全局搜索接线、命令面板扩展与快捷键补齐。
+          - 第十三轮界面与菜单审计、本地化与结果链路稳定性修复。
+
+          ### 下载
+
+          - Windows（WPF 便携包）：\`LinqCode-${VERSION}-win-x64.zip\`
+          - Windows（Arc 便携包）：\`LinqCode.Arc-${VERSION}-win-x64.zip\`
+          - Linux（Arc）：\`LinqCode.Arc-${VERSION}-linux-x64.tar.gz\` / \`LinqCode.Arc-${VERSION}-linux-arm64.tar.gz\`
+          - macOS（Arc）：\`LinqCode.Arc-${VERSION}-osx-arm64.tar.gz\` / \`LinqCode.Arc-${VERSION}-osx-x64.tar.gz\`
+          - 示例库：\`LinqCode-${VERSION}-sample-library.zip\`
+          - 更新清单：\`manifest-wpf-stable.json\` / \`manifest-arc-stable.json\`
+
+          需要 .NET 10 运行时。便携包解压即用；使用说明见仓库 docs/LINQCode-发布与运维手册.md。
+          EOF
+
+      - name: 创建或更新 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "LinqCode $VERSION" --notes-file release-notes.md
+          else
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "LinqCode $VERSION" --notes-file release-notes.md
+          fi

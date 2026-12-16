@@ -1,6 +1,7 @@
 using System.IO;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using LinqCode.Arc.Localization;
 using LinqCode.Arc.Services.Results;
 using LinqCode.Arc.Services.Output;
 
@@ -133,7 +134,9 @@ internal static partial class ShotRunner
             if (_first.Debug.IsPaused)
             {
                 _first.Debug.ContinueCommand.Execute(null);
-                var hitException = WaitForDebugStateText(_first, "已暂停（异常）");
+                var hitException = WaitForDebugStateText(
+                    _first,
+                    ArcLocalizationHub.Current?["Debug.State.PausedException"] ?? "已暂停（异常）");
                 // 状态文案在拉调用栈之前就设好了，马上读会读到 frames=0 的假象：等栈先落地。
                 for (var attempt = 0; attempt < 60 && _first.Debug.Frames.Count == 0; attempt++)
                 {

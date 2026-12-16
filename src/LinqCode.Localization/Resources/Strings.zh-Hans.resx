@@ -271,10 +271,10 @@
     <value>AI</value>
   </data>
   <data name="Results.ShowCSharp" xml:space="preserve">
-    <value>Show C# 1</value>
+    <value>显示 C#</value>
   </data>
   <data name="Results.ShowNative" xml:space="preserve">
-    <value>Show Native Disassembly</value>
+    <value>显示原生反汇编</value>
   </data>
   <data name="Results.Inspection.CSharpHeader" xml:space="preserve">
     <value>C# 1.0</value>
@@ -285,6 +285,15 @@
   <data name="Results.Inspection.NativeHeader" xml:space="preserve">
     <value>X64</value>
   </data>
+  <data name="Results.Inspection.CSharpCount" xml:space="preserve">
+    <value>C# 伪代码 · {0} 行</value>
+  </data>
+  <data name="Results.Inspection.IlCount" xml:space="preserve">
+    <value>IL · {0} 行</value>
+  </data>
+  <data name="Results.Inspection.NativeCount" xml:space="preserve">
+    <value>原生反汇编 · {0} 条</value>
+  </data>
   <data name="Results.Inspection.Empty" xml:space="preserve">
     <value>运行查询后，可在此查看 IL 与原生代码。</value>
   </data>
@@ -292,7 +301,7 @@
     <value>正在生成原生反汇编...</value>
   </data>
   <data name="Results.Inspection.ILSpyFooter" xml:space="preserve">
-    <value>Press Shift+Alt+R to open in ILSpy</value>
+    <value>按 Shift+Alt+R 在 ILSpy 中打开</value>
   </data>
   <data name="Results.Expression.Empty" xml:space="preserve">
     <value>λ 视图仅适用于 C# Expression 查询。</value>
@@ -2736,6 +2745,9 @@ Ctrl+OemPlus / Ctrl+OemMinus  增大 / 减小字号</value>
   <data name="Documents.TargetExists" xml:space="preserve">
     <value>目标文件已存在：{0}</value>
   </data>
+  <data name="Documents.Count" xml:space="preserve">
+    <value>{0} 个文档</value>
+  </data>
   <data name="Catalog.NoReferencePack" xml:space="preserve">
     <value>（无引用包）</value>
   </data>
@@ -3077,6 +3089,9 @@ Ctrl+OemPlus / Ctrl+OemMinus  增大 / 减小字号</value>
   </data>
   <data name="Results.Nesting.All" xml:space="preserve">
     <value>已展开所有嵌套层级</value>
+  </data>
+  <data name="Results.Export.NoLocalPath" xml:space="preserve">
+    <value>该位置不支持直接写文件，请选择本地文件夹。</value>
   </data>
   <data name="Results.ExportChartSvg" xml:space="preserve">
     <value>导出图表 SVG…</value>

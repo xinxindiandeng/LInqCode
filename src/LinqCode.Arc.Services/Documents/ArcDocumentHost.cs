@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using LinqCode.Abstractions.Ai;
 using LinqCode.Abstractions.Debugging;
 using LinqCode.Abstractions.Execution;
@@ -124,7 +125,10 @@ public sealed partial class ArcDocumentHost : ObservableObject
     public bool HasSelection => SelectedDocument is not null;
 
     /// <summary>状态栏用：文档数。</summary>
-    public string DocumentCountText => $"{Documents.Count} 个文档";
+    public string DocumentCountText => ArcLocalizationHub.Current?.Format(
+        "Documents.Count",
+        Documents.Count.ToString(CultureInfo.InvariantCulture))
+        ?? $"{Documents.Count} 个文档";
 
     public RelayCommand NewDocumentCommand { get; }
 

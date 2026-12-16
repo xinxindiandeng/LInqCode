@@ -70,7 +70,7 @@ public partial class OutputPane
             var target = file.TryGetLocalPath();
             if (string.IsNullOrEmpty(target))
             {
-                _output.GridStatusText = Loc?["Results.ExportChartSvg.NoLocalPath"]
+                _output.GridStatusText = Loc?["Results.Export.NoLocalPath"]
                     ?? "该位置不支持直接写文件，请选择本地文件夹。";
                 return;
             }

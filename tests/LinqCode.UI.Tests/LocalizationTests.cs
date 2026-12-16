@@ -447,6 +447,18 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void ArcExportNoLocalPathKeySurvivesIntoCompiledResource()
+    {
+        // Arc 的图表/HTML 导出在远端位置会显示这条提示；键缺失时 Loc?[...] 会直接显示键名，
+        // ?? 后面的中文兜底根本不会触发（missing key 返回的是 key 本身，不是 null）。
+        var chinese = Localizer.Create(new CultureInfo("zh-Hans"));
+        var english = Localizer.Create(CultureInfo.GetCultureInfo("en-US"));
+
+        Assert.Equal("该位置不支持直接写文件，请选择本地文件夹。", chinese["Results.Export.NoLocalPath"]);
+        Assert.Contains("local folder", english["Results.Export.NoLocalPath"], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NestingKeysSurviveIntoCompiledResource()
     {
         // 与滚动/导出那两条同因：.resx 里有键 ≠ 编译进 .resources。

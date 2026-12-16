@@ -1,3 +1,4 @@
+using System.Globalization;
 using LinqCode.Abstractions.Execution;
 using LinqCode.Abstractions.Results;
 using LinqCode.Core.Charts;
@@ -240,7 +241,9 @@ public sealed partial class ResultsWriter
                 Interlocked.Increment(ref _sequence),
                 ResultPayloadKind.Text,
                 null,
-                $"[输出过多，仅保留前 {FormatOptions.MaxChunks} 条]",
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"[输出过多，仅保留前 {FormatOptions.MaxChunks} 条]"),
                 null,
                 null,
                 DateTimeOffset.Now));

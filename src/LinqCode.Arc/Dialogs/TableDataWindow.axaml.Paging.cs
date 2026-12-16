@@ -74,8 +74,10 @@ public partial class TableDataWindow : Window
             RowsGrid.Columns.Add(new DataGridTextColumn
             {
                 Header = column.Name,
-                Width = new DataGridLength(1, DataGridLengthUnitType.Star),
-                MinWidth = 80,
+                // 列是运行时才加的，星号列在这里不会重新均分（实测首列吞掉剩余宽度、后两列卡在
+                // MinWidth，最右列被裁）；改为按对话框当前宽度显式均分，窗口变化时再算一遍。
+                Width = new DataGridLength(120),
+                MinWidth = 96,
                 IsReadOnly = !schema.IsEditable ||
                     column.DataType.Contains("BLOB", StringComparison.OrdinalIgnoreCase),
                 Binding = new Binding($"[{index}]")
@@ -86,8 +88,26 @@ public partial class TableDataWindow : Window
             });
         }
 
+        ApplyColumnWidths();
         EmptyText.Text = L["Grid.NoData"];
         EmptyText.IsVisible = _rows.Count == 0;
+    }
+
+    private void ApplyColumnWidths()
+    {
+        var count = RowsGrid.Columns.Count;
+        var available = RowsGrid.Bounds.Width;
+        if (count == 0 || available <= 0)
+        {
+            return;
+        }
+
+        // 留 16px 给纵向滚动条：否则列宽合计刚好顶到边界，出现滚动条后反而多出横向滚动。
+        var width = Math.Max(120, Math.Floor((available - 16) / count));
+        foreach (var column in RowsGrid.Columns)
+        {
+            column.Width = new DataGridLength(width);
+        }
     }
 
     private void UpdateChrome()

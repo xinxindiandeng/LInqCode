@@ -142,6 +142,21 @@ public sealed class SqliteTableServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task InsertIntoAutoKeyOnlyTableUsesDefaultValues()
+    {
+        await _service.CreateTableAsync(_connectionString, new TableSchemaInfo("Solo",
+        [
+            new TableColumnInfo("Id", "INTEGER", IsPrimaryKey: true, IsAutoIncrement: true),
+        ]));
+
+        await _service.InsertRowAsync(_connectionString, "Solo", [null]);
+
+        var page = await _service.LoadRowsAsync(_connectionString, "Solo", 0, 10);
+        var row = Assert.Single(page.Rows);
+        Assert.Equal(1L, Assert.IsType<long>(row.Values[0]));
+    }
+
+    [Fact]
     public async Task RequiredColumnRejectsBlankNumericValue()
     {
         await _service.CreateTableAsync(_connectionString, new TableSchemaInfo("Numbers",

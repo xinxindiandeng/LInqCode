@@ -1,5 +1,6 @@
 using System.Globalization;
 using LinqCode.Abstractions.Inspection;
+using LinqCode.Arc.Localization;
 using LinqCode.Arc.Services.Mvvm;
 
 namespace LinqCode.Arc.Services.Output;
@@ -50,7 +51,7 @@ public sealed class SyntaxDetailModel : ObservableObject
     public bool HasSelection => Properties.Count > 0;
 
     /// <summary>没选中时的提示（属性栏右侧那行灰字）。</summary>
-    public string Hint => "在左侧表格或中间关系图里点一个节点，这里显示它的属性。";
+    public string Hint => Loc("Results.Syntax.SelectRow", "在左侧表格或中间关系图里点一个节点，这里显示它的属性。");
 
     /// <summary>选中某一行：填属性与路径。行号不存在时等同 <see cref="Clear"/>。</summary>
     public void Select(SyntaxTreeSnapshot? snapshot, int rowIndex)
@@ -81,18 +82,18 @@ public sealed class SyntaxDetailModel : ObservableObject
     /// <summary>属性用固定顺序：挪到另一个节点时，同一项还在同一行，便于对照。</summary>
     private static IReadOnlyList<SyntaxProperty> BuildProperties(SyntaxRow row) =>
     [
-        new("种类", row.DisplayKind),
-        new("Roslyn 类型", row.TypeName.Length > 0 ? row.TypeName : "—"),
-        new("SyntaxKind", row.Kind),
-        new("属性名", OrDash(row.PropertyName)),
-        new("位置", FormattableString.Invariant($"{row.Start}..{row.End}")),
-        new("长度", Number(row.Length)),
-        new("类型", TypeLabel(row)),
-        new("层级", Number(row.Depth)),
-        new("子节点", Number(row.ChildCount)),
-        new("RawKind", Number(row.RawKind)),
-        new("缺失", row.IsMissing ? "✓" : "—"),
-        new("文本", OrDash(row.Text)),
+        new(Loc("Results.Syntax.Kind", "种类"), row.DisplayKind),
+        new(Loc("Results.Syntax.TypeName", "Roslyn 类型"), row.TypeName.Length > 0 ? row.TypeName : "—"),
+        new(Loc("Results.Syntax.SyntaxKind", "SyntaxKind"), row.Kind),
+        new(Loc("Results.Syntax.PropertyName", "属性名"), OrDash(row.PropertyName)),
+        new(Loc("Results.Syntax.Span", "位置"), FormattableString.Invariant($"{row.Start}..{row.End}")),
+        new(Loc("Results.Syntax.Length", "长度"), Number(row.Length)),
+        new(Loc("Results.Syntax.Type", "类型"), TypeLabel(row)),
+        new(Loc("Results.Syntax.Depth", "层级"), Number(row.Depth)),
+        new(Loc("Results.Syntax.Children", "子节点"), Number(row.ChildCount)),
+        new(Loc("Results.Syntax.RawKind", "RawKind"), Number(row.RawKind)),
+        new(Loc("Results.Syntax.Missing", "缺失"), row.IsMissing ? "✓" : "—"),
+        new(Loc("Results.Syntax.Text", "文本"), OrDash(row.Text)),
     ];
 
     /// <summary>沿 <see cref="SyntaxRow.ParentIndex"/> 上行再反转，得到「根 → 选中行」。</summary>
@@ -135,12 +136,14 @@ public sealed class SyntaxDetailModel : ObservableObject
     }
 
     private static string TypeLabel(SyntaxRow row) => row.IsTrivia
-        ? "琐碎"
+        ? Loc("Results.Syntax.Type.Trivia", "琐碎")
         : row.IsToken
-            ? "标记"
-            : "节点";
+            ? Loc("Results.Syntax.Type.Token", "标记")
+            : Loc("Results.Syntax.Type.Node", "节点");
 
     private static string OrDash(string value) => value.Length == 0 ? "—" : value;
 
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private static string Loc(string key, string fallback) => ArcLocalizationHub.Current?[key] ?? fallback;
 }

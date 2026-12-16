@@ -27,7 +27,7 @@ public sealed partial class SyntaxGraphView : Control
             Bounds.Width,
             Bounds.Height);
 
-        // 整棵树比视口大得多时（25% 也放不下），左上角对齐只会让人看到一堆碎方框，
+        // 整棵树比视口大得多时（最低适应缩放也放不下），左上角对齐只会让人看到一堆碎方框，
         // 改成锚在根节点上：至少能看出这是棵什么树，再自己折叠或缩放。
         if (!_layout.IsEmpty
             && (_layout.ExtentWidth * _viewport.Scale > Bounds.Width

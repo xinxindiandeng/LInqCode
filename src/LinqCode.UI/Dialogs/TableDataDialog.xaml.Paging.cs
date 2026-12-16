@@ -56,7 +56,8 @@ public partial class TableDataDialog : Window
         }
 
         // 行标识不进表格列；放在隐藏列里随行移动到保存阶段。
-        table.Columns.Add(KeyColumn, typeof(object));
+        _keyColumn = ResolveKeyColumn(schema.Columns.Select(column => column.Name));
+        table.Columns.Add(_keyColumn, typeof(object));
 
         foreach (var row in page.Rows)
         {
@@ -82,6 +83,8 @@ public partial class TableDataDialog : Window
             {
                 Header = column.Name,
                 Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+                IsReadOnly = !schema.IsEditable ||
+                    column.DataType.Contains("BLOB", StringComparison.OrdinalIgnoreCase),
                 Binding = new Binding($"[{EscapePath(column.Name)}]")
                 {
                     Mode = BindingMode.TwoWay,
