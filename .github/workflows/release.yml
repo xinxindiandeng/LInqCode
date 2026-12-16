@@ -252,8 +252,10 @@ jobs:
           VERSION: ${{ needs.meta.outputs.version }}
         run: |
           set -euo pipefail
-          ls -lh dist
-          sha256sum dist/* > dist/SHA256SUMS.txt
+          mkdir -p release-assets
+          find dist -type f -exec cp -t release-assets/ {} +
+          ls -lh release-assets
+          sha256sum release-assets/* > release-assets/SHA256SUMS.txt
           cat > release-notes.md <<EOF
           ## LinqCode ${VERSION}
 
@@ -281,8 +283,8 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "LinqCode $VERSION" --notes-file release-notes.md
           else
-            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "LinqCode $VERSION" --notes-file release-notes.md
+            gh release create "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "LinqCode $VERSION" --notes-file release-notes.md
           fi
