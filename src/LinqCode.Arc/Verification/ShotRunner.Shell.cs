@@ -148,5 +148,43 @@ internal static partial class ShotRunner
 
             Capture(_window, _shell, Path.Combine(_directory, "arc-results-nesting.png"), dark: false, _note);
         }
+
+        public void CaptureControls()
+        {
+            // ===== 控件块（Arc 原生控件宿主）=====
+            // WPF 把控件交给 WebView2 渲染；Arc 没有等价 WebView，靠 ControlResult + 原生模板还原。
+            // 只拍图会分不清「控件画出来了」与「又塌成一行文字」，所以先断言解析产物。
+            _documents.Select(_controls);
+            Dispatcher.UIThread.RunJobs();
+            SelectOutputTab(_controls, OutputTab.Results, _note);
+            Dispatcher.UIThread.RunJobs();
+
+            var blocks = _controls.Results.OfType<ControlResult>().ToArray();
+            var nodes = blocks.SelectMany(block => block.Nodes).ToArray();
+            _note($"controls: blocks={blocks.Length}, nodes={nodes.Length}, "
+                + $"kinds={string.Join(',', nodes.Select(node => node.GetType().Name))}");
+            if (blocks.Length == 0)
+            {
+                throw new InvalidOperationException("控件块没有还原成 ControlResult（可能又塌成了 TextResult）。");
+            }
+
+            // Ready 是反向通道的第一跳：没人认领（查询标识没登记上）会把整块标灰。
+            // 这一条同时守「控件块画出来了」与「事件通道接上了」。
+            if (blocks.Any(block => block.IsDead))
+            {
+                throw new InvalidOperationException("控件块已被标灰：Ready 事件没有被脚本侧认领。");
+            }
+
+            // 六种控件必须都在：少一种就说明某个形态被解析器下钻丢了。
+            foreach (var kind in new[] { "TextBoxNode", "ButtonNode", "CheckNode", "SelectNode", "RangeNode", "HyperlinkNode" })
+            {
+                if (!nodes.Any(node => node.GetType().Name == kind))
+                {
+                    throw new InvalidOperationException($"控件块里缺 {kind}。");
+                }
+            }
+
+            Capture(_window, _shell, Path.Combine(_directory, "arc-out-controls.png"), dark: false, _note);
+        }
     }
 }

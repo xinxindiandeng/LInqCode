@@ -15,11 +15,28 @@ namespace LinqCode.UI.Grid;
 public partial class GridView : UserControl
 {
     // 分页：源或页大小变化就重头来，_loadVersion 丢弃过期结果；上一页/下一页与按钮可用性同片。
-    private static void OnSourceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
-        ((GridView)d).Restart();
+    private static void OnSourceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var view = (GridView)d;
+        view.ResetSortState();
+        view.Restart();
+    }
 
     private static void OnPageSizeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
         ((GridView)d).Restart();
+
+    private static void OnHasMoreChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var view = (GridView)d;
+        if (view.DataSource is null || !view.IsLoaded)
+        {
+            return;
+        }
+
+        // 只改截断标记不重枚举源：行数/页码后缀刷新即可，已经翻到的页不能被打回第一页。
+        view.RowsText.Text = BuildRowsText(view._pageItems.Count, view._totalCount, view.HasMore);
+        view.UpdatePaging(view._pageItems.Count);
+    }
 
     private void Restart()
     {
@@ -61,16 +78,17 @@ public partial class GridView : UserControl
     {
         var version = ++_loadVersion;
 
-        DataSource = null;
         _pageItems = [];
-        _propertyCache.Clear();
         DataGrid.ItemsSource = null;
-        DataGrid.Columns.Clear();
         EmptyText.Visibility = Visibility.Collapsed;
 
         var source = Source;
         if (source is null)
         {
+            DataSource = null;
+            _dataSourceSource = null;
+            DataGrid.Columns.Clear();
+            _propertyCache.Clear();
             RowsText.Text = string.Empty;
             StatusText.Text = string.Empty;
             PageText.Text = string.Empty;
@@ -80,8 +98,17 @@ public partial class GridView : UserControl
             return;
         }
 
-        var dataSource = new GridDataSource(source);
-        DataSource = dataSource;
+        // 翻页沿用同一个数据源：非 IList 源已经读过的前缀与游标才能接上，列也不用每页重推。
+        var newSource = !ReferenceEquals(source, _dataSourceSource) || DataSource is null;
+        if (newSource)
+        {
+            _dataSourceSource = source;
+            DataSource = new GridDataSource(source);
+            DataGrid.Columns.Clear();
+            _propertyCache.Clear();
+        }
+
+        var dataSource = DataSource!;
         RowsText.Text = Loc("Grid.Loading");
         StatusText.Text = string.Empty;
 
@@ -97,7 +124,10 @@ public partial class GridView : UserControl
             _pageItems = page.Items;
             _totalCount = page.TotalCount;
             DataGrid.ItemsSource = BuildTable(columns, page.Items).DefaultView;
-            BuildColumns(columns, page.Items.Count);
+            if (newSource || DataGrid.Columns.Count == 0)
+            {
+                BuildColumns(columns, page.Items.Count);
+            }
 
             // 截断时总数后面带 +：与 Arc 端 GridPager 同一口径，用户才知道后面还有。
             RowsText.Text = BuildRowsText(page.Items.Count, page.TotalCount, HasMore);

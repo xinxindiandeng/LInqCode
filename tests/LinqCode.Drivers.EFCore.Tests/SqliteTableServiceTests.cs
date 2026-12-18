@@ -109,6 +109,50 @@ public sealed class SqliteTableServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task PagesStayOrderedByRowIdAfterUpdates()
+    {
+        await CreatePeopleAsync();
+        for (var index = 0; index < 4; index++)
+        {
+            await _service.InsertRowAsync(_connectionString, "People", [null, "P" + index, index]);
+        }
+
+        await using (var connection = new SqliteConnection(_connectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE People SET Name = 'revised' WHERE Name = 'P1'";
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var first = await _service.LoadRowsAsync(_connectionString, "People", 0, 2);
+        var second = await _service.LoadRowsAsync(_connectionString, "People", 2, 2);
+
+        Assert.Equal(new[] { "P0", "revised" }, first.Rows.Select(row => row.Values[1]));
+        Assert.Equal(new[] { "P2", "P3" }, second.Rows.Select(row => row.Values[1]));
+    }
+
+    [Fact]
+    public async Task WithoutRowIdPagesAreOrderedByPrimaryKey()
+    {
+        await using (var connection = new SqliteConnection(_connectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText =
+                "CREATE TABLE Words (Key TEXT PRIMARY KEY, Value TEXT) WITHOUT ROWID;" +
+                "INSERT INTO Words VALUES ('c', '3'), ('a', '1'), ('d', '4'), ('b', '2');";
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var table = await _service.GetTableAsync(_connectionString, "Words");
+        var page = await _service.LoadRowsAsync(_connectionString, "Words", 1, 2);
+
+        Assert.True(table.IsEditable);
+        Assert.Equal(new[] { "b", "c" }, page.Rows.Select(row => row.Values[0]));
+    }
+
+    [Fact]
     public async Task RenameAndDropTable()
     {
         await CreatePeopleAsync();

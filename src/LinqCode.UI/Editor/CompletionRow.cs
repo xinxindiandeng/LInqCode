@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -6,6 +7,7 @@ using ICSharpCode.AvalonEdit.CodeCompletion;
 using ICSharpCode.AvalonEdit.Document;
 using ICSharpCode.AvalonEdit.Editing;
 using LinqCode.Abstractions.Semantic;
+using LinqCode.UI.Localization;
 
 namespace LinqCode.UI.Editor;
 
@@ -148,7 +150,9 @@ internal sealed class CompletionRow : ICompletionData, INotifyPropertyChanged
         var meta = new List<string> { CompletionVisuals.KindLabel(Item.Kind) };
         if (Item.OverloadCount > 1)
         {
-            meta.Add($"{Item.OverloadCount} 个重载");
+            var count = Item.OverloadCount.ToString(CultureInfo.InvariantCulture);
+            meta.Add(LocalizationHub.Current?.Format("Completion.OverloadCount", count)
+                ?? $"{count} 个重载");
         }
 
         if (!string.IsNullOrEmpty(Item.TypeHint))

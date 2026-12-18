@@ -53,7 +53,8 @@
                   Background="{StaticResource WindowBackgroundBrush}"
                   Foreground="{StaticResource ForegroundBrush}"
                   BorderThickness="0"
-                  SelectionUnit="FullRow" />
+                  SelectionUnit="FullRow"
+                  Sorting="OnGridSorting" />
 
         <TextBlock x:Name="EmptyText"
                    Grid.Row="1"

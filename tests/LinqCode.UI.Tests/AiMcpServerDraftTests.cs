@@ -1,4 +1,6 @@
+using System.Globalization;
 using LinqCode.Abstractions.Ai;
+using LinqCode.Localization;
 using LinqCode.UI.Dialogs;
 using Xunit;
 
@@ -231,4 +233,17 @@ public sealed class AiMcpServerDraftTests
         string.Empty,
         string.Empty,
         Enabled: true);
+
+    [Fact]
+    public void ValidateUsesActiveCultureResources()
+    {
+        var english = Localizer.Create(CultureInfo.GetCultureInfo("en-US"));
+        var chinese = Localizer.Create(CultureInfo.GetCultureInfo("zh-Hans"));
+
+        Assert.Equal("Server name is required.", new AiMcpServerDraft().Validate(english));
+        Assert.Equal("请填写服务器名称。", new AiMcpServerDraft().Validate(chinese));
+
+        var badTransport = new AiMcpServerDraft { Name = "Demo", Transport = "pipe", Command = "node" };
+        Assert.Equal("Unsupported transport: pipe", badTransport.Validate(english));
+    }
 }

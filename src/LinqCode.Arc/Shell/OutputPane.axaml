@@ -1462,5 +1462,139 @@
         </StackPanel>
       </Border>
     </DataTemplate>
+
+    <!--
+      交互控件块：脚本 Dump 的 TextBox / Button / CheckBox… 用原生控件还原。
+      WPF 版把这些控件交给 WebView2，Arc 没有 WebView 的落点，这一块就是等价宿主：
+      事件载荷与 WPF 版是同一个 ControlEvent，脚本侧无需区分前端。
+      脚本结束后事件无人认领 → IsDead，整块禁用（点一个永远不会有反应的按钮比标灰更糟）。
+    -->
+    <DataTemplate DataType="results:ControlResult">
+      <Border Background="{DynamicResource PanelAltBrush}"
+              CornerRadius="8"
+              Padding="12,10"
+              IsEnabled="{Binding !IsDead}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding Title}"
+                     FontSize="10"
+                     Foreground="{DynamicResource MutedForegroundBrush}" />
+          <ItemsControl ItemsSource="{Binding Nodes}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+
+    <!-- 控件之间的零散文字。 -->
+    <DataTemplate DataType="results:TextNode">
+      <TextBlock Text="{Binding Text}"
+                 Margin="0,0,10,6"
+                 VerticalAlignment="Center"
+                 TextWrapping="Wrap" />
+    </DataTemplate>
+
+    <!-- 外链走系统浏览器；没有 href 的链接是「点一下跑脚本」。 -->
+    <DataTemplate DataType="results:HyperlinkNode">
+      <Button Content="{Binding Text}"
+              Margin="0,0,10,6"
+              Padding="2,0"
+              Background="Transparent"
+              BorderThickness="0"
+              Foreground="{DynamicResource AccentBrush}"
+              Cursor="Hand"
+              ToolTip.Tip="{Binding Href}"
+              Click="OnControlLinkClick" />
+    </DataTemplate>
+
+    <DataTemplate DataType="results:ButtonNode">
+      <Button Content="{Binding Text}"
+              Margin="0,0,8,6"
+              Click="OnControlButtonClick" />
+    </DataTemplate>
+
+    <!-- 单行 / 密码 / 多行文本框：三种形态共用一个模板，靠属性区分。 -->
+    <DataTemplate DataType="results:TextBoxNode">
+      <TextBox Text="{Binding Text, Mode=OneWay}"
+               PasswordChar="{Binding Mask}"
+               AcceptsReturn="{Binding IsMultiline}"
+               TextWrapping="Wrap"
+               MinWidth="160"
+               MinHeight="32"
+               MaxWidth="360"
+               MaxHeight="120"
+               Margin="0,0,10,6"
+               VerticalContentAlignment="Center"
+               TextChanged="OnControlTextChanged"
+               KeyDown="OnControlTextKeyDown" />
+    </DataTemplate>
+
+    <DataTemplate DataType="results:CheckNode">
+      <CheckBox Content="{Binding Text}"
+                IsChecked="{Binding IsChecked, Mode=OneWay}"
+                Margin="0,0,10,6"
+                Click="OnControlToggleClick" />
+    </DataTemplate>
+
+    <DataTemplate DataType="results:RadioNode">
+      <RadioButton Content="{Binding Text}"
+                   GroupName="{Binding Group}"
+                   IsChecked="{Binding IsChecked, Mode=OneWay}"
+                   Margin="0,0,10,6"
+                   Click="OnControlToggleClick" />
+    </DataTemplate>
+
+    <DataTemplate DataType="results:SelectNode">
+      <ComboBox ItemsSource="{Binding Options}"
+                SelectedIndex="{Binding SelectedIndex, Mode=OneWay}"
+                MinWidth="120"
+                Margin="0,0,10,6"
+                SelectionChanged="OnControlSelectionChanged" />
+    </DataTemplate>
+
+    <DataTemplate DataType="results:MultiSelectNode">
+      <ListBox ItemsSource="{Binding Options}"
+               SelectionMode="Multiple"
+               MinHeight="80"
+               MinWidth="140"
+               Margin="0,0,10,6"
+               SelectionChanged="OnControlMultiSelectionChanged" />
+    </DataTemplate>
+
+    <DataTemplate DataType="results:RangeNode">
+      <StackPanel Orientation="Horizontal"
+                  Spacing="6"
+                  Margin="0,0,10,6"
+                  VerticalAlignment="Center">
+        <Slider x:Name="rangeValue"
+                Minimum="{Binding Min}"
+                Maximum="{Binding Max}"
+                Value="{Binding Value, Mode=OneWay}"
+                TickFrequency="{Binding Step}"
+                Width="160"
+                ValueChanged="OnControlRangeChanged" />
+        <TextBlock Text="{Binding #rangeValue.Value, StringFormat={}{0:0}}"
+                   VerticalAlignment="Center"
+                   FontSize="11"
+                   Foreground="{DynamicResource MutedForegroundBrush}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="results:FileNode">
+      <StackPanel Orientation="Horizontal"
+                  Spacing="8"
+                  Margin="0,0,10,6"
+                  VerticalAlignment="Center">
+        <Button Content="{loc:Loc Key=Results.Controls.PickFile}"
+                Click="OnControlFileClick" />
+        <TextBlock Text="{Binding FileName}"
+                   VerticalAlignment="Center"
+                   FontSize="11"
+                   Foreground="{DynamicResource MutedForegroundBrush}" />
+      </StackPanel>
+    </DataTemplate>
   </UserControl.DataTemplates>
 </UserControl>

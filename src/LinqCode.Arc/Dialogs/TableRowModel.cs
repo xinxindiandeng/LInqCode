@@ -13,16 +13,32 @@ public enum TableRowState
 public sealed class TableRowModel : ObservableObject
 {
     private readonly object?[] _values;
+    private readonly object?[] _original;
     private TableRowState _state;
 
     public TableRowModel(IReadOnlyList<object?> values, object? key, TableRowState state = TableRowState.Unchanged)
     {
         _values = values.ToArray();
+        _original = values.ToArray();
         Key = key;
         _state = state;
     }
 
-    public object? Key { get; }
+    public object? Key { get; private set; }
+
+    public object? OriginalAt(int index) => _original[index];
+
+    /// <summary>部分保存失败后，已落库的行要收敛为干净状态，重试时才不会再次提交。</summary>
+    public void AcceptChanges(object? newKey = null)
+    {
+        if (newKey is not null)
+        {
+            Key = newKey;
+        }
+
+        Array.Copy(_values, _original, _values.Length);
+        State = TableRowState.Unchanged;
+    }
 
     public TableRowState State
     {

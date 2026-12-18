@@ -1,5 +1,6 @@
 using System.Globalization;
 using LinqCode.Abstractions.Execution;
+using LinqCode.UI.Localization;
 
 namespace LinqCode.UI.Shell;
 
@@ -13,7 +14,9 @@ namespace LinqCode.UI.Shell;
 public sealed record RuntimeOption(string Label, string? Version, bool HasReferencePack = true)
 {
     /// <summary>下拉显示文本：缺引用包的项直接带注记，避免用户选完才发现编译结果对不上。</summary>
-    public string DisplayLabel => HasReferencePack ? Label : Label + "（无引用包）";
+    public string DisplayLabel => HasReferencePack
+        ? Label
+        : Label + (LocalizationHub.Current?["Catalog.NoReferencePack"] ?? "（无引用包）");
 
     public override string ToString() => DisplayLabel;
 }

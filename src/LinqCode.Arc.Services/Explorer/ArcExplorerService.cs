@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
+using LinqCode.Arc.Localization;
 using LinqCode.Arc.Services.Mvvm;
 using LinqCode.Core.Queries;
 using LinqCode.Platform.Abstractions;
@@ -126,15 +128,13 @@ public sealed class ArcExplorerService : ObservableObject
                 Scripts.Add(new ExploredScript(Path.GetFileName(path), path));
             }
 
-            StatusText = Scripts.Count == 0 ? "脚本目录为空" : $"{Scripts.Count} 个脚本";
+            StatusText = Scripts.Count == 0
+                ? Loc("Explorer.ScriptsEmpty", "脚本目录为空")
+                : Format("Explorer.ScriptsCount", $"{Scripts.Count} 个脚本", Scripts.Count.ToString(CultureInfo.InvariantCulture));
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            StatusText = $"脚本目录不可读：{ex.Message}";
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            StatusText = $"脚本目录不可读：{ex.Message}";
+            StatusText = Format("Explorer.ScriptsUnreadable", $"脚本目录不可读：{ex.Message}", ex.Message);
         }
 
         RaisePropertyChanged(nameof(HasScripts));
@@ -169,7 +169,7 @@ public sealed class ArcExplorerService : ObservableObject
         string samplesRoot,
         out IReadOnlyList<ArcSample> samples)
     {
-        var root = new ArcSampleNode("示例", isFolder: true) { IsExpanded = true };
+        var root = new ArcSampleNode(Loc("Explorer.Samples", "示例"), isFolder: true) { IsExpanded = true };
         var flat = new List<ArcSample>();
         if (Directory.Exists(samplesRoot))
         {
@@ -178,7 +178,7 @@ public sealed class ArcExplorerService : ObservableObject
 
         if (root.Children.Count == 0)
         {
-            root.Children.Add(new ArcSampleNode("示例目录为空", isFolder: false));
+            root.Children.Add(new ArcSampleNode(Loc("Explorer.SamplesEmpty", "示例目录为空"), isFolder: false));
         }
 
         samples = flat;
@@ -256,7 +256,7 @@ public sealed class ArcExplorerService : ObservableObject
             var relative = directory is null ? "." : Path.GetRelativePath(samplesRoot, directory);
             return new ArcSample(
                 Path.GetFileNameWithoutExtension(path),
-                relative == "." ? "内置示例" : relative,
+                relative == "." ? Loc("Explorer.BuiltInSample", "内置示例") : relative,
                 code,
                 DetectLanguage(path, code),
                 path);
@@ -270,6 +270,9 @@ public sealed class ArcExplorerService : ObservableObject
             return null;
         }
     }
+
+    private static string Loc(string key, string fallback) => ArcLocalizationHub.Current?[key] ?? fallback;
+    private static string Format(string key, string fallback, params string[] args) => ArcLocalizationHub.Current?.Format(key, args) ?? fallback;
 
     private static string? DetectLanguage(string path, string code)
     {

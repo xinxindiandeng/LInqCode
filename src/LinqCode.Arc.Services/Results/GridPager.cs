@@ -183,30 +183,48 @@ public sealed class GridPager : ObservableObject
             _sortDescending = false;
         }
 
-        // 每行排序键只解析一次：原实现在比较函数里对每个 cell 反复 double.TryParse，
-        // 万行排序约 13 万次比较 × 2 次解析；这里把解析提到排序前，总计 O(n)。
-        var keyed = _rows.Select((row, index) =>
+        // 每行排序键只解析一次，并先判断整列是否都是有限数值：
+        // 旧实现「两边都能 parse 才比数值，否则退字符串」，混合列（9、10、1a）同时有
+        // 9<10、10<1a、1a<9 三个关系，比较器不满足传递性，排序结果取决于比较顺序。
+        var keyed = new List<(GridRow Row, int Index, string Text, double Number)>(_rows.Count);
+        var allNumbers = true;
+        var hasNumber = false;
+        for (var index = 0; index < _rows.Count; index++)
         {
-            var text = GridText.CellText(row, columnIndex);
-            var isNumber = double.TryParse(
-                text,
-                System.Globalization.NumberStyles.Any,
-                System.Globalization.CultureInfo.InvariantCulture,
-                out var number);
-            return (row, index, text, isNumber, number);
-        }).ToList();
+            var text = GridText.CellText(_rows[index], columnIndex);
+            var isNumber = double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var number)
+                && double.IsFinite(number);
+            if (text.Length > 0)
+            {
+                if (isNumber)
+                {
+                    hasNumber = true;
+                }
+                else
+                {
+                    allNumbers = false;
+                }
+            }
 
+            keyed.Add((_rows[index], index, text, isNumber ? number : 0));
+        }
+
+        var numericColumn = allNumbers && hasNumber;
         keyed.Sort((left, right) =>
         {
             int result;
-            // 两边都能当数字读才比数值；否则退回序数比较（空串排最前，与 WPF 版一致）。
-            if (left.isNumber && right.isNumber)
+            if (numericColumn)
             {
-                result = left.number.CompareTo(right.number);
+                // 空单元格排最前（与字符串比较一致）；整列同口径，不会出现数值/文本混比。
+                var leftEmpty = left.Text.Length == 0;
+                var rightEmpty = right.Text.Length == 0;
+                result = leftEmpty != rightEmpty
+                    ? (leftEmpty ? -1 : 1)
+                    : left.Number.CompareTo(right.Number);
             }
             else
             {
-                result = string.Compare(left.text, right.text, StringComparison.OrdinalIgnoreCase);
+                result = string.Compare(left.Text, right.Text, StringComparison.OrdinalIgnoreCase);
             }
 
             if (_sortDescending)
@@ -215,10 +233,10 @@ public sealed class GridPager : ObservableObject
             }
 
             // 稳定排序：相等时按原始位置，翻页时同样的值不会跳来跳去。
-            return result != 0 ? result : left.index.CompareTo(right.index);
+            return result != 0 ? result : left.Index.CompareTo(right.Index);
         });
 
-        _rows = [.. keyed.Select(entry => entry.row)];
+        _rows = [.. keyed.Select(entry => entry.Row)];
         _pageIndex = 0;
         RaisePageChanged();
         RaisePropertyChanged(nameof(SortColumn));

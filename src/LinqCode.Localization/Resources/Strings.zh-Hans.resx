@@ -265,7 +265,7 @@
     <value>IL+Native</value>
   </data>
   <data name="Results.Tab.Syntax" xml:space="preserve">
-    <value>Syntax</value>
+    <value>语法</value>
   </data>
   <data name="Results.Tab.Ai" xml:space="preserve">
     <value>AI</value>
@@ -3654,5 +3654,320 @@ Ctrl+OemPlus / Ctrl+OemMinus  增大 / 减小字号</value>
   </data>
   <data name="Status.UnhandledError" xml:space="preserve">
     <value>上一步操作失败：{0}（详情见诊断日志）</value>
+  </data>
+  <data name="Results.Image" xml:space="preserve">
+    <value>图片</value>
+  </data>
+  <data name="Results.Controls.PickFile" xml:space="preserve">
+    <value>选择文件…</value>
+  </data>
+  <data name="Help.Shortcut.Run" xml:space="preserve">
+    <value>运行当前查询 / 调试会话中继续</value>
+  </data>
+  <data name="Help.Shortcut.RunSelection" xml:space="preserve">
+    <value>运行选中代码</value>
+  </data>
+  <data name="Help.Shortcut.RunWithoutDebug" xml:space="preserve">
+    <value>不调试直接运行</value>
+  </data>
+  <data name="Help.Shortcut.StartDebug" xml:space="preserve">
+    <value>开始调试</value>
+  </data>
+  <data name="Help.Shortcut.CancelRun" xml:space="preserve">
+    <value>取消正在运行的查询</value>
+  </data>
+  <data name="Help.Shortcut.ToggleBreakpoint" xml:space="preserve">
+    <value>切换断点</value>
+  </data>
+  <data name="Help.Shortcut.Step" xml:space="preserve">
+    <value>单步跳过 / 单步进入 / 单步跳出</value>
+  </data>
+  <data name="Help.Shortcut.RunToCursor" xml:space="preserve">
+    <value>运行到光标</value>
+  </data>
+  <data name="Help.Shortcut.NextStatement" xml:space="preserve">
+    <value>设置下一语句</value>
+  </data>
+  <data name="Help.Shortcut.New" xml:space="preserve">
+    <value>新建标签</value>
+  </data>
+  <data name="Help.Shortcut.NewSame" xml:space="preserve">
+    <value>按当前语言与运行时新建标签</value>
+  </data>
+  <data name="Help.Shortcut.Open" xml:space="preserve">
+    <value>打开查询文件</value>
+  </data>
+  <data name="Help.Shortcut.Save" xml:space="preserve">
+    <value>保存 / 另存为</value>
+  </data>
+  <data name="Help.Shortcut.Close" xml:space="preserve">
+    <value>关闭当前标签</value>
+  </data>
+  <data name="Help.Shortcut.UndoRedo" xml:space="preserve">
+    <value>撤销 / 重做</value>
+  </data>
+  <data name="Help.Shortcut.Clipboard" xml:space="preserve">
+    <value>剪切 / 复制 / 粘贴</value>
+  </data>
+  <data name="Help.Shortcut.SelectAll" xml:space="preserve">
+    <value>全选</value>
+  </data>
+  <data name="Help.Shortcut.Find" xml:space="preserve">
+    <value>查找 / 下一个 / 上一个</value>
+  </data>
+  <data name="Help.Shortcut.Replace" xml:space="preserve">
+    <value>替换</value>
+  </data>
+  <data name="Help.Shortcut.GoToLine" xml:space="preserve">
+    <value>转到行</value>
+  </data>
+  <data name="Help.Shortcut.DuplicateLine" xml:space="preserve">
+    <value>复制当前行</value>
+  </data>
+  <data name="Help.Shortcut.MoveLine" xml:space="preserve">
+    <value>上移 / 下移当前行</value>
+  </data>
+  <data name="Help.Shortcut.Snippets" xml:space="preserve">
+    <value>插入片段 / 用片段包裹</value>
+  </data>
+  <data name="Help.Shortcut.ToggleComment" xml:space="preserve">
+    <value>切换行注释</value>
+  </data>
+  <data name="Help.Shortcut.Format" xml:space="preserve">
+    <value>格式化文档</value>
+  </data>
+  <data name="Help.Shortcut.CodeFix" xml:space="preserve">
+    <value>显示代码修复</value>
+  </data>
+  <data name="Help.Shortcut.Completion" xml:space="preserve">
+    <value>补全 / 斜杠补全</value>
+  </data>
+  <data name="Help.Shortcut.QuickInfo" xml:space="preserve">
+    <value>快速信息</value>
+  </data>
+  <data name="Help.Shortcut.Bracify" xml:space="preserve">
+    <value>加括号</value>
+  </data>
+  <data name="Help.Shortcut.MultiCursor" xml:space="preserve">
+    <value>下一个匹配 / 全部匹配 / 移除上一个光标</value>
+  </data>
+  <data name="Help.Shortcut.Navigate" xml:space="preserve">
+    <value>导航后退 / 前进</value>
+  </data>
+  <data name="Help.Shortcut.Definition" xml:space="preserve">
+    <value>转到定义 / 查找引用 / 重命名</value>
+  </data>
+  <data name="Help.Shortcut.Members" xml:space="preserve">
+    <value>转到成员 / 上一个成员 / 下一个成员</value>
+  </data>
+  <data name="Help.Shortcut.MatchingBracket" xml:space="preserve">
+    <value>转到匹配括号</value>
+  </data>
+  <data name="Help.Shortcut.Errors" xml:space="preserve">
+    <value>下一个错误 / 上一个错误</value>
+  </data>
+  <data name="Help.Shortcut.Bookmarks" xml:space="preserve">
+    <value>切换书签 / 下一个 / 上一个</value>
+  </data>
+  <data name="Help.Shortcut.Results" xml:space="preserve">
+    <value>显示 / 隐藏结果面板</value>
+  </data>
+  <data name="Help.Shortcut.FontSize" xml:space="preserve">
+    <value>增大 / 减小 / 重置字号</value>
+  </data>
+  <data name="Help.Shortcut.CommandPalette" xml:space="preserve">
+    <value>命令面板</value>
+  </data>
+  <data name="Help.Shortcut.GlobalSearch" xml:space="preserve">
+    <value>全局搜索 / 命令入口</value>
+  </data>
+  <data name="Help.Shortcut.InstructionAssistant" xml:space="preserve">
+    <value>指令助手</value>
+  </data>
+  <data name="Help.Shortcut.AiAssistant" xml:space="preserve">
+    <value>AI 助手</value>
+  </data>
+  <data name="Help.Shortcut.Settings" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="Help.Shortcut.ILSpy" xml:space="preserve">
+    <value>在 ILSpy 中打开</value>
+  </data>
+  <data name="Update.ReadMissing" xml:space="preserve">
+    <value>读取：失败，清单不存在：{0}</value>
+  </data>
+  <data name="Update.ReadFailed" xml:space="preserve">
+    <value>读取：失败，{0}</value>
+  </data>
+  <data name="Update.ReadPassed" xml:space="preserve">
+    <value>读取：通过（version={0} channel={1} sha256={2}）</value>
+  </data>
+  <data name="Update.KeyMissing" xml:space="preserve">
+    <value>验签：失败，找不到更新公钥：{0}</value>
+  </data>
+  <data name="Update.VerifyFailed" xml:space="preserve">
+    <value>验签：失败，{0}</value>
+  </data>
+  <data name="Update.VerifyPassed" xml:space="preserve">
+    <value>验签：通过（{0}，公钥 {1}）</value>
+  </data>
+  <data name="Update.Decision" xml:space="preserve">
+    <value>判定：{0}，{1}</value>
+  </data>
+  <data name="Explorer.ScriptsEmpty" xml:space="preserve">
+    <value>脚本目录为空</value>
+  </data>
+  <data name="Explorer.ScriptsCount" xml:space="preserve">
+    <value>{0} 个脚本</value>
+  </data>
+  <data name="Explorer.ScriptsUnreadable" xml:space="preserve">
+    <value>脚本目录不可读：{0}</value>
+  </data>
+  <data name="Explorer.SamplesEmpty" xml:space="preserve">
+    <value>示例目录为空</value>
+  </data>
+  <data name="Explorer.BuiltInSample" xml:space="preserve">
+    <value>内置示例</value>
+  </data>
+  <data name="Schema.DriverNotInstalled" xml:space="preserve">
+    <value>未安装驱动：{0}</value>
+  </data>
+  <data name="Schema.ConnectionFailed" xml:space="preserve">
+    <value>连接失败。</value>
+  </data>
+  <data name="Results.Table.Column" xml:space="preserve">
+    <value>列{0}</value>
+  </data>
+  <data name="Results.Image.Undecodable" xml:space="preserve">
+    <value>[图片数据无法解码]</value>
+  </data>
+  <data name="Completion.OverloadCount" xml:space="preserve">
+    <value>{0} 个重载</value>
+  </data>
+  <data name="Completion.Kind.Class" xml:space="preserve">
+    <value>类</value>
+  </data>
+  <data name="Completion.Kind.Interface" xml:space="preserve">
+    <value>接口</value>
+  </data>
+  <data name="Completion.Kind.Struct" xml:space="preserve">
+    <value>结构</value>
+  </data>
+  <data name="Completion.Kind.Enum" xml:space="preserve">
+    <value>枚举</value>
+  </data>
+  <data name="Completion.Kind.Delegate" xml:space="preserve">
+    <value>委托</value>
+  </data>
+  <data name="Completion.Kind.Method" xml:space="preserve">
+    <value>方法</value>
+  </data>
+  <data name="Completion.Kind.Constructor" xml:space="preserve">
+    <value>构造函数</value>
+  </data>
+  <data name="Completion.Kind.LocalFunction" xml:space="preserve">
+    <value>本地函数</value>
+  </data>
+  <data name="Completion.Kind.Property" xml:space="preserve">
+    <value>属性</value>
+  </data>
+  <data name="Completion.Kind.Field" xml:space="preserve">
+    <value>字段</value>
+  </data>
+  <data name="Completion.Kind.EnumMember" xml:space="preserve">
+    <value>枚举成员</value>
+  </data>
+  <data name="Completion.Kind.Event" xml:space="preserve">
+    <value>事件</value>
+  </data>
+  <data name="Completion.Kind.Local" xml:space="preserve">
+    <value>局部变量</value>
+  </data>
+  <data name="Completion.Kind.Parameter" xml:space="preserve">
+    <value>参数</value>
+  </data>
+  <data name="Completion.Kind.TypeParameter" xml:space="preserve">
+    <value>类型参数</value>
+  </data>
+  <data name="Completion.Kind.Namespace" xml:space="preserve">
+    <value>命名空间</value>
+  </data>
+  <data name="Completion.Kind.Keyword" xml:space="preserve">
+    <value>关键字</value>
+  </data>
+  <data name="Completion.Kind.Snippet" xml:space="preserve">
+    <value>片段</value>
+  </data>
+  <data name="Dialog.AI.Mcp.Validation.NameRequired" xml:space="preserve">
+    <value>请填写服务器名称。</value>
+  </data>
+  <data name="Dialog.AI.Mcp.Validation.UnsupportedTransport" xml:space="preserve">
+    <value>不支持的传输方式：{0}</value>
+  </data>
+  <data name="Dialog.AI.Mcp.Validation.CommandRequired" xml:space="preserve">
+    <value>stdio 服务器必须填写启动命令。</value>
+  </data>
+  <data name="Dialog.AI.Mcp.Validation.CommandNoNewline" xml:space="preserve">
+    <value>启动命令不能包含换行。</value>
+  </data>
+  <data name="Dialog.AI.Mcp.Validation.EndpointRequired" xml:space="preserve">
+    <value>HTTP 服务器必须填写端点地址。</value>
+  </data>
+  <data name="Dialog.AI.Mcp.Validation.EndpointInvalid" xml:space="preserve">
+    <value>端点必须是 http 或 https 绝对地址。</value>
+  </data>
+  <data name="Dialog.AI.Mcp.Validation.InvalidId" xml:space="preserve">
+    <value>服务器 ID 只能包含字母、数字、短横线和下划线，且不超过 32 个字符。</value>
+  </data>
+  <data name="Ai.UnknownError" xml:space="preserve">
+    <value>未知错误</value>
+  </data>
+  <data name="Debug.ExternalCode" xml:space="preserve">
+    <value>[外部代码]</value>
+  </data>
+  <data name="Debug.ExpandToLoad" xml:space="preserve">
+    <value>（展开以加载…）</value>
+  </data>
+  <data name="Schema.ExpandFailed" xml:space="preserve">
+    <value>展开失败</value>
+  </data>
+  <data name="Results.OutputTruncated" xml:space="preserve">
+    <value>[输出过多，已截断]</value>
+  </data>
+  <data name="Results.WebView.SizeLimit" xml:space="preserve">
+    <value>输出超过 WebView 单页上限，已停止渲染。请减少 Dump 内容后重试。</value>
+  </data>
+  <data name="Results.WebView.SizeLimitDetail" xml:space="preserve">
+    <value>输出超过 WebView 单页上限，且无法写入结果目录：{0}</value>
+  </data>
+  <data name="Ai.WorkspaceNotInitialized" xml:space="preserve">
+    <value>脚本工作区未初始化</value>
+  </data>
+  <data name="Ai.HostNoScriptRun" xml:space="preserve">
+    <value>当前宿主不支持脚本执行。</value>
+  </data>
+  <data name="Control.NoContent" xml:space="preserve">
+    <value>结果区没有返回任何内容。</value>
+  </data>
+  <data name="Control.UnexpectedFormat" xml:space="preserve">
+    <value>结果区返回了非预期的格式：{0}</value>
+  </data>
+  <data name="Control.ScriptFailed" xml:space="preserve">
+    <value>脚本执行失败。</value>
+  </data>
+  <data name="Control.UnparseableContent" xml:space="preserve">
+    <value>结果区返回的内容无法解析：{0}</value>
+  </data>
+  <data name="Control.NotOwned" xml:space="preserve">
+    <value>命令不属于本结果区。</value>
+  </data>
+  <data name="Control.NotReady" xml:space="preserve">
+    <value>结果区还没有加载完成（WebView 未初始化）。</value>
+  </data>
+  <data name="Control.ScriptExecutionFailed" xml:space="preserve">
+    <value>结果区执行脚本失败：{0}</value>
+  </data>
+  <data name="Control.ElementNotFound" xml:space="preserve">
+    <value>页面上找不到元素 </value>
   </data>
 </root>

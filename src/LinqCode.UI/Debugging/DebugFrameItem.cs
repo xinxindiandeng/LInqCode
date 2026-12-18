@@ -5,6 +5,7 @@ using System.Windows.Input;
 using LinqCode.Abstractions.Collections;
 using LinqCode.Abstractions.Debugging;
 using LinqCode.Localization;
+using LinqCode.UI.Localization;
 using LinqCode.UI.Mvvm;
 using LinqCode.UI.Shell;
 
@@ -40,7 +41,9 @@ public sealed class DebugFrameItem
     /// <summary>位置列：无源码的宿主内部帧显示 [外部代码]。</summary>
     public string Location => Line > 0
         ? $"{System.IO.Path.GetFileName(FilePath)}:{Line}"
-        : string.IsNullOrEmpty(FilePath) ? "[外部代码]" : string.Empty;
+        : string.IsNullOrEmpty(FilePath)
+            ? LocalizationHub.Current?["Debug.ExternalCode"] ?? "[外部代码]"
+            : string.Empty;
 
     public string Display => Line > 0 ? $"{Name}  :{Line}" : Name;
 }

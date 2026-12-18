@@ -201,6 +201,61 @@ public sealed class GridDataSourceTests
         Assert.True(stopwatch.Elapsed < TimeSpan.FromMilliseconds(300), $"首屏耗时 {stopwatch.ElapsedMilliseconds} ms");
     }
 
+    [Fact]
+    public void SortByOrdersNumbersAndFallsBackToTextForMixedColumns()
+    {
+        var numericRows = new List<Dictionary<string, string?>>
+        {
+            new() { ["值"] = "9" },
+            new() { ["值"] = "100" },
+            new() { ["值"] = "20" },
+        };
+        var source = new GridDataSource(numericRows);
+        Assert.True(source.CanSort);
+
+        var ascending = source.SortBy(0, descending: false);
+        Assert.NotNull(ascending);
+        Assert.Equal(["9", "20", "100"], Values(ascending));
+
+        var mixedRows = new List<Dictionary<string, string?>>
+        {
+            new() { ["值"] = "9" },
+            new() { ["值"] = "10" },
+            new() { ["值"] = "1a" },
+        };
+        var mixed = new GridDataSource(mixedRows).SortBy(0, descending: false);
+        Assert.NotNull(mixed);
+        Assert.Equal(["10", "1a", "9"], Values(mixed));
+    }
+
+    [Fact]
+    public void SortByKeepsEqualRowsStableAndEmptyCellsFirst()
+    {
+        var rows = new List<Dictionary<string, string?>>
+        {
+            new() { ["值"] = "2", ["序"] = "a" },
+            new() { ["值"] = "", ["序"] = "b" },
+            new() { ["值"] = "2", ["序"] = "c" },
+        };
+        var source = new GridDataSource(rows);
+
+        var ascending = source.SortBy(0, descending: false);
+        Assert.NotNull(ascending);
+        Assert.Equal(["b", "a", "c"], ascending.Cast<Dictionary<string, string?>>().Select(row => row["序"]));
+    }
+
+    [Fact]
+    public void StreamingSourceIsNotSortable()
+    {
+        var source = new GridDataSource(Enumerable.Range(0, 5).Where(_ => true));
+
+        Assert.False(source.CanSort);
+        Assert.Null(source.SortBy(0, descending: false));
+    }
+
+    private static string[] Values(IReadOnlyList<object?> rows) =>
+        [.. rows.Cast<Dictionary<string, string?>>().Select(row => row["值"] ?? string.Empty)];
+
     private static IEnumerable<int> Infinite()
     {
         var value = 0;

@@ -229,7 +229,7 @@ public sealed partial class MainViewModel
     {
         if (SelectedTab is not { } tab)
         {
-            return new AiScriptRunResult(false, "当前没有打开的脚本。");
+            return new AiScriptRunResult(false, _localizer["Ai.NoOpenScript"]);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -246,7 +246,7 @@ public sealed partial class MainViewModel
         return BuildAiRunResult(tab);
     }
 
-    private static AiScriptRunResult BuildAiRunResult(QueryTabViewModel tab)
+    private AiScriptRunResult BuildAiRunResult(QueryTabViewModel tab)
     {
         var text = new StringBuilder();
         var failed = false;
@@ -257,7 +257,7 @@ public sealed partial class MainViewModel
                 case ResultPayloadKind.Error:
                     failed = true;
                     text.Append("[error] ")
-                        .AppendLine(chunk.Error?.Message ?? chunk.Text ?? "unknown error");
+                        .AppendLine(chunk.Error?.Message ?? chunk.Text ?? _localizer["Ai.UnknownError"]);
                     break;
                 case ResultPayloadKind.Grid when chunk.Grid is { } grid:
                     text.Append("[grid] rows=")
@@ -285,7 +285,7 @@ public sealed partial class MainViewModel
 
         if (text.Length == 0)
         {
-            text.AppendLine("(无输出)");
+            text.AppendLine(_localizer["Ai.NoOutput"]);
         }
 
         if (text.Length > MaxAiRunSummaryChars)

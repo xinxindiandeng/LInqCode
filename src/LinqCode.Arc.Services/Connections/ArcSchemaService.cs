@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.Specialized;
 using LinqCode.Abstractions.Collections;
 using LinqCode.Abstractions.Schema;
+using LinqCode.Arc.Localization;
 using LinqCode.Arc.Services.Mvvm;
 using LinqCode.Drivers.EFCore;
 
@@ -86,7 +87,7 @@ public sealed class ArcSchemaNode : ObservableObject
     };
 
     internal static ArcSchemaNode Error(string message, ArcConnection connection) =>
-        new(message, SchemaNodeKind.Other, "展开失败", message, loader: null, connection);
+        new(message, SchemaNodeKind.Other, ArcLocalizationHub.Current?["Schema.ExpandFailed"] ?? "展开失败", message, loader: null, connection);
 
     internal async Task LoadAsync()
     {
@@ -150,6 +151,10 @@ public sealed class ArcSchemaService : ObservableObject
 
     public bool HasRoots => Roots.Count > 0;
 
+    private static InvalidOperationException MissingProvider(string driverId) => new(
+        ArcLocalizationHub.Current?.Format("Error.SchemaUnavailable", driverId)
+            ?? $"驱动 {driverId} 没有可用的 Schema 提供方。");
+
     /// <summary>供 AI 的 Schema 访问端口使用：当前连接的第一层节点名。</summary>
     public async Task<IReadOnlyList<SchemaNode>> LoadRootNodesAsync(
         ArcConnection connection,
@@ -163,7 +168,7 @@ public sealed class ArcSchemaService : ObservableObject
 
         if (!_providers.TryGetValue(connection.DriverId, out var provider))
         {
-            throw new InvalidOperationException($"没有可用于 {connection.DriverId} 的 Schema 提供方。");
+            throw MissingProvider(connection.DriverId);
         }
 
         var info = await _connections.ResolveInfoAsync(connection, cancellationToken).ConfigureAwait(false);
@@ -188,7 +193,7 @@ public sealed class ArcSchemaService : ObservableObject
 
         if (!_providers.TryGetValue(connection.DriverId, out var provider))
         {
-            throw new InvalidOperationException($"没有可用于 {connection.DriverId} 的 Schema 提供方。");
+            throw MissingProvider(connection.DriverId);
         }
 
         var info = await _connections.ResolveInfoAsync(connection, cancellationToken).ConfigureAwait(false);

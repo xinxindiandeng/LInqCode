@@ -7,6 +7,31 @@ namespace LinqCode.Arc.Verification;
 internal static partial class ShotRunner
 {
     /// <summary>
+    /// 控件块标签：六种控件同屏，验证 Arc 用原生控件还原脚本 Dump 出来的交互元素。
+    /// </summary>
+    /// <remarks>
+    /// 这一段与 WPF 版 HTML 结果区渲染的是同一份功能层产物（<c>data-lp-ctl</c>）。
+    /// 末尾必须 <c>Util.StopRunning</c>：控件有处理器时脚本会等用户交互（与 WPF 版一致，
+    /// 本轮给 Arc 接上反向通道后才真正生效），离屏验收没人点，不主动收线就会一直挂着。
+    /// </remarks>
+    private const string ControlsCode = """
+        var txt = new TextBox("姓名");
+        txt.TextInput += (_, e) => ("输入：" + txt.Text).Dump();
+
+        var btn = new Button("打招呼", _ => { ("点了：" + txt.Text).Dump(); });
+        var chk = new CheckBox("记住我");
+        var sel = new SelectBox(new[] { "甲", "乙" });
+        sel.SelectionChanged += (_, _) => ("选中：" + sel.SelectedIndex).Dump();
+        var rng = new RangeControl(0, 10);
+        var color = new Hyperlink("文档", "https://example.com");
+
+        new Div(new Control[] { txt, btn, chk, sel, rng, color }).Dump("交互控件");
+
+        Util.StopRunning();
+        """;
+
+
+    /// <summary>
     /// 长文本输出：验结果滚动命令族（页 / 首尾）真的滚了。
     /// </summary>
     /// <remarks>

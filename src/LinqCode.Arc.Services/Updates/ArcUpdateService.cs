@@ -28,6 +28,9 @@ public static class ArcUpdateService
     /// <summary>取词：键存在用本地化文本，否则回退（与 <see cref="OutputPanelModel"/> 同一套路）。</summary>
     private static string Loc(string key, string fallback) => ArcLocalizationHub.Current?[key] ?? fallback;
 
+    private static string Format(string key, string fallback, params string[] args) =>
+        ArcLocalizationHub.Current?.Format(key, args) ?? fallback;
+
     /// <summary>按「读取 → 验签 → 包哈希 → 版本判定」的顺序校验一份清单。</summary>
     public static async Task<UpdateCheckReport> CheckAsync(
         string manifestPath,
@@ -41,34 +44,43 @@ public static class ArcUpdateService
 
         if (!File.Exists(manifestPath))
         {
-            steps.Add($"读取：失败，清单不存在：{manifestPath}");
+            steps.Add(Format("Update.ReadMissing", $"读取：失败，清单不存在：{manifestPath}", manifestPath));
             return new UpdateCheckReport(false, steps);
         }
 
         var json = await File.ReadAllTextAsync(manifestPath, cancellationToken).ConfigureAwait(false);
         if (!UpdateManifestReader.TryRead(json, out var manifest, out var readError))
         {
-            steps.Add($"读取：失败，{readError}");
+            steps.Add(Format("Update.ReadFailed", $"读取：失败，{readError}", readError));
             return new UpdateCheckReport(false, steps);
         }
 
-        steps.Add($"读取：通过（version={manifest!.Version} channel={manifest.Channel} sha256={Shorten(manifest.Sha256)}）");
+        steps.Add(Format(
+            "Update.ReadPassed",
+            $"读取：通过（version={manifest!.Version} channel={manifest.Channel} sha256={Shorten(manifest.Sha256)}）",
+            manifest.Version,
+            manifest.Channel,
+            Shorten(manifest.Sha256)));
 
         var keyFile = publicKeyPath ?? Path.Combine(AppContext.BaseDirectory, PublicKeyFileName);
         if (!File.Exists(keyFile))
         {
-            steps.Add($"验签：失败，找不到更新公钥：{keyFile}");
+            steps.Add(Format("Update.KeyMissing", $"验签：失败，找不到更新公钥：{keyFile}", keyFile));
             return new UpdateCheckReport(false, steps, manifest);
         }
 
         var publicKey = await File.ReadAllTextAsync(keyFile, cancellationToken).ConfigureAwait(false);
         if (!UpdateManifestSignature.TryVerify(manifest, publicKey, out var signatureError))
         {
-            steps.Add($"验签：失败，{signatureError}");
+            steps.Add(Format("Update.VerifyFailed", $"验签：失败，{signatureError}", signatureError));
             return new UpdateCheckReport(false, steps, manifest);
         }
 
-        steps.Add($"验签：通过（{UpdateManifestSignature.Algorithm}，公钥 {Path.GetFileName(keyFile)}）");
+        steps.Add(Format(
+            "Update.VerifyPassed",
+            $"验签：通过（{UpdateManifestSignature.Algorithm}，公钥 {Path.GetFileName(keyFile)}）",
+            UpdateManifestSignature.Algorithm,
+            Path.GetFileName(keyFile)));
 
         if (!string.IsNullOrWhiteSpace(packagePath))
         {
@@ -96,7 +108,11 @@ public static class ArcUpdateService
         }
 
         var decision = UpdateEvaluator.Evaluate(manifest, currentVersion, channel);
-        steps.Add($"判定：{decision.Availability}，{decision.Message}");
+        steps.Add(Format(
+            "Update.Decision",
+            $"判定：{decision.Availability}，{decision.Message}",
+            decision.Availability.ToString(),
+            decision.Message));
         return new UpdateCheckReport(true, steps, manifest, decision);
     }
 

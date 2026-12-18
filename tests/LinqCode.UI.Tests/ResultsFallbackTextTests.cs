@@ -1,4 +1,8 @@
-using System.Linq;
+using System.Globalization;
+using LinqCode.Abstractions.Results;
+using LinqCode.Core.Charts;
+using LinqCode.Localization;
+using LinqCode.UI.Localization;
 using LinqCode.UI.Results;
 using Xunit;
 
@@ -56,9 +60,88 @@ public sealed class ResultsFallbackTextTests
     }
 
     [Fact]
+    public void GridAndChartChunksProduceTextWithoutHtml()
+    {
+        using var _ = HubFor("en-US");
+        var grid = new ResultChunk(
+            "query-1",
+            1,
+            ResultPayloadKind.Grid,
+            "Orders",
+            null,
+            null,
+            null,
+            DateTimeOffset.Now,
+            new GridPayload(["Name", "Note"], [["A", "x\ty"], ["B", null]], 2));
+        var chart = new ResultChunk(
+            "query-1",
+            2,
+            ResultPayloadKind.Chart,
+            null,
+            null,
+            null,
+            null,
+            DateTimeOffset.Now,
+            Chart: new ChartSpec("Sales", ChartKind.Line, []));
+
+        var text = ResultsView.BuildFallbackText([grid, chart]);
+        var lines = text.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.Equal(["Name\tNote", "A\tx y", "B\t", "[Chart] Sales"], lines);
+    }
+
+    [Fact]
+    public void ImageHtmlFallsBackToAltText()
+    {
+        var image = new ResultChunk(
+            "query-1",
+            1,
+            ResultPayloadKind.Html,
+            null,
+            null,
+            "<div class=\"lp-image\"><img alt=\"Snapshot\" src=\"data:image/png;base64,AAAA\" /></div>",
+            null,
+            DateTimeOffset.Now);
+
+        Assert.Equal("Snapshot", ResultsView.BuildFallbackText([image]).Trim());
+    }
+
+    [Fact]
+    public void GridFallbackPadsShortRowsAndDropsCellsBeyondColumns()
+    {
+        var grid = new ResultChunk(
+            "query-1",
+            1,
+            ResultPayloadKind.Grid,
+            null,
+            null,
+            null,
+            null,
+            DateTimeOffset.Now,
+            new GridPayload(["A", "B"], [["only"], ["x", "y", "extra"]], 2));
+
+        var text = ResultsView.BuildFallbackText([grid]);
+        var lines = text.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.Equal(["A\tB", "only\t", "x\ty"], lines);
+    }
+
+    [Fact]
     public void PlainStringPassesThrough()
     {
         Assert.Equal("hello from wpf", ResultsView.ToPlainText("hello from wpf"));
         Assert.Equal(string.Empty, ResultsView.ToPlainText(string.Empty));
+    }
+
+    private static IDisposable HubFor(string culture)
+    {
+        var previous = LocalizationHub.Current;
+        LocalizationHub.Current = Localizer.Create(CultureInfo.GetCultureInfo(culture));
+        return new RestoreHub(previous);
+    }
+
+    private sealed class RestoreHub(ILocalizer? previous) : IDisposable
+    {
+        public void Dispose() => LocalizationHub.Current = previous;
     }
 }

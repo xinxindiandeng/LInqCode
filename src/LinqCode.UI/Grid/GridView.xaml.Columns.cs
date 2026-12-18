@@ -28,6 +28,7 @@ public partial class GridView : UserControl
                 Width = width,
                 MinWidth = 56,
                 MaxWidth = 520,
+                CanUserSort = DataSource?.CanSort ?? false,
             });
         }
     }

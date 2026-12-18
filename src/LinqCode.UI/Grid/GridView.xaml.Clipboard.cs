@@ -54,6 +54,13 @@ public partial class GridView : UserControl
 
     private void OnCopyClick(object sender, RoutedEventArgs e) => CopySelection();
 
+    internal static string BuildCsvFilter()
+    {
+        var csv = Loc("Grid.FileTypeCsv");
+        var all = Loc("Grid.FileTypeAll");
+        return $"{csv} (*.csv)|*.csv|{all} (*.*)|*.*";
+    }
+
     private void OnExportClick(object sender, RoutedEventArgs e)
     {
         if (DataSource is null)
@@ -66,7 +73,7 @@ public partial class GridView : UserControl
             Title = Loc("Grid.ExportCsv"),
             FileName = "results.csv",
             DefaultExt = ".csv",
-            Filter = "CSV (*.csv)|*.csv|All files (*.*)|*.*",
+            Filter = BuildCsvFilter(),
         };
         if (dialog.ShowDialog() != true)
         {

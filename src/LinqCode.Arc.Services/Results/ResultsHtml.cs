@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text;
+using LinqCode.Arc.Localization;
 using LinqCode.Core.Charts;
+using SharedCsv = LinqCode.Abstractions.Results.Csv;
 
 namespace LinqCode.Arc.Services.Results;
 
@@ -49,6 +51,9 @@ public static class ResultsHtml
             .lp-diag{color:{{error}};margin:0 0 8px 0;font-family:Consolas,monospace;font-size:12px;}
             .lp-chart{margin:0 0 14px 0;max-width:760px;}
             .lp-chart svg{display:block;max-width:100%;height:auto;}
+            .lp-image{margin:0 0 14px 0;max-width:760px;}
+            .lp-image img{display:block;max-width:100%;height:auto;}
+            .lp-image figcaption{color:{{muted}};margin:4px 0;}
             .lp-muted{color:{{muted}};}
             </style></head><body><div class="linqcode-results">
             """);
@@ -83,16 +88,15 @@ public static class ResultsHtml
                     break;
 
                 case GridResult grid:
-                    builder.AppendLine(string.Join('\t', grid.Columns.Select(column => column.Header)));
-                    foreach (var row in grid.Rows)
-                    {
-                        builder.AppendLine(string.Join('\t', row.Cells.Select(cell => cell.Text)));
-                    }
-
+                    AppendGridPlainText(builder, grid);
                     break;
 
                 case ChartResult chart:
-                    builder.AppendLine($"[图表] {chart.Spec.Title ?? string.Empty}".Trim());
+                    builder.AppendLine($"[{Loc("Results.Chart", "图表")}] {chart.Spec.Title ?? string.Empty}".Trim());
+                    break;
+
+                case ImageResult image:
+                    builder.AppendLine($"[{Loc("Results.Image", "图片")}] {image.Title}".Trim());
                     break;
             }
 
@@ -100,6 +104,36 @@ public static class ResultsHtml
         }
 
         return builder.ToString();
+    }
+
+    /// <summary>表格的纯文本形态与复制/导出同一套 TSV 转义：单元格里的制表符/换行不能把列拆开。</summary>
+    private static void AppendGridPlainText(StringBuilder builder, GridResult grid)
+    {
+        for (var index = 0; index < grid.Columns.Count; index++)
+        {
+            if (index > 0)
+            {
+                builder.Append('\t');
+            }
+
+            SharedCsv.AppendTsvField(builder, grid.Columns[index].Header);
+        }
+
+        builder.AppendLine();
+        foreach (var row in grid.Rows)
+        {
+            for (var index = 0; index < grid.Columns.Count; index++)
+            {
+                if (index > 0)
+                {
+                    builder.Append('\t');
+                }
+
+                SharedCsv.AppendTsvField(builder, index < row.Cells.Count ? row.Cells[index].Text : string.Empty);
+            }
+
+            builder.AppendLine();
+        }
     }
 
     private static void AppendBlock(StringBuilder builder, DocumentResult result, bool dark)
@@ -158,8 +192,29 @@ public static class ResultsHtml
                     .Append(InlineSvg(chart.Spec, dark))
                     .Append("</div>");
                 break;
+
+            case ImageResult image:
+                AppendImage(builder, image);
+                break;
         }
     }
+
+    private static void AppendImage(StringBuilder builder, ImageResult image)
+    {
+        var title = string.IsNullOrWhiteSpace(image.Title) ? Loc("Results.Image", "图片") : image.Title;
+        var mime = string.IsNullOrWhiteSpace(image.Mime) ? "image/png" : image.Mime;
+        builder.Append("<figure class=\"lp-image\"><img alt=\"")
+            .Append(WebUtility.HtmlEncode(title))
+            .Append("\" src=\"data:")
+            .Append(WebUtility.HtmlEncode(mime))
+            .Append(";base64,")
+            .Append(Convert.ToBase64String(image.Data))
+            .Append("\" /><figcaption>")
+            .Append(WebUtility.HtmlEncode(title))
+            .Append("</figcaption></figure>");
+    }
+
+    private static string Loc(string key, string fallback) => ArcLocalizationHub.Current?[key] ?? fallback;
 
     private static void AppendTitle(StringBuilder builder, string? title)
     {

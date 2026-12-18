@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+
 namespace LinqCode.Arc.Services.Results;
 
 /// <summary>
@@ -56,12 +59,24 @@ internal static class GridLayout
         return widths;
     }
 
+    /// <summary>
+    /// 按 Unicode 标量算列宽：UTF-16 代理对只算一个字符，组合记号/零宽格式字符不占位。
+    /// </summary>
     private static int DisplayWidth(string text)
     {
         var width = 0;
-        foreach (var character in text)
+        foreach (var rune in text.EnumerateRunes())
         {
-            width += character >= 0x2E80 ? 2 : 1;
+            var category = Rune.GetUnicodeCategory(rune);
+            if (category is UnicodeCategory.NonSpacingMark
+                or UnicodeCategory.EnclosingMark
+                or UnicodeCategory.Format
+                or UnicodeCategory.Control)
+            {
+                continue;
+            }
+
+            width += rune.Value >= 0x2E80 ? 2 : 1;
         }
 
         return width;

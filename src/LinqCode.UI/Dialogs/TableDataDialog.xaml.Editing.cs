@@ -151,6 +151,7 @@ public partial class TableDataDialog : Window
                 _connectionString,
                 _tableName,
                 KeyOf(row, DataRowVersion.Original)).ConfigureAwait(true);
+            row.AcceptChanges();
         }
 
         foreach (var row in modified)
@@ -160,6 +161,7 @@ public partial class TableDataDialog : Window
                 _tableName,
                 KeyOf(row, DataRowVersion.Current),
                 ValuesOf(row, schema)).ConfigureAwait(true);
+            AcceptUpdated(row, schema);
         }
 
         foreach (var row in added)
@@ -168,7 +170,29 @@ public partial class TableDataDialog : Window
                 _connectionString,
                 _tableName,
                 ValuesOf(row, schema)).ConfigureAwait(true);
+            // 新行的隐藏定位键由数据库生成；先移出表格，重试时不会重复插入。
+            row.Delete();
+            row.AcceptChanges();
         }
+    }
+
+    /// <summary>
+    /// 更新主键列后，WITHOUT ROWID 表的隐藏定位键要同步成新主键；
+    /// 自增主键和 rowid 表的定位键不是主键列本身，保持原值。
+    /// </summary>
+    private void AcceptUpdated(DataRow row, TableSchemaInfo schema)
+    {
+        var primaryKeys = schema.Columns.Where(column => column.IsPrimaryKey).ToArray();
+        if (primaryKeys.Length == 1 && !primaryKeys[0].IsAutoIncrement)
+        {
+            var pkIndex = Array.IndexOf(schema.Columns.ToArray(), primaryKeys[0]);
+            if (pkIndex >= 0 && Equals(row[_keyColumn, DataRowVersion.Original], row[pkIndex, DataRowVersion.Original]))
+            {
+                row[_keyColumn] = row[pkIndex, DataRowVersion.Current];
+            }
+        }
+
+        row.AcceptChanges();
     }
 
     private object KeyOf(DataRow row, DataRowVersion version)

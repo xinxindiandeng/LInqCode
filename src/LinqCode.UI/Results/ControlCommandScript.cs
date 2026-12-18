@@ -1,5 +1,7 @@
 using System.Text.Json;
 using LinqCode.Abstractions.Results;
+using LinqCode.Localization;
+using LinqCode.UI.Localization;
 
 namespace LinqCode.UI.Results;
 
@@ -58,6 +60,8 @@ internal static class ControlCommandScript
         var codeJson = JsonSerializer.Serialize(command.Code ?? string.Empty);
         var methodJson = JsonSerializer.Serialize(command.Method ?? string.Empty);
         var argsJson = command.Args is { Length: > 0 } args ? "[" + string.Join(", ", args) + "]" : "[]";
+        var notFoundPrefix = JsonSerializer.Serialize(
+            LocalizationHub.Current?["Control.ElementNotFound"] ?? "页面上找不到元素 ");
         var call = BuildCallExpression(command, codeJson, methodJson);
 
         return $$"""
@@ -68,7 +72,7 @@ internal static class ControlCommandScript
               try {
                 const id = {{idJson}};
                 const el = id ? document.getElementById(id) : null;
-                if (id && !el) return { ok: false, error: '页面上找不到元素 ' + id };
+                if (id && !el) return { ok: false, error: {{notFoundPrefix}} + id };
                 const args = {{argsJson}};
                 const r = ({{call}});
                 return { ok: true, value: lpEncode(r) };
@@ -113,7 +117,8 @@ internal static class ControlCommandScript
     {
         if (string.IsNullOrWhiteSpace(raw))
         {
-            return ControlCommandResult.Failed("结果区没有返回任何内容。");
+            return ControlCommandResult.Failed(
+                LocalizationHub.Current?["Control.NoContent"] ?? "结果区没有返回任何内容。");
         }
 
         try
@@ -122,7 +127,7 @@ internal static class ControlCommandScript
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
-                return ControlCommandResult.Failed("结果区返回了非预期的格式：" + raw);
+                return ControlCommandResult.Failed(Format("Control.UnexpectedFormat", "结果区返回了非预期的格式：{0}", raw));
             }
 
             if (!root.TryGetProperty("ok", out var okTag) || okTag.ValueKind != JsonValueKind.True)
@@ -130,7 +135,8 @@ internal static class ControlCommandScript
                 var reason = root.TryGetProperty("error", out var errorTag) && errorTag.ValueKind == JsonValueKind.String
                     ? errorTag.GetString()
                     : raw;
-                return ControlCommandResult.Failed(reason ?? "脚本执行失败。");
+                return ControlCommandResult.Failed(
+                    reason ?? LocalizationHub.Current?["Control.ScriptFailed"] ?? "脚本执行失败。");
             }
 
             if (!root.TryGetProperty("value", out var valueTag))
@@ -148,7 +154,11 @@ internal static class ControlCommandScript
         }
         catch (JsonException)
         {
-            return ControlCommandResult.Failed("结果区返回的内容无法解析：" + raw);
+            return ControlCommandResult.Failed(Format("Control.UnparseableContent", "结果区返回的内容无法解析：{0}", raw));
         }
     }
+
+    private static string Format(string key, string fallback, string arg) =>
+        LocalizationHub.Current?.Format(key, arg)
+            ?? fallback.Replace("{0}", arg, StringComparison.Ordinal);
 }

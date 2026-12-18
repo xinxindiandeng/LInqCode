@@ -95,6 +95,48 @@ public sealed class GridPagerTests
     }
 
     [Fact]
+    public void MixedNumericAndTextColumnSortsWithoutAComparerCycle()
+    {
+        var pager = new GridPager();
+        // 旧比较器里 9<10（数值）、10<1a（字符串）、1a<9（字符串）首尾相接成环：
+        // 排序结果随比较顺序漂移，甚至让 List.Sort 抛「比较器不一致」。
+        // 整列不全为数值时统一按文本比（ordinal 忽略大小写），全序且可预期。
+        pager.Load(ResultDoubles.Grid(["值"], ["9"], ["10"], ["1a"]));
+
+        pager.SortBy(0);
+        Assert.Equal(new[] { "10", "1a", "9" }, Texts(pager));
+
+        pager.SortBy(0);
+        Assert.Equal(new[] { "9", "1a", "10" }, Texts(pager));
+    }
+
+    [Fact]
+    public void NonFiniteNumbersFallBackToTextComparison()
+    {
+        var pager = new GridPager();
+        // NaN/Infinity 能被 double.TryParse 读进去，但不是可比较大小的数值；
+        // 留在数值分支里 NaN 会永远排最前，与文本列混排也破坏全序。
+        pager.Load(ResultDoubles.Grid(["值"], ["NaN"], ["5"], ["2"]));
+
+        pager.SortBy(0);
+
+        Assert.Equal(new[] { "2", "5", "NaN" }, Texts(pager));
+    }
+
+    [Fact]
+    public void EmptyCellsStayFirstInANumericColumn()
+    {
+        var pager = new GridPager();
+        pager.Load(ResultDoubles.Grid(["值"], ["10"], [""], ["2"]));
+
+        pager.SortBy(0);
+        Assert.Equal(new[] { "", "2", "10" }, Texts(pager));
+
+        pager.SortBy(0);
+        Assert.Equal(new[] { "10", "2", "" }, Texts(pager));
+    }
+
+    [Fact]
     public void SortingAnotherColumnStartsAscendingAndGoesBackToFirstPage()
     {
         var pager = new GridPager();

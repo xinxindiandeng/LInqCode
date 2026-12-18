@@ -496,6 +496,42 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void AuditRound14KeysSurviveIntoCompiledResource()
+    {
+        var chinese = Localizer.Create(new CultureInfo("zh-Hans"));
+        var english = Localizer.Create(CultureInfo.GetCultureInfo("en-US"));
+
+        Assert.Equal("Image", english["Results.Image"]);
+        Assert.Equal("图片", chinese["Results.Image"]);
+        Assert.Equal("Run query / continue debugging", english["Help.Shortcut.Run"]);
+        Assert.Equal("运行当前查询 / 调试会话中继续", chinese["Help.Shortcut.Run"]);
+        Assert.Equal("Local variable", english["Completion.Kind.Local"]);
+        Assert.Equal("局部变量", chinese["Completion.Kind.Local"]);
+        Assert.Equal("Server name is required.", english["Dialog.AI.Mcp.Validation.NameRequired"]);
+        Assert.Equal("Read: failed, manifest not found: {0}", english["Update.ReadMissing"]);
+        Assert.Equal("Scripts folder is empty", english["Explorer.ScriptsEmpty"]);
+        Assert.Contains("Image", english["Results.Image.Undecodable"], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AuditRound15KeysSurviveIntoCompiledResource()
+    {
+        var chinese = Localizer.Create(new CultureInfo("zh-Hans"));
+        var english = Localizer.Create(CultureInfo.GetCultureInfo("en-US"));
+
+        Assert.Equal("[External code]", english["Debug.ExternalCode"]);
+        Assert.Equal("[外部代码]", chinese["Debug.ExternalCode"]);
+        Assert.Equal("(Expand to load…)", english["Debug.ExpandToLoad"]);
+        Assert.Equal("Expand failed", english["Schema.ExpandFailed"]);
+        Assert.Contains("not ready", english["Control.NotReady"], StringComparison.Ordinal);
+        Assert.Contains("results directory", english["Results.WebView.SizeLimitDetail"], StringComparison.Ordinal);
+        Assert.Equal("This host does not support script execution.", english["Ai.HostNoScriptRun"]);
+        Assert.Equal("[Output too long, truncated]", english["Results.OutputTruncated"]);
+        Assert.Equal("Syntax", english["Results.Tab.Syntax"]);
+        Assert.Equal("语法", chinese["Results.Tab.Syntax"]);
+    }
+
+    [Fact]
     public void ContentFallbackUsesLocalizedFileWhenPresent()
     {
         var root = Path.Combine(Path.GetTempPath(), "lp-loc-" + Guid.NewGuid().ToString("N"));

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using LinqCode.Abstractions.Collections;
 using LinqCode.Abstractions.Connections;
+using LinqCode.Arc.Localization;
 using LinqCode.Arc.Services.Mvvm;
 using LinqCode.Drivers.EFCore;
 using LinqCode.Drivers.EFCore.Database;
@@ -23,7 +24,10 @@ public sealed partial class ArcConnectionService
 
         if (EfCoreDrivers.Find(connection.DriverId) is not EfCoreDriverBase driver)
         {
-            return new ArcConnectionTestResult(false, $"未安装驱动：{connection.DriverId}");
+            var hub = ArcLocalizationHub.Current;
+            var message = hub?.Format("Schema.DriverNotInstalled", connection.DriverId)
+                ?? $"未安装驱动：{connection.DriverId}";
+            return new ArcConnectionTestResult(false, message);
         }
 
         var probe = connection.Clone();
@@ -42,7 +46,17 @@ public sealed partial class ArcConnectionService
         }
 
         var result = driver.TestConnectionDetailed(probe);
-        return new ArcConnectionTestResult(result.Success, result.Success ? "连接成功。" : result.Error ?? "连接失败。");
+        if (result.Success)
+        {
+            return new ArcConnectionTestResult(true,
+                ArcLocalizationHub.Current?["Dialog.Connection.TestSucceeded"] ?? "连接成功。");
+        }
+
+        var failure = result.Error is null
+            ? ArcLocalizationHub.Current?["Schema.ConnectionFailed"] ?? "连接失败。"
+            : ArcLocalizationHub.Current?.Format("Dialog.Connection.TestFailed", result.Error)
+                ?? $"连接失败：{result.Error}";
+        return new ArcConnectionTestResult(false, failure);
     }
 
     private string UniqueName(string baseName)

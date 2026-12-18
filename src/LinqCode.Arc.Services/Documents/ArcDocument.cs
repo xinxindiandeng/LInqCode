@@ -255,6 +255,15 @@ public sealed partial class ArcDocument : ObservableObject
     /// <summary>取词：键存在用本地化文本，否则回退（与 <see cref="OutputPanelModel"/> 同一套路）。</summary>
     private static string Loc(string key, string fallback) => ArcLocalizationHub.Current?[key] ?? fallback;
 
+    /// <summary>
+    /// 本页签的查询标识。
+    /// </summary>
+    /// <remarks>
+    /// 不能所有页签共用一个常量：控件事件与脚本命令都按查询标识查表（<c>ScriptSessions</c>），
+    /// 多标签同时运行时共用常量会让 A 页签的点击落进 B 页签的调度器。
+    /// </remarks>
+    public string QueryId { get; } = "arc-" + Guid.NewGuid().ToString("N")[..8];
+
     /// <summary>标签名（如 <c>Query2.linq</c> 或打开的文件名）；保存/打开后由文档自己更新。</summary>
     public string Title
     {
