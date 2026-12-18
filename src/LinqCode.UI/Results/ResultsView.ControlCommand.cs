@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
 using LinqCode.Abstractions.Results;
+using LinqCode.Localization;
+using LinqCode.UI.Localization;
 
 namespace LinqCode.UI.Results;
 
@@ -37,7 +39,8 @@ public partial class ResultsView
         // 也不要在别的页签上聚焦一个同名元素（用户会看到「焦点跑到另一页去了」）。
         if (_viewModel is null || !string.Equals(_viewModel.QueryId, queryId, StringComparison.Ordinal))
         {
-            return Task.FromResult(ControlCommandResult.Failed("命令不属于本结果区。"));
+            return Task.FromResult(ControlCommandResult.Failed(
+                LocalizationHub.Current?["Control.NotOwned"] ?? "命令不属于本结果区。"));
         }
 
         // 清空结果区是页签自己的事，不必绕 WebView：那条路要等一整个导航周期。
@@ -61,7 +64,8 @@ public partial class ResultsView
     {
         if (Core is not { } core)
         {
-            return ControlCommandResult.Failed("结果区还没有加载完成（WebView 未初始化）。");
+            return ControlCommandResult.Failed(
+                LocalizationHub.Current?["Control.NotReady"] ?? "结果区还没有加载完成（WebView 未初始化）。");
         }
 
         try
@@ -72,7 +76,9 @@ public partial class ResultsView
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or COMException)
         {
             // 导航中执行脚本、WebView 已释放：都属于「这会儿执行不了」，不是脚本写错了。
-            return ControlCommandResult.Failed("结果区执行脚本失败：" + ex.Message);
+            return ControlCommandResult.Failed(
+                LocalizationHub.Current?.Format("Control.ScriptExecutionFailed", ex.Message)
+                    ?? "结果区执行脚本失败：" + ex.Message);
         }
     }
 }

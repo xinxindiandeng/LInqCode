@@ -22,6 +22,16 @@ internal sealed class FakeInspectionService : IQueryInspectionService
 
     public int InspectCalls { get; private set; }
 
+    public int DumpExpressionCalls { get; private set; }
+
+    public int BuildSyntaxTreeCalls { get; private set; }
+
+    /// <summary>非空时表达式解析抛出它：模拟首次失败、重试成功。</summary>
+    public Exception? DumpExpressionError { get; set; }
+
+    /// <summary>非空时语法树解析抛出它：模拟失败后再次切页必须重试。</summary>
+    public Exception? BuildSyntaxTreeError { get; set; }
+
     public QueryInspection Inspect(string assemblyPath)
     {
         InspectCalls++;
@@ -35,9 +45,27 @@ internal sealed class FakeInspectionService : IQueryInspectionService
 
     public string DumpSyntax(string code) => string.Empty;
 
-    public string DumpExpression(string code) => Expression;
+    public string DumpExpression(string code)
+    {
+        DumpExpressionCalls++;
+        if (DumpExpressionError is not null)
+        {
+            throw DumpExpressionError;
+        }
 
-    public SyntaxTreeSnapshot BuildSyntaxTree(string code) => Snapshot;
+        return Expression;
+    }
+
+    public SyntaxTreeSnapshot BuildSyntaxTree(string code)
+    {
+        BuildSyntaxTreeCalls++;
+        if (BuildSyntaxTreeError is not null)
+        {
+            throw BuildSyntaxTreeError;
+        }
+
+        return Snapshot;
+    }
 
     /// <summary>
     /// 造一棵四行的小树：

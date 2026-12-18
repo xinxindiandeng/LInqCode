@@ -10,7 +10,6 @@ using System.Windows.Media;
 using LinqCode.Abstractions.Results;
 using LinqCode.Core.Charts;
 using LinqCode.Core.Results;
-using LinqCode.Core.Text;
 using LinqCode.UI.Debugging;
 using LinqCode.UI.Localization;
 using LinqCode.UI.Shell;
@@ -22,44 +21,6 @@ namespace LinqCode.UI.Results;
 
 public partial class ResultsView
 {
-    private static string BuildFallbackText(IReadOnlyList<ResultChunk> chunks)
-    {
-        var builder = new StringBuilder();
-        foreach (var chunk in chunks)
-        {
-            // 【为什么 HTML 也要抽文本】WPF 结果区默认把对象图渲染成 HTML（没有 Text 字段），
-            // 只在 WebView2 里才看得见。浏览器进程一崩，降级文本就是空字符串 ——
-            // 用户看到的结果区一片空白，而这恰恰发生在「最需要看到结果」的时候。
-            var line = chunk.Text
-                ?? (chunk.Html is { Length: > 0 } html ? ToPlainText(html) : null)
-                ?? chunk.Error?.Message
-                ?? string.Empty;
-            var remaining = FallbackTextLimit - builder.Length;
-            if (remaining <= 0)
-            {
-                builder.AppendLine("[输出过多，已截断]");
-                break;
-            }
-
-            if (line.Length > remaining)
-            {
-                builder.Append(line.AsSpan(0, remaining)).AppendLine("…");
-                break;
-            }
-
-            builder.AppendLine(line);
-        }
-
-        return builder.ToString();
-    }
-
-    /// <summary>把自产的结果 HTML 压成可读文本（降级展示用，不求版式只求内容）。</summary>
-    /// <remarks>
-    /// 实现在 <see cref="HtmlToText.Convert"/>：终端输出与剪贴板兜底用的是同一份，
-    /// 同一段结果不能因为「在哪看」而长成两种样子。
-    /// </remarks>
-    internal static string ToPlainText(string html) => HtmlToText.Convert(html);
-
     private string BuildHtml(IReadOnlyList<ResultChunk> chunks)
     {
         EnsureNestingCache(chunks);

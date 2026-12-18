@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using LinqCode.Abstractions.Debugging;
+using LinqCode.Arc.Localization;
 using LinqCode.Arc.Services.Mvvm;
 
 namespace LinqCode.Arc.Services.Debugging;
@@ -31,7 +32,7 @@ public sealed class ArcDebugFrame
     /// <summary>位置列：没有源码的宿主帧显示 [外部代码]。</summary>
     public string Location => Line > 0
         ? $"{Path.GetFileName(FilePath)}:{Line}"
-        : string.IsNullOrEmpty(FilePath) ? "[外部代码]" : string.Empty;
+        : string.IsNullOrEmpty(FilePath) ? ArcLocalizationHub.Current?["Debug.ExternalCode"] ?? "[外部代码]" : string.Empty;
 
     public override string ToString() => Line > 0 ? $"{Name}  :{Line}" : Name;
 }
@@ -147,7 +148,8 @@ public sealed class ArcDebugVariableNode : ObservableObject
         {
             // 树控件靠「有子项」才显示展开箭头；真实子项要等展开后再拉，
             // 先放一个占位子项，展开时再换成变量列表。
-            _placeholder = new ArcDebugVariableNode("（展开以加载…）", string.Empty, null, 0, loader);
+            _placeholder = new ArcDebugVariableNode(
+                ArcLocalizationHub.Current?["Debug.ExpandToLoad"] ?? "（展开以加载…）", string.Empty, null, 0, loader);
             Children.Add(_placeholder);
         }
     }

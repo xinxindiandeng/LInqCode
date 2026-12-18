@@ -127,7 +127,7 @@ public partial class ArcDocument
                 _session ??= _sessionFactory.Create(_executionOptions);
                 await _session.StartAsync(cancellation.Token).ConfigureAwait(true);
                 var sqlSummary = await _session
-                    .ExecuteSqlAsync("arc-sql", document.Code, sqlConnection, new ArcResultSink(this), cancellation.Token)
+                    .ExecuteSqlAsync(QueryId, document.Code, sqlConnection, new ArcResultSink(this), cancellation.Token)
                     .ConfigureAwait(true);
                 ApplySummary(sqlSummary);
                 return;
@@ -161,7 +161,7 @@ public partial class ArcDocument
 
             // 检查页签要拿产物路径去反编译：这里记下来，而不是让界面自己去猜缓存目录。
             _compiledAssemblyPath = compiled.Query.AssemblyPath;
-            StatusText = "运行中…";
+            StatusText = Loc("Run.Running", "运行中…");
             // C# 也允许挂连接：脚本里直接 ADO.NET 时，会话会用同一份连接串打开它。
             var queryConnection = _connections is not null && Connection is not null
                 ? await _connections.ResolveAsync(Connection, cancellation.Token).ConfigureAwait(true)
@@ -170,8 +170,11 @@ public partial class ArcDocument
             _session ??= _sessionFactory.Create(_executionOptions);
             await _session.StartAsync(cancellation.Token).ConfigureAwait(true);
 
+            // 反向通道：脚本里的 Focus / Eval 要落到本页签的结果区上（Arc 没有 DOM，见 ArcDocument.Controls.cs）。
+            _session.AttachCommandHost(this);
+
             var summary = await _session
-                .ExecuteAsync("arc-query", compiled.Query, new ArcResultSink(this), cancellation.Token, queryConnection)
+                .ExecuteAsync(QueryId, compiled.Query, new ArcResultSink(this), cancellation.Token, queryConnection)
                 .ConfigureAwait(true);
 
             ApplySummary(summary);

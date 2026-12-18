@@ -90,9 +90,32 @@ public partial class ArcDocument
         foreach (var item in items)
         {
             item.SourceLine = chunk.SourceLine;
+            if (item is ControlResult controls)
+            {
+                WireControls(controls);
+            }
         }
 
         return items;
+    }
+
+    /// <summary>
+    /// 给控件块接上事件通道，并补发 <c>Ready</c>。
+    /// </summary>
+    /// <remarks>
+    /// <c>Ready</c> 是脚本侧 <c>Control.IsReady</c> 的唯一来源。这里在块落到结果区时就发，
+    /// 与 WPF 版「JS 渲染完成时发」在时间上不同，但语义一致：从这一刻起控件可以被操作。
+    /// </remarks>
+    private void WireControls(ControlResult controls)
+    {
+        controls.Send = SendControlEventAsync;
+        foreach (var node in controls.Nodes)
+        {
+            if (node.ControlId.Length > 0)
+            {
+                _ = SendControlEventAsync(new ControlEvent(node.ControlId, ControlEventKind.Ready));
+            }
+        }
     }
 
     private IReadOnlyList<DocumentResult> ToItemsCore(ResultChunk chunk, int nestingLevel) => chunk.Kind switch

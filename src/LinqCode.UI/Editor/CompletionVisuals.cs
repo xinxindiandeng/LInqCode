@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
+using LinqCode.Localization;
+using LinqCode.UI.Localization;
 
 namespace LinqCode.UI.Editor;
 
@@ -51,27 +53,32 @@ internal static class CompletionVisuals
     public static Brush Resolve(string key, Brush? fallback = null) =>
         Application.Current?.TryFindResource(key) as Brush ?? fallback ?? Brushes.Gray;
 
-    /// <summary>说明面板里的分类中文标签；未知分类原样返回。</summary>
-    public static string KindLabel(string kind) => kind switch
+    /// <summary>说明面板里的分类标签；未知分类原样返回。</summary>
+    public static string KindLabel(string kind, ILocalizer? localizer = null)
     {
-        "Class" => "类",
-        "Interface" => "接口",
-        "Struct" => "结构",
-        "Enum" => "枚举",
-        "Delegate" => "委托",
-        "Method" => "方法",
-        "Constructor" => "构造函数",
-        "LocalFunction" => "本地函数",
-        "Property" => "属性",
-        "Field" => "字段",
-        "EnumMember" => "枚举成员",
-        "Event" => "事件",
-        "Local" => "局部变量",
-        "Parameter" => "参数",
-        "TypeParameter" => "类型参数",
-        "Namespace" => "命名空间",
-        "Keyword" => "关键字",
-        "Snippet" => "片段",
-        _ => kind,
-    };
+        var (key, fallback) = kind switch
+        {
+            "Class" => ("Completion.Kind.Class", "类"),
+            "Interface" => ("Completion.Kind.Interface", "接口"),
+            "Struct" => ("Completion.Kind.Struct", "结构"),
+            "Enum" => ("Completion.Kind.Enum", "枚举"),
+            "Delegate" => ("Completion.Kind.Delegate", "委托"),
+            "Method" => ("Completion.Kind.Method", "方法"),
+            "Constructor" => ("Completion.Kind.Constructor", "构造函数"),
+            "LocalFunction" => ("Completion.Kind.LocalFunction", "本地函数"),
+            "Property" => ("Completion.Kind.Property", "属性"),
+            "Field" => ("Completion.Kind.Field", "字段"),
+            "EnumMember" => ("Completion.Kind.EnumMember", "枚举成员"),
+            "Event" => ("Completion.Kind.Event", "事件"),
+            "Local" => ("Completion.Kind.Local", "局部变量"),
+            "Parameter" => ("Completion.Kind.Parameter", "参数"),
+            "TypeParameter" => ("Completion.Kind.TypeParameter", "类型参数"),
+            "Namespace" => ("Completion.Kind.Namespace", "命名空间"),
+            "Keyword" => ("Completion.Kind.Keyword", "关键字"),
+            "Snippet" => ("Completion.Kind.Snippet", "片段"),
+            _ => (string.Empty, kind),
+        };
+
+        return key.Length == 0 ? fallback : (localizer ?? LocalizationHub.Current)?[key] ?? fallback;
+    }
 }

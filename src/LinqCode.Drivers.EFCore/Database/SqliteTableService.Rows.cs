@@ -32,6 +32,8 @@ public sealed partial class SqliteTableService : ITableDataService
 
         select.AppendJoin(", ", schema.Columns.Select(column => QuoteIdentifier(column.Name)));
         select.Append(" FROM ").Append(QuoteIdentifier(schema.Name))
+            .Append(" ORDER BY ")
+            .Append(hasRowId ? "rowid" : QuoteIdentifier(schema.Columns[keyIndex].Name))
             .Append(" LIMIT $count OFFSET $offset");
 
         var rows = new List<TableRowData>();

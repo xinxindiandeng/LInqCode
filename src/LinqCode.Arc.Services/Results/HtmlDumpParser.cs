@@ -59,9 +59,17 @@ internal static partial class HtmlDumpParser
         }
 
         var items = new List<DocumentResult>();
-        if (document.Root is not null)
+        if (document.Root is { } body)
         {
-            Visit(items, document.Root, title, depth: 0);
+            // 控件块由结果区自己画控件（见 HtmlDumpParser.Controls.cs）；其余块仍按文字/表格还原。
+            if (HasControls(body))
+            {
+                AddControls(items, body, title);
+            }
+            else
+            {
+                Visit(items, body, title, depth: 0);
+            }
         }
 
         return items.Count > 0 ? items : [new TextResult(title, string.Empty)];
@@ -188,7 +196,7 @@ internal static partial class HtmlDumpParser
                     // 标题已经由块标题显示了一次，这里跳过，避免同一行字出现两遍。
                     break;
                 case "div" when HasClass(child, "lp-exception"):
-                    items.Add(new ErrorResult(title, Collapse(child.Value)));
+                    items.Add(new ErrorResult(title, ExceptionText(child)));
                     break;
                 case "img":
                     AddImage(items, child, title);
@@ -238,7 +246,9 @@ internal static partial class HtmlDumpParser
     private static bool IsStructural(XElement element) => element.Name.LocalName is
         "table" or "img" or "pre" or "div" or "details" or "summary" or "hr"
         or "p" or "li" or "ul" or "ol" or "blockquote"
-        or "h1" or "h2" or "h3" or "h4" or "h5" or "h6";
+        or "h1" or "h2" or "h3" or "h4" or "h5" or "h6"
+        or "figure" or "figcaption" or "section" or "article" or "header" or "footer"
+        or "main" or "aside" or "nav" or "dl" or "dt" or "dd" or "address";
 
     private static string AnchorText(XElement anchor)
     {

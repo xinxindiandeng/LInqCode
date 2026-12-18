@@ -67,6 +67,7 @@ internal static partial class ShotRunner
             session.CaptureShellPages();
             session.CaptureOutputTabs();
             session.CaptureNesting();
+            session.CaptureControls();
             session.CaptureCharts();
             session.CaptureChartDrillDown();
             session.CaptureChartKinds();

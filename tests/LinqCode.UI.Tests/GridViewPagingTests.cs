@@ -29,4 +29,22 @@ public sealed class GridViewPagingTests
             LocalizationHub.Current = previous;
         }
     }
+
+    [Fact]
+    public void CsvExportFilterFollowsTheCurrentLanguage()
+    {
+        var previous = LocalizationHub.Current;
+        try
+        {
+            LocalizationHub.Current = Localizer.Create(CultureInfo.GetCultureInfo("en-US"));
+            Assert.Equal("CSV file (*.csv)|*.csv|All files (*.*)|*.*", GridView.BuildCsvFilter());
+
+            LocalizationHub.Current = Localizer.Create(CultureInfo.GetCultureInfo("zh-Hans"));
+            Assert.Equal("CSV 文件 (*.csv)|*.csv|所有文件 (*.*)|*.*", GridView.BuildCsvFilter());
+        }
+        finally
+        {
+            LocalizationHub.Current = previous;
+        }
+    }
 }

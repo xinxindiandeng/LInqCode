@@ -1,4 +1,6 @@
 using LinqCode.Abstractions.Ai;
+using LinqCode.Localization;
+using LinqCode.UI.Localization;
 
 namespace LinqCode.UI.Dialogs;
 
@@ -70,31 +72,33 @@ public sealed class AiMcpServerDraft
     }
 
     /// <summary>表单级校验：只拦「明显没填完」，地址安全策略仍由 MCP 配置层负责。</summary>
-    public string? Validate()
+    public string? Validate(ILocalizer? localizer = null)
     {
+        var loc = localizer ?? LocalizationHub.Current;
         var name = Name.Trim();
         if (name.Length == 0)
         {
-            return "请填写服务器名称。";
+            return loc?["Dialog.AI.Mcp.Validation.NameRequired"] ?? "请填写服务器名称。";
         }
 
         // 先严格校验传输方式：只把「不是 http 就当 stdio」会放过 "pipe" 这种拼错的值。
         var transport = Transport.Trim().ToLowerInvariant();
         if (transport is not (AiMcpTransport.Stdio or AiMcpTransport.Http))
         {
-            return "不支持的传输方式：" + Transport;
+            return loc?.Format("Dialog.AI.Mcp.Validation.UnsupportedTransport", Transport)
+                ?? "不支持的传输方式：" + Transport;
         }
 
         if (IsStdio)
         {
             if (Command.Trim().Length == 0)
             {
-                return "stdio 服务器必须填写启动命令。";
+                return loc?["Dialog.AI.Mcp.Validation.CommandRequired"] ?? "stdio 服务器必须填写启动命令。";
             }
 
             if (Command.IndexOfAny(['\0', '\r', '\n']) >= 0)
             {
-                return "启动命令不能包含换行。";
+                return loc?["Dialog.AI.Mcp.Validation.CommandNoNewline"] ?? "启动命令不能包含换行。";
             }
         }
         else
@@ -102,20 +106,21 @@ public sealed class AiMcpServerDraft
             var endpoint = Endpoint.Trim();
             if (endpoint.Length == 0)
             {
-                return "HTTP 服务器必须填写端点地址。";
+                return loc?["Dialog.AI.Mcp.Validation.EndpointRequired"] ?? "HTTP 服务器必须填写端点地址。";
             }
 
             if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) ||
                 (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
             {
-                return "端点必须是 http 或 https 绝对地址。";
+                return loc?["Dialog.AI.Mcp.Validation.EndpointInvalid"] ?? "端点必须是 http 或 https 绝对地址。";
             }
         }
 
         var id = Id.Trim();
         if (id.Length > 0 && !IsValidId(id))
         {
-            return "服务器 ID 只能包含字母、数字、短横线和下划线，且不超过 32 个字符。";
+            return loc?["Dialog.AI.Mcp.Validation.InvalidId"]
+                ?? "服务器 ID 只能包含字母、数字、短横线和下划线，且不超过 32 个字符。";
         }
 
         return null;

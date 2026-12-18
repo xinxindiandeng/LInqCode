@@ -1,10 +1,15 @@
 using System.Globalization;
+using LinqCode.Abstractions.Connections;
+using LinqCode.Abstractions.Debugging;
 using LinqCode.Abstractions.Execution;
+using LinqCode.Arc.Dialogs;
 using LinqCode.Arc.Localization;
+using LinqCode.Arc.Services.Connections;
 using LinqCode.Arc.Services.Debugging;
 using LinqCode.Arc.Services.Documents;
 using LinqCode.Arc.Services.Output;
 using LinqCode.Arc.Services.Results;
+using LinqCode.Arc.Services.Updates;
 using LinqCode.Localization;
 using Xunit;
 
@@ -70,6 +75,66 @@ public sealed class LocalizedUiTextTests
 
         var debug = new ArcDebugController(null, _ => { });
         Assert.Equal("Not debugging", debug.StateText);
+    }
+
+    [Fact]
+    public void ShortcutsHelpUsesEnglishResources()
+    {
+        var english = Localizer.Create(CultureInfo.GetCultureInfo("en-US"));
+        var shortcuts = ShortcutsDialog.BuildShortcuts(english);
+
+        Assert.Contains(shortcuts, item => item.Keys == "F5" && item.Description == "Run query / continue debugging");
+        Assert.Contains(shortcuts, item => item.Keys == "Ctrl+Shift+P" && item.Description == "Command palette");
+        Assert.All(shortcuts, item => Assert.DoesNotContain(
+            item.Description,
+            character => character >= '\u4e00' && character <= '\u9fff'));
+    }
+
+    [Fact]
+    public async Task UpdateCheckStepsUseActiveCultureResources()
+    {
+        using var _ = HubFor("en-US");
+
+        var missing = Path.Combine(Path.GetTempPath(), "missing-manifest-" + Guid.NewGuid().ToString("N") + ".json");
+        var report = await ArcUpdateService.CheckAsync(missing, null, null, "0.1.3", "stable");
+
+        Assert.False(report.IsValid);
+        Assert.Equal("Read: failed, manifest not found: " + missing, Assert.Single(report.Steps));
+    }
+
+    [Fact]
+    public void ParsedFallbackLabelsUseEnglishResources()
+    {
+        using var _ = HubFor("en-US");
+
+        var table = Assert.IsType<GridResult>(Assert.Single(
+            HtmlDumpParser.Parse("<div class=\"lp-dump\"><table><tr><td>1</td></tr></table></div>", "Dump")));
+        Assert.Equal("Column 1", Assert.Single(table.Columns).Header);
+
+        var image = Assert.IsType<TextResult>(Assert.Single(
+            HtmlDumpParser.Parse("<div class=\"lp-image\"><img src=\"data:image/png;base64,@@@\" alt=\"x\" /></div>", "Dump")));
+        Assert.Equal("[Image data could not be decoded]", image.Text);
+    }
+
+    [Fact]
+    public void DebugPlaceholdersAndSchemaErrorUseEnglishResources()
+    {
+        using var _ = HubFor("en-US");
+
+        var frame = new ArcDebugFrame(new DebugStackFrame(1, "Main", null, 0, 0), 0);
+        Assert.Equal("[External code]", frame.Location);
+
+        var node = new ArcDebugVariableNode(
+            "obj", "{...}", "object", 3, _ => Task.FromResult<IReadOnlyList<DebugVariable>>([]));
+        Assert.Equal("(Expand to load…)", Assert.Single(node.Children).Name);
+
+        var connection = new ArcConnection(new ConnectionInfo
+        {
+            Name = "demo",
+            DriverId = "sqlite",
+            ConnectionString = "Data Source=:memory:",
+        });
+        Assert.Equal("Expand failed", ArcSchemaNode.Error("boom", connection).Detail);
     }
 
     private static IDisposable HubFor(string culture)

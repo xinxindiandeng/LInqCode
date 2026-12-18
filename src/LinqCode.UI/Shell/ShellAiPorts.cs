@@ -5,6 +5,8 @@ using LinqCode.Abstractions.Connections;
 using LinqCode.Abstractions.Semantic;
 using LinqCode.Abstractions.Schema;
 using LinqCode.Abstractions.Storage;
+using LinqCode.Localization;
+using LinqCode.UI.Localization;
 using LinqCode.UI.Schema;
 
 namespace LinqCode.UI.Shell;
@@ -40,8 +42,10 @@ public sealed class ShellScriptWorkspace : IScriptWorkspace
     {
         ArgumentNullException.ThrowIfNull(text);
         cancellationToken.ThrowIfCancellationRequested();
-        var tab = TabProvider?.Invoke() ?? throw new InvalidOperationException("没有打开的脚本");
-        var apply = ApplyText ?? throw new InvalidOperationException("脚本工作区未初始化");
+        var tab = TabProvider?.Invoke()
+            ?? throw new InvalidOperationException(LocalizationHub.Current?["Ai.NoScript"] ?? "没有打开的脚本");
+        var apply = ApplyText
+            ?? throw new InvalidOperationException(LocalizationHub.Current?["Ai.WorkspaceNotInitialized"] ?? "脚本工作区未初始化");
         var dispatcher = Application.Current?.Dispatcher;
         if (dispatcher is not null && !dispatcher.CheckAccess())
         {
@@ -63,7 +67,9 @@ public sealed class ShellScriptRunner : IAiScriptRunner
         var handler = Handler;
         if (handler is null)
         {
-            return new AiScriptRunResult(false, "当前宿主不支持脚本执行。");
+            return new AiScriptRunResult(
+                false,
+                LocalizationHub.Current?["Ai.HostNoScriptRun"] ?? "当前宿主不支持脚本执行。");
         }
 
         var dispatcher = Application.Current?.Dispatcher;

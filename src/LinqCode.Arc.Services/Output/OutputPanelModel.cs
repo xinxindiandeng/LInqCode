@@ -48,11 +48,17 @@ public sealed partial class OutputPanelModel : ObservableObject
     private string _sqlHint = string.Empty;
     private string _gridStatusText = string.Empty;
 
-    /// <summary>表达式树/语法树已经算过的源码：代码没变就不重算（Roslyn 解析不便宜）。</summary>
+    /// <summary>表达式树已经算过的源码：代码与模式都没变就不重算（Roslyn 解析不便宜）。</summary>
     private string? _computedForCode;
 
     /// <summary>上次计算时是不是表达式模式：同一段代码切换语言后必须重算，否则会留下上一种模式的旧树。</summary>
     private bool _computedAsExpression;
+
+    /// <summary>语法树已经算过的源码：反复切页签不重复解析；失败/取消不写，下次可重试。</summary>
+    private string? _syntaxComputedForCode;
+
+    /// <summary>语法树解析版本号：并发/过期结果比对它，旧快照不覆盖新代码的树。</summary>
+    private int _syntaxLoadVersion;
 
     public OutputPanelModel(ArcDocument document, IQueryInspectionService? inspection = null)
     {

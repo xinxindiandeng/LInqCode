@@ -105,7 +105,7 @@ public partial class ResultsView
         ResultSetPicker.ItemsSource = items;
         ResultSetPicker.DisplayMemberPath = nameof(ResultSetItem.Title);
         ResultSetPicker.SelectedIndex = selected >= 0 && selected < items.Length ? selected : 0;
-        if (items.Length <= 1)
+        if (items.Length == 1)
         {
             GridResults.HasMore = items[0].HasMore;
             GridResults.Source = items[0].Rows;

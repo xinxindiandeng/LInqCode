@@ -128,18 +128,23 @@ public partial class TableDataWindow : Window
             {
                 await _service.DeleteRowAsync(_connectionString, _tableName, RequireKey(row))
                     .ConfigureAwait(true);
+                _deleted.Remove(row);
             }
 
             foreach (var row in modified)
             {
-                await _service.UpdateRowAsync(_connectionString, _tableName, RequireKey(row), row.Snapshot())
+                var key = RequireKey(row);
+                await _service.UpdateRowAsync(_connectionString, _tableName, key, row.Snapshot())
                     .ConfigureAwait(true);
+                row.AcceptChanges(UpdatedKey(row, key));
             }
 
             foreach (var row in added)
             {
                 await _service.InsertRowAsync(_connectionString, _tableName, row.Snapshot())
                     .ConfigureAwait(true);
+                // 新增行的定位键由数据库生成，界面上拿不到；先移出列表，全部成功后统一重载。
+                _rows.Remove(row);
             }
 
             _busy = false;
@@ -161,4 +166,33 @@ public partial class TableDataWindow : Window
 
     private object RequireKey(TableRowModel row) =>
         row.Key ?? throw new InvalidOperationException(L["Dialog.TableData.KeyRequired"]);
+
+    /// <summary>
+    /// 更新主键列后，WITHOUT ROWID 表的定位键就是主键值，要跟着换成新值；
+    /// rowid 表的键仍是 rowid，自增整数主键也保持 rowid，避免把定位键改成非 rowid 值。
+    /// </summary>
+    private object? UpdatedKey(TableRowModel row, object oldKey)
+    {
+        if (_schema is null)
+        {
+            return null;
+        }
+
+        var primaryKeys = _schema.Columns.Where(column => column.IsPrimaryKey).ToArray();
+        if (primaryKeys.Length != 1)
+        {
+            return null;
+        }
+
+        var pkIndex = Array.IndexOf(_schema.Columns.ToArray(), primaryKeys[0]);
+        if (primaryKeys[0].IsAutoIncrement ||
+            pkIndex < 0 ||
+            pkIndex >= row.Count ||
+            !Equals(oldKey, row.OriginalAt(pkIndex)))
+        {
+            return null;
+        }
+
+        return row[pkIndex];
+    }
 }

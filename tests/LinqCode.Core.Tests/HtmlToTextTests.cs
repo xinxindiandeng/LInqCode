@@ -74,6 +74,16 @@ public sealed class HtmlToTextTests
     }
 
     [Fact]
+    public void ImageTagsFallBackToAltText()
+    {
+        var text = HtmlToText.Convert(
+            "<div class=\"lp-image\"><img alt=\"快照 &lt;1&gt;\" src=\"data:image/png;base64,AAAA\" /></div>"
+            + "<div>后文<img src=\"data:image/png;base64,BBBB\" /></div>");
+
+        Assert.Equal(new[] { "快照 <1>", "后文" }, text.Split('\n'));
+    }
+
+    [Fact]
     public void PlainTextPassesThrough()
     {
         Assert.Equal("hello from wpf", HtmlToText.Convert("hello from wpf"));

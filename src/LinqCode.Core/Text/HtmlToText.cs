@@ -36,18 +36,30 @@ public static partial class HtmlToText
         var text = ScriptStyleRegex().Replace(html, string.Empty);
         text = CommentRegex().Replace(text, string.Empty);
 
-        // 2. 单元格之间用制表符分隔，让表格在终端里至少保持「一行一记录」。
+        // 2. 图片没有像素可看，只保留 alt 文本：整段删掉会让含图结果在终端/降级面板里凭空消失。
+        text = ImageTagRegex().Replace(text, match =>
+        {
+            var alt = AltRegex().Match(match.Value);
+            if (!alt.Success)
+            {
+                return string.Empty;
+            }
+
+            return alt.Groups[1].Success ? alt.Groups[1].Value : alt.Groups[2].Value;
+        });
+
+        // 3. 单元格之间用制表符分隔，让表格在终端里至少保持「一行一记录」。
         text = CellEndRegex().Replace(text, "\t");
 
-        // 3. 换行点：显式 br 与块级元素的结束标签。
+        // 4. 换行点：显式 br 与块级元素的结束标签。
         text = LineBreakRegex().Replace(text, "\n");
 
-        // 4. 其余标签直接删掉，不补空格：浏览器里行内标签本就不占字符，
+        // 5. 其余标签直接删掉，不补空格：浏览器里行内标签本就不占字符，
         //    <strong>粗体</strong>文本 必须是「粗体文本」而不是「粗体 文本」；
-        //    词与词之间的空白由源码里的空格保留，块级换行由第 3 步负责。
+        //    词与词之间的空白由源码里的空格保留，块级换行由第 4 步负责。
         text = TagRegex().Replace(text, string.Empty);
 
-        // 5. 实体解码放在去标签之后：<script> 里若含 "&lt;" 已经被丢掉，不会二次解码。
+        // 6. 实体解码放在去标签之后：<script> 里若含 "&lt;" 已经被丢掉，不会二次解码。
         text = WebUtility.HtmlDecode(text);
 
         return Normalize(text);
@@ -85,6 +97,12 @@ public static partial class HtmlToText
 
     [GeneratedRegex(@"<!--.*?-->", RegexOptions.Singleline)]
     private static partial Regex CommentRegex();
+
+    [GeneratedRegex(@"<img\b[^>]*>", RegexOptions.IgnoreCase)]
+    private static partial Regex ImageTagRegex();
+
+    [GeneratedRegex(@"\balt\s*=\s*(?:""([^""]*)""|'([^']*)')", RegexOptions.IgnoreCase)]
+    private static partial Regex AltRegex();
 
     [GeneratedRegex(@"</(td|th)\s*>", RegexOptions.IgnoreCase)]
     private static partial Regex CellEndRegex();

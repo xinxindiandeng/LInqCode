@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text;
 using System.Xml.Linq;
+using LinqCode.Arc.Localization;
 using LinqCode.Core.Results;
 
 namespace LinqCode.Arc.Services.Results;
@@ -68,10 +70,14 @@ internal static partial class HtmlDumpParser
         }
     }
 
-    private static string[] EnumerateColumns(XElement first) =>
-        Enumerable.Range(0, Math.Max(1, first.Elements().Count()))
-                  .Select(index => $"列{index + 1}")
-                  .ToArray();
+    private static string[] EnumerateColumns(XElement first)
+    {
+        var hub = ArcLocalizationHub.Current;
+        return Enumerable.Range(0, Math.Max(1, first.Elements().Count()))
+                         .Select(index => hub?.Format("Results.Table.Column", (index + 1).ToString(CultureInfo.InvariantCulture))
+                             ?? $"列{index + 1}")
+                         .ToArray();
+    }
 
     /// <summary>
     /// 内嵌 data URI 的图片 → 原生图片块；其它 <c>src</c>（外链 / 相对路径）只留 alt 文字。
@@ -116,7 +122,7 @@ internal static partial class HtmlDumpParser
         catch (FormatException)
         {
             // 坏 base64 只坏这一块：给一句提示，别让后续块一起消失。
-            AddText(items, title, "[图片数据无法解码]");
+            AddText(items, title, ArcLocalizationHub.Current?["Results.Image.Undecodable"] ?? "[图片数据无法解码]");
         }
     }
 
@@ -128,6 +134,49 @@ internal static partial class HtmlDumpParser
         }
 
         items.Add(new TextResult(title, text));
+    }
+
+    /// <summary>异常块按块分行：<c>pre</c> 里的堆栈保留换行与缩进，其余成员各占一行。</summary>
+    private static string ExceptionText(XElement exception)
+    {
+        var lines = new List<string>();
+        foreach (var node in exception.Nodes())
+        {
+            if (node is XText text)
+            {
+                var line = Collapse(text.Value);
+                if (line.Length > 0)
+                {
+                    lines.Add(line);
+                }
+
+                continue;
+            }
+
+            if (node is not XElement child)
+            {
+                continue;
+            }
+
+            if (child.Name.LocalName == "pre")
+            {
+                var stack = PreformattedText(child).Replace("\r\n", "\n", StringComparison.Ordinal).Trim('\n', '\r');
+                if (stack.Length > 0)
+                {
+                    lines.Add(stack);
+                }
+
+                continue;
+            }
+
+            var collapsed = Collapse(child.Value);
+            if (collapsed.Length > 0)
+            {
+                lines.Add(collapsed);
+            }
+        }
+
+        return string.Join('\n', lines);
     }
 
     /// <summary>等宽内容：<c>br</c> 还原成换行；只去掉首尾空行，中间的缩进与换行都是信息，不能压。</summary>

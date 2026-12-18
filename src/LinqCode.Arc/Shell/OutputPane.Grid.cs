@@ -75,6 +75,7 @@ public partial class OutputPane
             ResultsGrid.Columns.Add(new DataGridTemplateColumn
             {
                 Header = grid.Columns[index].Header,
+                Tag = grid.Columns[index].Header,
                 Width = width,
                 MinWidth = 56,
                 MaxWidth = 520,
@@ -105,13 +106,34 @@ public partial class OutputPane
             return;
         }
 
-        _output.Pager.SortBy(e.Column.DisplayIndex);
+        // 列可拖动重排，DisplayIndex 是视觉位置而不是源列序号；必须回查源列再排序。
+        var sourceIndex = ResultsGrid.Columns.IndexOf(e.Column);
+        if (sourceIndex < 0)
+        {
+            return;
+        }
+
+        _output.Pager.SortBy(sourceIndex);
         ResultsGrid.ItemsSource = _output.Pager.PageRows;
+
+        // 接管了默认排序，列头箭头也得自己维护：否则旧列的箭头留着、新列没有方向提示。
+        // Avalonia 12 的列没有公开的 SortDirection，箭头画在表头文字上，原始标题存在 Tag 里。
+        var title = e.Column.Tag as string ?? e.Column.Header?.ToString() ?? string.Empty;
+        var arrow = _output.Pager.SortDescending ? " ▼" : " ▲";
+        foreach (var column in ResultsGrid.Columns)
+        {
+            if (column.Tag is string baseTitle)
+            {
+                column.Header = baseTitle;
+            }
+        }
+
+        e.Column.Header = title + arrow;
 
         var direction = Loc?[_output.Pager.SortDescending ? "Grid.SortDescending" : "Grid.SortAscending"]
             ?? (_output.Pager.SortDescending ? "降序" : "升序");
-        _output.GridStatusText = Loc?.Format("Grid.SortedBy", e.Column.Header, direction)
-            ?? $"按「{e.Column.Header}」{direction}排序（当前页）";
+        _output.GridStatusText = Loc?.Format("Grid.SortedBy", title, direction)
+            ?? $"按「{title}」{direction}排序（当前页）";
     }
 
     private void OnGridKeyDown(object? sender, KeyEventArgs e)

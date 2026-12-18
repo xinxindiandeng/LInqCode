@@ -8,7 +8,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using LinqCode.Abstractions.Results;
+using LinqCode.Localization;
 using LinqCode.UI.Debugging;
+using LinqCode.UI.Localization;
 using LinqCode.UI.Shell;
 using LinqCode.UI.Themes;
 using Microsoft.Web.WebView2.Core;
@@ -106,9 +108,11 @@ public partial class ResultsView
     private static string BuildSizeLimitPage(string? detail = null)
     {
         var theme = ThemeManager.IsDark ? "dark" : "light";
+        var loc = LocalizationHub.Current;
         var message = string.IsNullOrEmpty(detail)
-            ? "输出超过 WebView 单页上限，已停止渲染。请减少 Dump 内容后重试。"
-            : "输出超过 WebView 单页上限，且无法写入结果目录：" + detail;
+            ? loc?["Results.WebView.SizeLimit"] ?? "输出超过 WebView 单页上限，已停止渲染。请减少 Dump 内容后重试。"
+            : loc?.Format("Results.WebView.SizeLimitDetail", detail)
+                ?? "输出超过 WebView 单页上限，且无法写入结果目录：" + detail;
         return $$"""
             <!DOCTYPE html><html data-theme="{{theme}}"><head><meta charset="utf-8" />
             <style>body{margin:0;padding:24px;font:13px "Segoe UI","Microsoft YaHei UI",sans-serif;

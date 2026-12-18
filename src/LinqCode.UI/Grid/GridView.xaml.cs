@@ -30,10 +30,11 @@ public partial class GridView : UserControl
         nameof(HasMore),
         typeof(bool),
         typeof(GridView),
-        new PropertyMetadata(false, OnSourceChanged));
+        new PropertyMetadata(false, OnHasMoreChanged));
 
     private readonly Dictionary<(Type Type, string Name), PropertyInfo> _propertyCache = [];
     private IReadOnlyList<object?> _pageItems = [];
+    private IEnumerable? _dataSourceSource;
     private int _loadVersion;
     private int _pageOffset;
     private int? _totalCount;

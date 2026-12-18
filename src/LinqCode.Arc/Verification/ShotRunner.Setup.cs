@@ -124,6 +124,11 @@ internal static partial class ShotRunner
             _nested.RunAsync().GetAwaiter().GetResult();
             _note($"query 11 done: {_nested.Results.Count} items, {_nested.StatusText}, gridOnly={_nested.Output.IsGridOnly}");
 
+            // 控件块标签：Arc 没有 WebView，控件靠原生模板还原；这一发的结果就是那条证据。
+            _controls = _documents.NewDocument(ControlsCode);
+            _controls.RunAsync().GetAwaiter().GetResult();
+            _note($"query 12 done: {_controls.Results.Count} items, {_controls.StatusText}");
+
             _documents.NewDocument();
             _documents.Select(_first);
 

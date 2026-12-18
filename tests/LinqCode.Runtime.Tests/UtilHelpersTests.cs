@@ -187,6 +187,27 @@ public sealed class UtilHelpersTests
 
         Assert.Contains("data:image/png;base64,", chunk.Html, StringComparison.Ordinal);
         Assert.Contains(Convert.ToBase64String(pngSignature), chunk.Html, StringComparison.Ordinal);
+        Assert.Equal("[图片]", chunk.Text);
+    }
+
+    [Fact]
+    public void ImageKeepsPlainTextWhenPlainTextGenerationIsOff()
+    {
+        var chunks = new List<ResultChunk>();
+        var options = FormatOptions.Default with { EmitPlainText = false };
+        var writer = new ResultsWriter("query-image", chunks.Add, options);
+        var previous = ResultsWriter.Current;
+        ResultsWriter.Current = writer;
+        try
+        {
+            Util.Image([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        }
+        finally
+        {
+            ResultsWriter.Current = previous;
+        }
+
+        Assert.Equal("[图片]", Assert.Single(chunks).Text);
     }
 
     [Fact]

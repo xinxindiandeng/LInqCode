@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using LinqCode.Abstractions.Collections;
 using LinqCode.Abstractions.Connections;
+using LinqCode.Arc.Localization;
 using LinqCode.Arc.Services.Mvvm;
 using LinqCode.Drivers.EFCore;
 using LinqCode.Drivers.EFCore.Database;
@@ -28,7 +29,9 @@ public sealed partial class ArcConnectionService
         var fullPath = Path.GetFullPath(path);
         if (!File.Exists(fullPath))
         {
-            throw new FileNotFoundException($"数据库文件不存在：{fullPath}", fullPath);
+            var message = ArcLocalizationHub.Current?.Format("Schema.MissingFile", fullPath)
+                ?? $"数据库文件不存在：{fullPath}";
+            throw new FileNotFoundException(message, fullPath);
         }
 
         return await RegisterDatabaseAsync(fullPath, cancellationToken).ConfigureAwait(true);

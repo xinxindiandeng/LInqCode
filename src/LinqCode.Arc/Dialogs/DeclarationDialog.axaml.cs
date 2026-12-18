@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using LinqCode.Abstractions.Semantic;
+using LinqCode.Arc.Localization;
 
 namespace LinqCode.Arc.Dialogs;
 
@@ -21,11 +22,13 @@ public partial class DeclarationDialog : Window
 
         TitleText.Text = result.Title;
         OriginText.Text = result.AssemblyName is { Length: > 0 } assembly
-            ? $"程序集 {assembly}"
+            ? ArcLocalizationHub.Current?.Format("Declaration.Meta.Assembly", assembly)
+                ?? $"来自程序集 {assembly}"
             : string.Empty;
         // 截断时给一句提示，免得用户以为骨架本来就不完整。
+        var trimmed = ArcLocalizationHub.Current?["Declaration.Meta.Trimmed"] ?? "成员过多，已省略部分";
         DeclarationBox.Text = result.IsTrimmed
-            ? result.Declaration + Environment.NewLine + "// ……（成员过多，已截断）"
+            ? result.Declaration + Environment.NewLine + $"// …（{trimmed}）"
             : result.Declaration;
         DocumentationText.Text = result.Documentation ?? string.Empty;
         DocumentationText.IsVisible = !string.IsNullOrWhiteSpace(result.Documentation);

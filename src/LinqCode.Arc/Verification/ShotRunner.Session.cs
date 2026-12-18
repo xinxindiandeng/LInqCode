@@ -55,6 +55,7 @@ internal static partial class ShotRunner
         private ArcDocument _dualAxis = null!;
         private ArcDocument _scroller = null!;
         private ArcDocument _nested = null!;
+        private ArcDocument _controls = null!;
 
         public ShotSession(string directory, Action<string> note)
         {

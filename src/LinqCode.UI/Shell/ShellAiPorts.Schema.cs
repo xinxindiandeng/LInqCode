@@ -5,6 +5,8 @@ using LinqCode.Abstractions.Connections;
 using LinqCode.Abstractions.Semantic;
 using LinqCode.Abstractions.Schema;
 using LinqCode.Abstractions.Storage;
+using LinqCode.Localization;
+using LinqCode.UI.Localization;
 using LinqCode.UI.Schema;
 
 namespace LinqCode.UI.Shell;
@@ -40,7 +42,7 @@ public sealed class ShellAiSchemaAccessor : IAiSchemaAccessor, IDisposable
         var connection = ConnectionProvider?.Invoke();
         if (connection is null)
         {
-            return "当前没有选择连接。";
+            return LocalizationHub.Current?["Ai.NoConnection"] ?? "当前没有选择连接。";
         }
 
         await _gate.WaitAsync(cancellationToken);
@@ -55,7 +57,8 @@ public sealed class ShellAiSchemaAccessor : IAiSchemaAccessor, IDisposable
                     node.Name.Contains(table, StringComparison.OrdinalIgnoreCase));
                 if (target is null)
                 {
-                    return $"未找到表或视图：{table}";
+                    return LocalizationHub.Current?.Format("Ai.TableNotFound", connection.Name, table)
+                        ?? $"连接 {connection.Name} 中未找到表或视图：{table}";
                 }
 
                 var children = await _loader.LoadChildrenAsync(connection, target, cancellationToken);

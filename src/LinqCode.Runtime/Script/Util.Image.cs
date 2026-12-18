@@ -100,7 +100,10 @@ public static partial class Util
             .Append(";base64,")
             .Append(Convert.ToBase64String(imageData))
             .Append("\" /></div>");
-        ResultsWriter.Current?.WriteHtml(html.ToString(), sourceLine: sourceLine > 0 ? sourceLine : null);
+        ResultsWriter.Current?.WriteHtml(
+            html.ToString(),
+            sourceLine: sourceLine > 0 ? sourceLine : null,
+            plainText: "[图片]");
     }
 
     /// <summary>按文件头判断图片类型：宁可拒绝，也不要让浏览器对着乱码画一个裂图。</summary>
