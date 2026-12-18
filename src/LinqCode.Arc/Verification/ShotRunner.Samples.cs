@@ -24,8 +24,10 @@ internal static partial class ShotRunner
         sel.SelectionChanged += (_, _) => ("选中：" + sel.SelectedIndex).Dump();
         var rng = new RangeControl(0, 10);
         var color = new Hyperlink("文档", "https://example.com");
+        var multi = new SelectBox(SelectBoxKind.MultiSelectListBox, new[] { "红", "绿", "蓝" });
+        multi.SelectedIndexes = new[] { 0, 2 };
 
-        new Div(new Control[] { txt, btn, chk, sel, rng, color }).Dump("交互控件");
+        new Div(new Control[] { txt, btn, chk, sel, rng, color, multi }).Dump("交互控件");
 
         Util.StopRunning();
         """;

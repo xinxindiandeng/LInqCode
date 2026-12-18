@@ -23,6 +23,9 @@ namespace LinqCode.Arc.Shell;
 /// </remarks>
 public partial class OutputPane
 {
+    /// <summary>正在把脚本给的初值写进多选列表：这期间的 SelectionChanged 不算用户操作。</summary>
+    private bool _syncingMultiSelection;
+
     private static Task SendAsync(ControlNode node, ControlsNs.ControlEvent controlEvent) =>
         node.Owner is { } owner ? owner.SendAsync(controlEvent) : Task.CompletedTask;
 
@@ -123,9 +126,53 @@ public partial class OutputPane
             new ControlsNs.ControlEvent(node.ControlId, ControlsNs.ControlEventKind.Selection, SelectedIndexes: [index]));
     }
 
+    private void OnControlMultiSelectLoaded(object? sender, RoutedEventArgs e)
+    {
+        // 多选列表的初值只能在这里补：ListBox 没有可写的 SelectedIndexes 绑定。
+        if (sender is not ListBox { Selection: { } selection } list || list.DataContext is not MultiSelectNode node)
+        {
+            return;
+        }
+
+        // 逐个 Select 会各发一次 SelectionChanged（[0] 之后才是 [0,2]），那几条都是回填噪声，
+        // 不是用户操作，用闸门整段挡掉。
+        _syncingMultiSelection = true;
+        try
+        {
+            foreach (var index in node.SelectedIndexes)
+            {
+                if (index >= 0 && index < node.Options.Count)
+                {
+                    selection.Select(index);
+                }
+            }
+        }
+        finally
+        {
+            _syncingMultiSelection = false;
+        }
+    }
+
+    private async void OnControlGotFocus(object? sender, FocusChangedEventArgs e) =>
+        await SendFocusAsync(e.Source, ControlsNs.ControlEventKind.Focus);
+
+    private async void OnControlLostFocus(object? sender, RoutedEventArgs e) =>
+        await SendFocusAsync(e.Source, ControlsNs.ControlEventKind.Blur);
+
+    private static Task SendFocusAsync(object? source, ControlsNs.ControlEventKind kind)
+    {
+        // 冒泡上来的是控件内部的可视元素（文本框里的 presenter），DataContext 仍是那个节点。
+        if (source is Control { DataContext: ControlNode node } && node.ControlId.Length > 0)
+        {
+            return SendAsync(node, new ControlsNs.ControlEvent(node.ControlId, kind));
+        }
+
+        return Task.CompletedTask;
+    }
+
     private async void OnControlMultiSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is not ListBox list || list.DataContext is not MultiSelectNode node)
+        if (_syncingMultiSelection || sender is not ListBox list || list.DataContext is not MultiSelectNode node)
         {
             return;
         }
