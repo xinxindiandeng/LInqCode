@@ -71,6 +71,21 @@ public sealed class ArcControlParsingTests
     }
 
     [Fact]
+    public void MultiSelectKeepsEverySelectedIndex()
+    {
+        // 多选列表的初值只能从 selected 属性还原，丢了它界面就只好空着。
+        const string html = """
+            <div class="lp-dump"><select id="lpctl-6" data-lp-ctl="lpctl-6" class="lp-control lp-select" multiple="multiple"><option value="0" selected="selected">红</option><option value="1">绿</option><option value="2" selected="selected">蓝</option></select></div>
+            """;
+
+        var result = Assert.IsType<ControlResult>(Assert.Single(HtmlDumpParser.Parse(html, "多选")));
+
+        var multi = Assert.IsType<MultiSelectNode>(Assert.Single(result.Nodes));
+        Assert.Equal(["红", "绿", "蓝"], multi.Options);
+        Assert.Equal([0, 2], multi.SelectedIndexes);
+    }
+
+    [Fact]
     public void PlainHtmlStillUsesTextResult()
     {
         // 防回归：没有 data-lp-ctl 的块必须仍走原路径，别被控件分支吃掉。

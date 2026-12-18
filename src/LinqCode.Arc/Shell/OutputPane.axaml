@@ -1478,7 +1478,10 @@
           <TextBlock Text="{Binding Title}"
                      FontSize="10"
                      Foreground="{DynamicResource MutedForegroundBrush}" />
-          <ItemsControl ItemsSource="{Binding Nodes}">
+          <!-- 焦点是脚本侧 Control.GotFocus/LostFocus 的唯一来源；挂在一处冒泡捕获全部控件。 -->
+          <ItemsControl ItemsSource="{Binding Nodes}"
+                        GotFocus="OnControlGotFocus"
+                        LostFocus="OnControlLostFocus">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <WrapPanel Orientation="Horizontal" />
@@ -1561,6 +1564,7 @@
                MinHeight="80"
                MinWidth="140"
                Margin="0,0,10,6"
+               Loaded="OnControlMultiSelectLoaded"
                SelectionChanged="OnControlMultiSelectionChanged" />
     </DataTemplate>
 

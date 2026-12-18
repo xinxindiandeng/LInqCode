@@ -175,8 +175,11 @@ internal static partial class ShotRunner
                 throw new InvalidOperationException("控件块已被标灰：Ready 事件没有被脚本侧认领。");
             }
 
-            // 六种控件必须都在：少一种就说明某个形态被解析器下钻丢了。
-            foreach (var kind in new[] { "TextBoxNode", "ButtonNode", "CheckNode", "SelectNode", "RangeNode", "HyperlinkNode" })
+            // 七种控件必须都在：少一种就说明某个形态被解析器下钻丢了。
+            foreach (var kind in new[]
+            {
+                "TextBoxNode", "ButtonNode", "CheckNode", "SelectNode", "RangeNode", "HyperlinkNode", "MultiSelectNode",
+            })
             {
                 if (!nodes.Any(node => node.GetType().Name == kind))
                 {
