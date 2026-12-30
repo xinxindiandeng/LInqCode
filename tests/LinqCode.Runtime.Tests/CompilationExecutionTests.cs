@@ -84,6 +84,39 @@ public sealed class CompilationExecutionTests
     }
 
     [Fact]
+    public async Task RecompileSucceedsWhilePreviousAssemblyIsLoaded()
+    {
+        var document = QueryDocument.Parse("1 + 1");
+        var compiler = CreateCompiler();
+        var options = new CompileOptions { QueryDirectory = Path.GetTempPath() };
+
+        var first = await compiler.CompileAsync(document, options, CancellationToken.None);
+        Assert.True(first.IsSuccess, FormatDiagnostics(first));
+        var assemblyPath = Assert.IsType<CompiledQuery>(first.Query).AssemblyPath;
+
+        // 产物被加载后会被映射进地址空间：Windows 上再覆盖同一路径会 ERROR_ACCESS_DENIED。
+        // 另一个进程同时运行同一脚本、后到者重编覆盖时就是这条路径（审计 P1-1）。
+        var context = new System.Runtime.Loader.AssemblyLoadContext("recompile-loaded", isCollectible: true);
+        try
+        {
+            context.LoadFromAssemblyPath(assemblyPath);
+
+            var second = await compiler.CompileAsync(
+                document,
+                options with { Recompile = true },
+                CancellationToken.None);
+
+            Assert.True(second.IsSuccess, FormatDiagnostics(second));
+            Assert.Equal(assemblyPath, Assert.IsType<CompiledQuery>(second.Query).AssemblyPath);
+            Assert.True(new FileInfo(assemblyPath).Length > 0);
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
+    [Fact]
     public async Task EmittedPdbNameMatchesAssemblyDebugDirectory()
     {
         var document = QueryDocument.Parse("1 + 1");
@@ -236,6 +269,32 @@ public sealed class CompilationExecutionTests
         var summary = await session.ExecuteAsync("test", compiled.Query!, sink, CancellationToken.None);
 
         Assert.Equal(QueryStatus.Failed, summary.Status);
+    }
+
+    [Fact]
+    public async Task LoneThrowStatementCompilesAsStatement()
+    {
+        // Roslyn 把整段 `throw new …;` 解析成无诊断的 ThrowExpressionSyntax；若被误判成表达式
+        // 会包成 `return throw …` 报 CS8115（审计 P2-1）。它必须按语句编译并在运行时抛出。
+        var document = QueryDocument.Parse("""
+            <Query Kind="Statements" />
+
+            throw new System.InvalidOperationException("boom");
+            """);
+        var compiled = await CreateCompiler().CompileAsync(
+            document,
+            new CompileOptions { QueryDirectory = Path.GetTempPath() },
+            CancellationToken.None);
+        Assert.True(compiled.IsSuccess, FormatDiagnostics(compiled));
+
+        var sink = new CollectingSink();
+        await using var session = new LocalQuerySession(new ExecutionOptions { UseProcessIsolation = false });
+        await session.StartAsync(CancellationToken.None);
+        var summary = await session.ExecuteAsync("test", compiled.Query!, sink, CancellationToken.None);
+
+        Assert.Equal(QueryStatus.Failed, summary.Status);
+        var text = string.Concat(sink.Chunks.Select(chunk => chunk.Text));
+        Assert.Contains("boom", text, StringComparison.Ordinal);
     }
 
     [Fact]

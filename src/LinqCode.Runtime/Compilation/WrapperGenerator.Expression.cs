@@ -39,9 +39,11 @@ public static partial class WrapperGenerator
 
         // 带分号的调用/赋值/自增按语句走：它们本来就能当语句，且 x.Dump() 这类 void 调用
         // 一旦包成 return 会因"无法返回 void"编译失败。
+        // 带分号的 throw 同理：Roslyn 把 `throw new X()` 解析成无诊断的 ThrowExpressionSyntax，
+        // 但它不能当语句表达式；若按表达式走会被包成 `return throw …` → CS8115（审计 P2-1）。
         // 不带分号则一律当表达式：Enumerable.Range(1, 3).Sum() 这种"调用但确实要值"的写法
-        // 在 Expression 模式下必须能返回结果。
-        if (trimmed.EndsWith(';') && IsStatementExpression(parsed))
+        // 在 Expression 模式下必须能返回结果（单独的 `throw new X()` 也仍是合法的 throw 表达式）。
+        if (trimmed.EndsWith(';') && (parsed is ThrowExpressionSyntax || IsStatementExpression(parsed)))
         {
             return false;
         }

@@ -49,6 +49,15 @@ Linux / macOS 包出 `.tar.gz` 而不是 zip：zip 不携带可信的 Unix 权�
 
 ## 构建与测试
 
+先取调试适配器（首次构建前必须做，否则 `Directory.Build.targets` 会因缺 `third-party/netcoredbg/<rid>/` 报错；默认只取宿主平台，交叉发布再取目标平台）：
+
+```powershell
+pwsh scripts/fetch-netcoredbg.ps1                 # 只取宿主平台
+pwsh scripts/fetch-netcoredbg.ps1 -Runtime all    # win-x64 + linux-x64 + linux-arm64 + osx-arm64
+```
+
+然后还原、构建、测试：
+
 ```powershell
 dotnet restore LinqCode.sln --locked-mode
 dotnet build LinqCode.sln -c Release -warnaserror
@@ -57,19 +66,12 @@ dotnet test LinqCode.sln -c Release --no-build
 
 程序输出（含发布目录）不生成 `*.deps.json`，由 `Directory.Build.targets` 统一控制；**自包含发布例外** —— apphost 靠它才知道运行时随包自带，删了整包起不来。测试项目保留该文件供 VSTest 发现适配器。缺少清单时宿主按程序目录探测，因此构建会把**目标 RID**（显式 `-r`，否则宿主 RID）的 `runtimes/<rid>/native` 原生库平铺到输出根目录；`runtimes/` 下只保留该 RID 与它所属的族目录（Windows `win`、Unix `unix`）。
 
-调试适配器按 RID 分包，首次构建前按需获取（默认只取宿主平台，交叉发布再取目标平台）：
-
-```powershell
-pwsh scripts/fetch-netcoredbg.ps1                 # 只取宿主平台
-pwsh scripts/fetch-netcoredbg.ps1 -Runtime all    # win-x64 + linux-x64 + linux-arm64 + osx-arm64
-```
-
 ### 持续集成（`.github/workflows/ci.yml`）
 
 | 任务 | 平台 | 覆盖 |
 |---|---|---|
-| 构建 + 全量测试 | `windows-latest` | 整套解决方案（含 WPF / Arc 界面测试），1694 例 |
-| 构建 + 测试 + 打包 | `ubuntu-latest`（linux-x64）、`macos-15`（osx-arm64） | 8 个跨平台测试工程（1130 例）+ Arc 打包**静态**门禁 |
+| 构建 + 全量测试 | `windows-latest` | 整套解决方案（含 WPF / Arc 界面测试），2,069 例 |
+| 构建 + 测试 + 打包 | `ubuntu-latest`（linux-x64）、`macos-15`（osx-arm64） | 8 个跨平台测试工程（1,371 例）+ Arc 打包**静态**门禁 |
 
 CI **不跑** `--smoke` / `--shot`：两者都要图形会话，托管 runner 上没有。功能冒烟仍是发布前在目标平台执行的本地门禁；`scripts/release.ps1` 会把 `smokeChecked=false` 判为不可发布，这条底线没有被 CI 绕过。非 Windows 上的打包用 `-SkipSmoke`，静态门禁（体积、文件数、必需文件、包内适配器、`tar.gz` 的 0755）仍然全跑。
 

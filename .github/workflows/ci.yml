@@ -56,8 +56,10 @@ jobs:
 
       # NuGet.config 里 nuget.azure.cn 排在前面，跑在国内机器上更快，但从托管 runner
       # 访问可能超时；--ignore-failed-sources 让还原退回 nuget.org 而不是整条流水线红。
+      # --locked-mode：锁文件与工程图不一致（例如有人带 -r win-x64 还原后把 RID 区段
+      # 提交进来）当场 NU1004 变红，而不是静默改写锁文件把漂移带进下一次提交。
       - name: 还原
-        run: dotnet restore LinqCode.sln --ignore-failed-sources
+        run: dotnet restore LinqCode.sln --locked-mode --ignore-failed-sources
 
       - name: 构建
         run: dotnet build LinqCode.sln -c Release --no-restore
@@ -75,6 +77,25 @@ jobs:
           --results-directory artifacts/test-results
           --logger trx
           --collect:"XPlat Code Coverage" --settings tests/coverlet.runsettings
+
+      # 覆盖率门槛：把上一步已经落盘的 cobertura 按脚本的合并口径汇总（-ReportOnly 不重跑
+      # 测试），低于 -MinLineRate 就以非零码退出，让「覆盖率回退」当场变红而不是只留个数。
+      # 口径注意：-MinLineRate 比较的是**全仓**行覆盖（界面壳/宿主进程也在分母里），
+      # 当前基线约 49.6%；-MinLayerRate 比较的是**可测层**（排除界面壳与平台层），当前约 73.8%。
+      # 两个门槛分别钉 48 与 73，只防回退；提高前先看 docs/LINQCode-覆盖率与性能基线-2026-12-01.md。
+      - name: 覆盖率门槛
+        shell: pwsh
+        run: |
+          $raw = 'artifacts/coverage/raw'
+          New-Item -ItemType Directory -Force -Path $raw | Out-Null
+          $base = (Resolve-Path 'artifacts/test-results').Path
+          Get-ChildItem -Path 'artifacts/test-results' -Recurse -Filter 'coverage.cobertura.xml' | ForEach-Object {
+            $rel = [System.IO.Path]::GetRelativePath($base, $_.FullName)
+            $dest = Join-Path $raw $rel
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+            Copy-Item -LiteralPath $_.FullName -Destination $dest -Force
+          }
+          ./scripts/coverage.ps1 -ReportOnly -OutDir artifacts/coverage -MinLineRate 48 -MinLayerRate 73
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -125,6 +146,26 @@ jobs:
       # 进程隔离与外部引用的两条测试要跑**真实的** LinqCode.Host。它不在测试工程的
       # 引用闭包里（测试工程只引 Core/Runtime 这些），逐个 `dotnet test` 不会顺带构建它；
       # 缺了就找不到宿主，那两条测试会静默 return —— 静默跳过比红更难发现。
+      # 与 Windows job 一致：先用 --locked-mode 还原这份子集（宿主 + 8 个测试工程），
+      # 锁文件与工程图漂移在这里就会 NU1004 变红；后面的 dotnet build / test 走隐式还原，
+      # 不再改变锁文件。逐个还原而不是还原整个 sln：WPF 工程在非 Windows 上不可还原。
+      - name: 还原（锁定模式）
+        shell: bash
+        run: |
+          set -euo pipefail
+          for project in \
+            src/LinqCode.Host/LinqCode.Host.csproj \
+            tests/LinqCode.Diagnostics.Tests \
+            tests/LinqCode.Extensibility.Tests \
+            tests/LinqCode.Modularity.Tests \
+            tests/LinqCode.PluginHost.Tests \
+            tests/LinqCode.Core.Tests \
+            tests/LinqCode.Runtime.Tests \
+            tests/LinqCode.AI.Tests \
+            tests/LinqCode.Debugger.Tests ; do
+            dotnet restore "$project" --locked-mode --ignore-failed-sources
+          done
+
       - name: 构建检查宿主
         shell: bash
         run: dotnet build src/LinqCode.Host/LinqCode.Host.csproj -c Release --nologo

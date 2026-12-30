@@ -22,6 +22,10 @@ namespace LinqCode.Runtime.Tests;
 /// </remarks>
 public sealed class InteractiveScriptTests
 {
+    // 交互脚本用例的超时预算：20 秒在 14 个测试工程并行跑时会被进程启动/编译争抢拖超
+    // （审计 2026-12-30 复现过一次假红）。脚本「不该挂住」这件事仍由 45 秒硬上限兜底。
+    private static readonly TimeSpan InteractiveTimeout = TimeSpan.FromSeconds(45);
+
     [Fact]
     public async Task ScriptWithHandlerKeepsRunningAndHandlesClick()
     {
@@ -40,7 +44,7 @@ public sealed class InteractiveScriptTests
         session.AttachCommandHost(ResultArea.StandIn());
         await session.StartAsync(CancellationToken.None);
 
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var cts = new CancellationTokenSource(InteractiveTimeout);
         var run = session.ExecuteAsync("interactive-1", await CompileAsync(document), sink, cts.Token);
 
         // 1. 结果区画出了能点的控件。
@@ -83,7 +87,7 @@ public sealed class InteractiveScriptTests
         await using var session = CreateSession();
         await session.StartAsync(CancellationToken.None);
 
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var cts = new CancellationTokenSource(InteractiveTimeout);
         var summary = await session.ExecuteAsync("interactive-2", await CompileAsync(document), sink, cts.Token)
             .ConfigureAwait(true);
 
@@ -106,7 +110,7 @@ public sealed class InteractiveScriptTests
         await using var session = CreateSession();
         await session.StartAsync(CancellationToken.None);
 
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var cts = new CancellationTokenSource(InteractiveTimeout);
         var summary = await session.ExecuteAsync("interactive-3", await CompileAsync(document), sink, cts.Token)
             .ConfigureAwait(true);
 
@@ -132,7 +136,7 @@ public sealed class InteractiveScriptTests
         await using var session = CreateSession();
         await session.StartAsync(CancellationToken.None);
 
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var cts = new CancellationTokenSource(InteractiveTimeout);
         var summary = await session.ExecuteAsync("interactive-4", await CompileAsync(document), sink, cts.Token)
             .ConfigureAwait(true);
 

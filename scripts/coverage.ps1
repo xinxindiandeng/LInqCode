@@ -14,12 +14,23 @@
     的定义，应该和测试配置放一起，而不是藏在某个命令行参数里。
 
 .PARAMETER MinLineRate
-    总行覆盖率下限（0-100）。0 表示不设门槛。设成当前基线即可防回退，
-    但别一次设太高 —— 一个长期红的门禁等于没有门禁，大家会习惯性忽略它。
+    总行覆盖率下限（0-100，全仓口径 = 所有程序集合并）。0 表示不设门槛。
+    设成当前基线即可防回退，但别一次设太高 —— 一个长期红的门禁等于没有门禁，大家会习惯性忽略它。
+
+.PARAMETER MinLayerRate
+    可测层行覆盖率下限（0-100）。可测层 = 全仓去掉界面壳（WPF 的 LinqCode/LinqCode.UI、
+    Avalonia 的 LinqCode.Arc）与平台层（Host、Platform.Abstractions、Platform.Windows）——
+    这几块不在覆盖采集口径内（无头测试不驱动视图、宿主是独立进程、平台层只有 Win32 调用），
+    放在分母里会把「可测代码」的覆盖率一路拉低。0 表示不设门槛。
+
+.PARAMETER ReportOnly
+    不跑测试、不清空目录，只汇总 <OutDir>/raw 下已有的 cobertura 报告（CI 复用
+    `dotnet test --collect` 的产物，避免再跑一遍测试）。与 -MinLineRate 配合做纯门槛判定。
 
 .EXAMPLE
     pwsh scripts/coverage.ps1
-    pwsh scripts/coverage.ps1 -MinLineRate 55 -Configuration Release
+    pwsh scripts/coverage.ps1 -MinLineRate 48 -MinLayerRate 73 -Configuration Release
+    pwsh scripts/coverage.ps1 -ReportOnly -MinLineRate 48 -MinLayerRate 73
 #>
 [CmdletBinding()]
 param(
@@ -27,7 +38,9 @@ param(
     [string]$OutDir = 'artifacts/coverage',
     [string[]]$Projects,
     [double]$MinLineRate = 0,
-    [switch]$NoBuild
+    [double]$MinLayerRate = 0,
+    [switch]$NoBuild,
+    [switch]$ReportOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -45,35 +58,47 @@ try {
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
 
-# 结果目录要清空：上次残留的 cobertura 会被一起解析，算出「覆盖率突然变高」的假象。
-if (Test-Path $OutDir) { Remove-Item $OutDir -Recurse -Force }
-New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
+if ($ReportOnly) {
+    # 只汇总已有报告：不清目录（raw 就是输入），也不跑 dotnet test。
+    $rawDir = Join-Path $OutDir 'raw'
+    if (-not (Test-Path $rawDir)) {
+        Write-Host "ReportOnly 需要已有报告目录：$rawDir" -ForegroundColor Red
+        Pop-Location
+        exit 1
+    }
+    $failed = @()
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+} else {
+    # 结果目录要清空：上次残留的 cobertura 会被一起解析，算出「覆盖率突然变高」的假象。
+    if (Test-Path $OutDir) { Remove-Item $OutDir -Recurse -Force }
+    New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
 
-if (-not $Projects -or $Projects.Count -eq 0) {
-    # 按目录发现而不是写死 14 个名字：新增测试工程不用回来改脚本。
-    $Projects = Get-ChildItem -Path 'tests' -Directory -Filter '*.Tests' |
-        Sort-Object Name |
-        ForEach-Object { "tests/$($_.Name)" }
-}
+    if (-not $Projects -or $Projects.Count -eq 0) {
+        # 按目录发现而不是写死 14 个名字：新增测试工程不用回来改脚本。
+        $Projects = Get-ChildItem -Path 'tests' -Directory -Filter '*.Tests' |
+            Sort-Object Name |
+            ForEach-Object { "tests/$($_.Name)" }
+    }
 
-$settings = 'tests/coverlet.runsettings'
-$failed = @()
-$sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $settings = 'tests/coverlet.runsettings'
+    $failed = @()
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
 
-foreach ($project in $Projects) {
-    $name = Split-Path -Leaf $project
-    Write-Host "── $name" -ForegroundColor Cyan
-    # 不叫 $args：那是 PowerShell 的自动变量（脚本参数数组），赋值会直接报只读。
-    $testArgs = @('test', $project, '-c', $Configuration, '--nologo', '-v', 'q',
-        '--collect:XPlat Code Coverage', '--settings', $settings,
-        '--results-directory', (Join-Path $OutDir 'raw'))
-    if ($NoBuild) { $testArgs += '--no-build' }
+    foreach ($project in $Projects) {
+        $name = Split-Path -Leaf $project
+        Write-Host "── $name" -ForegroundColor Cyan
+        # 不叫 $args：那是 PowerShell 的自动变量（脚本参数数组），赋值会直接报只读。
+        $testArgs = @('test', $project, '-c', $Configuration, '--nologo', '-v', 'q',
+            '--collect:XPlat Code Coverage', '--settings', $settings,
+            '--results-directory', (Join-Path $OutDir 'raw'))
+        if ($NoBuild) { $testArgs += '--no-build' }
 
-    & dotnet @testArgs
-    if ($LASTEXITCODE -ne 0) {
-        # 不在这里 throw：一个工程红掉时，其它工程的覆盖率数据仍然有价值，
-        # 全部跑完再统一报错（CI 上能一次看到全部问题，不用来回改一轮看一轮）。
-        $failed += $name
+        & dotnet @testArgs
+        if ($LASTEXITCODE -ne 0) {
+            # 不在这里 throw：一个工程红掉时，其它工程的覆盖率数据仍然有价值，
+            # 全部跑完再统一报错（CI 上能一次看到全部问题，不用来回改一轮看一轮）。
+            $failed += $name
+        }
     }
 }
 
@@ -128,9 +153,19 @@ $totalCovered = ($rows | Measure-Object -Property 命中行 -Sum).Sum
 $totalBranch = ($rows | Measure-Object -Property 分支数 -Sum).Sum
 $totalLineRate = if ($totalValid -gt 0) { [math]::Round(100 * $totalCovered / $totalValid, 2) } else { 0 }
 
+# 可测层口径：排除界面壳与平台层（见 -MinLayerRate 说明）。清单写死而不是按阈值过滤：
+# 一个程序集算不算「可测」是架构决定，不该随覆盖率高低漂移。
+$layerExcluded = @('LinqCode.UI', 'LinqCode', 'LinqCode.Arc', 'LinqCode.Host',
+    'LinqCode.Platform.Abstractions', 'LinqCode.Platform.Windows')
+$layerRows = @($rows | Where-Object { $_.程序集 -notin $layerExcluded })
+$layerValid = ($layerRows | Measure-Object -Property 有效行 -Sum).Sum
+$layerCovered = ($layerRows | Measure-Object -Property 命中行 -Sum).Sum
+$layerRate = if ($layerValid -gt 0) { [math]::Round(100 * $layerCovered / $layerValid, 2) } else { 0 }
+
 # ─────────────────────────── 输出 ───────────────────────────
 $rows | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
 Write-Host ("总计：{0} / {1} 行 = {2}%（分支 {3} 条）" -f $totalCovered, $totalValid, $totalLineRate, $totalBranch) -ForegroundColor Green
+Write-Host ("可测层：{0} / {1} 行 = {2}%（已排除 {3}）" -f $layerCovered, $layerValid, $layerRate, ($layerExcluded -join ', ')) -ForegroundColor Green
 Write-Host ("耗时 {0:N1}s，报告在 {1}" -f $sw.Elapsed.TotalSeconds, (Join-Path $OutDir 'raw'))
 
 $md = New-Object System.Text.StringBuilder
@@ -146,7 +181,10 @@ foreach ($row in $rows) {
     $branchText = if ($null -eq $row.分支覆盖) { '—' } else { "$($row.分支覆盖)%" }
     [void]$md.AppendLine("| $($row.程序集) | $($row.有效行) | $($row.命中行) | $($row.行覆盖率)% | $branchText |")
 }
-[void]$md.AppendLine("| **合计** | **$totalValid** | **$totalCovered** | **$totalLineRate%** | — |")
+[void]$md.AppendLine("| **合计（全仓）** | **$totalValid** | **$totalCovered** | **$totalLineRate%** | — |")
+[void]$md.AppendLine("| **合计（可测层）** | **$layerValid** | **$layerCovered** | **$layerRate%** | — |")
+[void]$md.AppendLine()
+[void]$md.AppendLine("可测层口径 = 全仓排除界面壳（LinqCode.UI / LinqCode / LinqCode.Arc）与平台层（LinqCode.Host / LinqCode.Platform.Abstractions / LinqCode.Platform.Windows）。")
 $summaryPath = Join-Path $OutDir 'summary.md'
 Set-Content -LiteralPath $summaryPath -Value $md.ToString() -Encoding utf8
 Write-Host "摘要已写入 $summaryPath"
@@ -163,6 +201,11 @@ if ($failed.Count -gt 0) {
 # 门槛判定放在最后：测试都跑完、数据都落盘了才判，避免「一半没采到」时给出误导性结论。
 if ($MinLineRate -gt 0 -and $totalLineRate -lt $MinLineRate) {
     Write-Host "总行覆盖率 $totalLineRate% 低于门槛 $MinLineRate%" -ForegroundColor Red
+    exit 1
+}
+
+if ($MinLayerRate -gt 0 -and $layerRate -lt $MinLayerRate) {
+    Write-Host "可测层行覆盖率 $layerRate% 低于门槛 $MinLayerRate%" -ForegroundColor Red
     exit 1
 }
 
