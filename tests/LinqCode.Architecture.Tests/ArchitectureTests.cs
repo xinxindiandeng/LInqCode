@@ -300,7 +300,7 @@ public sealed class ArchitectureTests
         [
             ("src/LinqCode.Arc/Shell/MainWindow.ToolsMenu.cs", "OpenSettings"),
             ("src/LinqCode.UI/Results/ResultsView.Panels.cs", "MaybeLoadInspection"),
-            ("src/LinqCode.UI/Results/ResultsView.Rendering.cs", "ApplyNestingLevelAsync"),
+            ("src/LinqCode.UI/Results/ResultsView.Nesting.cs", "ApplyNestingLevelAsync"),
             ("src/LinqCode.UI/Results/ResultsView.Scroll.cs", "ExecuteScrollScript"),
         ];
 
@@ -500,6 +500,88 @@ public sealed class ArchitectureTests
         Assert.Contains("AppDomain.CurrentDomain.UnhandledException", arc, StringComparison.Ordinal);
         Assert.Contains("TaskScheduler.UnobservedTaskException", arc, StringComparison.Ordinal);
         Assert.Contains("Dispatcher.UIThread.UnhandledException", arc, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// 台账规则「每引入一个第三方依赖都必须登记；未登记不允许合入」的自动判据。
+    /// </summary>
+    /// <remarks>
+    /// 只校验「工程引用了 → 台账出现」一个方向；反向（台账写了但全仓没引用）不硬断言 ——
+    /// 台账同时承担「已移除」「候选」「已用于探测」等记录职责，那些条目本来就不该出现在 csproj 里。
+    /// 匹配按包名 + 标识符边界，所以写简称「.Abstractions」或通配「Microsoft.EntityFrameworkCore.*」
+    /// 不算登记，必须写出全称。为此台账里的包名都用反引号包住；改包名时两边要一起改。
+    /// </remarks>
+    [Fact]
+    public void EveryPackageReferenceIsRegisteredInLicenseLedger()
+    {
+        var ledger = ReadText("docs/LINQCode-依赖与许可证台账.md");
+        var missing = ReadPackageReferences()
+            .Where(reference => !IsRegisteredInLedger(ledger, reference.PackageId))
+            .Select(reference => $"{reference.PackageId}（{reference.File}）")
+            .Distinct()
+            .ToArray();
+
+        Assert.True(
+            missing.Length == 0,
+            "以下 NuGet 包在工程里被引用，但未在 docs/LINQCode-依赖与许可证台账.md 用全称登记：\n"
+            + string.Join("\n", missing)
+            + "\n新增依赖须在台账补许可证、用途、分发方式，否则违反「未登记不允许合入」。");
+    }
+
+    /// <summary>
+    /// 收集全部工程（含公共 props/targets 注入）的 PackageReference。
+    /// </summary>
+    private static IEnumerable<(string File, string PackageId)> ReadPackageReferences()
+    {
+        // 跳过构建产物、临时 worktree 与依赖目录：.tmp 下可能留着审计 worktree 的副本，
+        // 算进来会让结果随本机目录状态漂移（同一提交在不同机器上结论不同）。
+        string[] skipped = ["bin", "obj", "artifacts", ".git", "node_modules"];
+        var projects = Directory
+            .EnumerateFiles(RepositoryRoot, "*.csproj", SearchOption.AllDirectories)
+            .Concat(new[] { "Directory.Build.props", "Directory.Build.targets" }
+                .Select(name => Path.Combine(RepositoryRoot, name))
+                .Where(File.Exists))
+            .Where(path => !Path.GetRelativePath(RepositoryRoot, path)
+                .Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                .Any(segment => segment.StartsWith('.')
+                    || skipped.Contains(segment, StringComparer.OrdinalIgnoreCase)));
+
+        foreach (var path in projects)
+        {
+            var file = Path.GetRelativePath(RepositoryRoot, path).Replace('\\', '/');
+            foreach (var element in XDocument.Load(path).Descendants()
+                .Where(element => element.Name.LocalName == "PackageReference"))
+            {
+                var id = element.Attribute("Include")?.Value?.Trim();
+                if (!string.IsNullOrWhiteSpace(id))
+                {
+                    yield return (file, id);
+                }
+            }
+        }
+    }
+
+    private static bool IsRegisteredInLedger(string ledger, string packageId)
+    {
+        // 边界判定：前后不能紧挨着字母数字或 . _ -，否则「Microsoft.Extensions.Logging」
+        // 会误命中「Microsoft.Extensions.Logging.Abstractions」，「xunit」会误命中「xunit.runner.visualstudio」。
+        var index = 0;
+        while ((index = ledger.IndexOf(packageId, index, StringComparison.OrdinalIgnoreCase)) >= 0)
+        {
+            var before = index == 0 || !IsIdentifierChar(ledger[index - 1]);
+            var afterIndex = index + packageId.Length;
+            var after = afterIndex >= ledger.Length || !IsIdentifierChar(ledger[afterIndex]);
+            if (before && after)
+            {
+                return true;
+            }
+
+            index++;
+        }
+
+        return false;
+
+        static bool IsIdentifierChar(char c) => char.IsLetterOrDigit(c) || c is '.' or '_' or '-';
     }
 
     private static string ReadText(string relativePath)

@@ -4,7 +4,7 @@
 > [开发架构文档](LINQCode开发架构文档.md) ·
 > [编程与架构规范](LINQCode-编程与架构规范.md) ·
 > [阶段功能与验收标准](LINQCode-阶段功能与验收标准.md)
-> 版本：v1.2（关联发布与运维手册；FlaUI 状态改为采用）
+> 版本：v1.4（2026-12-30：补全实际引用包的**全称**——Avalonia 各包、Abstractions 包、Sqlite 驱动、WebView2、Pkcs/ProtectedData、xunit 运行器——并加架构测试逐包校验）
 > 定位：每引入一个第三方依赖都必须登记；未登记不允许合入。**许可证以引入时的上游 LICENSE 原文为准，本表为决策记录，不替代法务意见。**
 
 ---
@@ -28,18 +28,21 @@
 | 依赖 | 用途 | 许可证 | 分发方式 | 义务/备注 | 状态 |
 |---|---|---|---|---|---|
 | AvalonEdit (`ICSharpCode.AvalonEdit`) | 代码编辑器控件 | MIT | 随包 DLL | 保留版权与许可声明 | 采用 |
-| Roslyn (`Microsoft.CodeAnalysis.CSharp` / `.Workspaces`) | 编译与语言服务 | MIT | 随包 DLL | 保留 NOTICE | 采用 |
-| `Microsoft.Extensions.DependencyInjection` | 组合根 | MIT | 随包 DLL | — | 采用 |
-| `Microsoft.Extensions.Logging` | 日志 | MIT | 随包 DLL | — | 采用 |
+| Roslyn (`Microsoft.CodeAnalysis.CSharp` / `Microsoft.CodeAnalysis.CSharp.Workspaces`) | 编译与语言服务 | MIT | 随包 DLL | 保留 NOTICE | 采用 |
+| `Microsoft.Extensions.DependencyInjection`、`Microsoft.Extensions.DependencyInjection.Abstractions` | 组合根 | MIT | 随包 DLL | — | 采用 |
+| `Microsoft.Extensions.Logging`、`Microsoft.Extensions.Logging.Abstractions` | 日志 | MIT | 随包 DLL | — | 采用 |
 | `Microsoft.Extensions.AI` (+ `.Abstractions`) | AI 聊天/工具契约（`IChatClient`、`AIFunction`） | MIT | 随包 DLL | 保留 NOTICE；仅 `LinqCode.AI` 引用，Provider 走自有 OpenAI 兼容 HTTP 实现 | 采用（P5；M4 起由 10.8.3 升至 **10.11.0**，因 `ModelContextProtocol.Core` 依赖下界提高，锁文件已同步） |
 | `ModelContextProtocol.Core` | MCP 客户端：stdio/HTTP 传输、初始化与工具枚举（M4） | MIT | 随包 DLL | 保留 NOTICE；仅 `LinqCode.AI` 引用；仅作为客户端，不随包分发任何 MCP 服务器 | 采用（M4，**2.4.0**） |
 | `System.Text.Json` | 序列化 | MIT | BCL/随包 | — | 采用 |
 | `StreamJsonRpc` | 跨进程 RPC | MIT | 随包 DLL | 保留 NOTICE | 采用（见 ADR-0002） |
-| EF Core (`Microsoft.EntityFrameworkCore.*`) | 数据驱动 | MIT | 随包 DLL | 保留 NOTICE | 采用 |
+| EF Core (`Microsoft.EntityFrameworkCore.Sqlite`) | 数据驱动 | MIT | 随包 DLL | 保留 NOTICE | 采用 |
 | `Microsoft.Data.SqlClient` | SQL Server | MIT | 随包 DLL | 含原生依赖，需核对再分发条款 | 采用 |
 | `Microsoft.Data.Sqlite` | SQLite | MIT | 随包 DLL | 含 SQLite 原生库（public domain） | 采用 |
-| `NuGet.Protocol` / `NuGet.Packaging` | 包还原 | Apache-2.0 | 随包 DLL | 保留 NOTICE 与变更声明 | 采用 |
-| WebView2 SDK / Runtime | 结果渲染 | Microsoft 专有（可再分发） | 依赖系统 Runtime | 需在安装包声明；不得修改 Runtime | 采用（待法务确认分发条款） |
+| WebView2 SDK / Runtime（`Microsoft.Web.WebView2`） | 结果渲染 | Microsoft 专有（可再分发） | 依赖系统 Runtime | 需在安装包声明；不得修改 Runtime | 采用（待法务确认分发条款） |
+| `Avalonia 12.1.6`（`Avalonia.Desktop` / `Avalonia.Themes.Fluent` / `Avalonia.Fonts.Inter` / `Avalonia.Headless` / `Avalonia.AvaloniaEdit` / `Avalonia.Controls.DataGrid`） | Arc 前端：窗口、主题、字体、无头渲染、代码编辑器与结果表格控件 | MIT | 随包 DLL（仅 `LinqCode.Arc`） | 保留版权与许可声明；与 WPF 前端并列，互不依赖 | 采用 |
+| `System.Security.Cryptography.ProtectedData` | Windows 凭据保护（DPAPI，连接密码加密存储） | MIT | 随包 DLL（仅 `LinqCode.Platform.Windows`） | 保留 NOTICE；仅 Windows 目标引用，Arc 侧禁用 | 采用 |
+| `System.Security.Cryptography.Pkcs` | 覆盖 SqlClient 传递引入的 9.0.18（已修复漏洞的固定版本） | MIT | 随包 DLL（`LinqCode.Drivers.EFCore`） | 保留 NOTICE；升级时须复核 CVE | 采用（安全固定） |
+| `TKCode.Arc` / `TKCode.Arc.Fonts` | Arc 的控件库与图标字体（Dock 布局、编辑器壳、设计令牌） | MIT | 随包 DLL（仅 `LinqCode.Arc`） | 保留版权与许可声明；上游要求 Avalonia ≥ 12.1.5，统一钉 12.1.6 | 采用 |
 | `Mono.Cecil` | 读取查询程序集的 IL 与元数据（IL+Native 面板的 IL 行与方法令牌） | MIT | 随包 DLL | 保留 NOTICE；只读编译产物，不做反编译工具分发 | 采用 |
 | `ICSharpCode.Decompiler` (ILSpy) | 将查询程序集以 C# 1.0 语法反编译为 C# 栏（`LinqCode.Runtime`，只读） | MIT | 随包 DLL | 保留 NOTICE；仅反编译本机生成的查询产物 | 采用 |
 | `Iced` | x64 反汇编（由 `LinqCode.Host --inspect` 单独进程使用） | MIT | 仅随 Host | 保留 LICENSE；不跨进程暴露指令缓冲 | 采用（仅 Host） |
@@ -50,12 +53,13 @@
 
 | 依赖 | 用途 | 许可证 | 备注 | 状态 |
 |---|---|---|---|---|
-| xUnit | 单元/集成测试 | Apache-2.0 | 保留 NOTICE | 采用 |
+| xUnit（`xunit` / `xunit.runner.visualstudio`） | 单元/集成测试与运行器 | Apache-2.0 | 保留 NOTICE；运行器仅测试工程引用 | 采用 |
 | `Microsoft.NET.Test.Sdk` | 测试宿主 | MIT | — | 采用 |
-| BenchmarkDotNet | 性能基准 | MIT | 仅基准项目 | 采用 |
-| FlaUI | UI 自动化 | MIT | 仅测试项目，只覆盖 P0 路径 | 采用（M2 引入） |
+| `coverlet.collector` | 覆盖率采集（collector 形态，仅显式 `--collect` 时插桩） | MIT | 经 `Directory.Build.targets` 注入全部 `IsTestProject=true` 工程，`PrivateAssets=all` 不随产品分发 | 采用 |
 | `Verify` / 快照测试库 | 结果快照 | MIT | 可选 | 候选 |
 | ILSpyCmd | 仅用于架构探测 | MIT | **不进入产品**，不反编译受保护程序集 | 已用于探测 |
+
+> 已移除（2026-12-30 逐包核对：全仓 `.csproj` / `.props` / `.targets` 无任何引用）：`FlaUI`、`NuGet.Protocol`、`NuGet.Packaging`、`BenchmarkDotNet`。其中 NuGet 包还原已改为直读 `NuGet.config` 的源配置（见 `NuGetConfigSources.cs`），不再依赖 NuGet 客户端库。
 
 ## 3. 明确禁止
 
