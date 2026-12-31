@@ -34,7 +34,9 @@ public sealed class ProcessPluginSessionTests
             new ProcessPluginOptions
             {
                 AllowedExecutables = [executable],
-                CommandTimeout = TimeSpan.FromMilliseconds(250),
+                // 250ms 在共享 runner 上会偶发把随后的 echo 也判超时（管道 + JSON-RPC 往返抖动），
+                // 这里留 8 倍余量：block 是无限等待，2s 一样会触发超时。
+                CommandTimeout = TimeSpan.FromSeconds(2),
                 CancelGrace = TimeSpan.FromSeconds(2),
             });
         await session.StartAsync(executable, "test.process", CancellationToken.None);
