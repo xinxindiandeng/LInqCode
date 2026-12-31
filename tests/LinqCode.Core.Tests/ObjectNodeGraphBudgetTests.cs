@@ -102,7 +102,8 @@ public sealed class ObjectNodeGraphBudgetTests
     {
         var data = Enumerable.Range(0, 5000).Select(index => new Node { Name = "item-" + index }).ToArray();
         var builder = new ObjectNodeBuilder();
-        var options = new BuildOptions();
+        // 这条测的是「构建 5000 个节点的成本」，所以把元素上限抬到 5000 以上，别让截断盖住预算。
+        var options = new BuildOptions { MaxElements = 6000 };
 
         builder.Build(data, options); // 预热：先填上反射缓存，测的是稳态而不是首次反射
 
