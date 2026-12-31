@@ -121,6 +121,33 @@ public sealed class ObjectNodeGraphBudgetTests
             $"5000 节点耗时 {stopwatch.ElapsedMilliseconds} ms，超过 5 s 上限");
     }
 
+    [Fact]
+    public void RepeatedBuildsDoNotRetainGraphs()
+    {
+        var builder = new ObjectNodeBuilder();
+        var options = new BuildOptions { MaxElements = 6000 };
+        var data = Enumerable.Range(0, 5000).Select(index => new Node { Name = "item-" + index }).ToArray();
+        builder.Build(data, options); // 预热：先填上反射缓存，测的是稳态
+
+        var baseline = GC.GetTotalMemory(forceFullCollection: true);
+        var pauseBefore = GC.GetTotalPauseDuration();
+        for (var round = 0; round < 100; round++)
+        {
+            _ = builder.Build(data, options);
+        }
+
+        var pause = GC.GetTotalPauseDuration() - pauseBefore;
+        GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+        var retained = GC.GetTotalMemory(forceFullCollection: true) - baseline;
+
+        // ponytail: 100 棵树若被缓存住是 ~50 万节点（几十 MB），32 MB 正好拦得住；
+        // 这是堆差值 + 强制全回收的「dump 轻量版」，没有按类型拆分，要看留存类型得上 dotnet-gcdump。
+        Assert.True(retained < 32L * 1024 * 1024, $"100 次构建后仍持有 {retained / 1024 / 1024} MB，疑似缓存了结果树");
+        Assert.True(
+            pause < TimeSpan.FromSeconds(2),
+            $"100 次构建累计 GC 暂停 {pause.TotalMilliseconds:F0} ms，超过 2 s 上限");
+    }
+
     /// <summary>深度优先遍历整棵树（列表看 Items，对象看 Members）。</summary>
     private static IEnumerable<ObjectNode> Enumerate(ObjectNode root)
     {
