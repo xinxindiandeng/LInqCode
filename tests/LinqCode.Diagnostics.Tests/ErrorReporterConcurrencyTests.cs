@@ -146,6 +146,70 @@ public sealed class ErrorReporterConcurrencyTests
         Assert.Single(sink.Reports);
     }
 
+    [Fact]
+    public void GcPauseStaysBoundedDuringReportingStorm()
+    {
+        var sink = new CountingSink();
+        using var reporter = new ErrorReporter(
+            NullLogger<ErrorReporter>.Instance,
+            [sink],
+            new ErrorReporterOptions
+            {
+                MaxGroups = 256,
+                RecentCapacity = 128,
+                DedupeWindow = TimeSpan.Zero,
+                RateLimitPerMinute = 0,
+            });
+        var context = new ErrorContext { Source = ErrorSource.Kernel, ComponentId = "GcPause" };
+        for (var index = 0; index < 200; index++)
+        {
+            reporter.Report(new InvalidOperationException($"warmup-{index}"), context);
+        }
+
+        var pauseBefore = GC.GetTotalPauseDuration();
+        Parallel.For(0, 10_000, index =>
+            reporter.Report(new InvalidOperationException($"storm-{index}"), context));
+        var pause = GC.GetTotalPauseDuration() - pauseBefore;
+
+        // ponytail: GC 暂停时长是进程级的，同进程里并行跑的其它测试也会算进来，所以只卡量级
+        // （2 万到 1 万次上报累计 < 2 s），拦的是「每次上报都逼出一次 full GC」这类回退，
+        // 不是精确的 STW 基准。要分代/分线程的细分数据得上 dotnet-trace。
+        Assert.True(
+            pause < TimeSpan.FromSeconds(2),
+            $"1 万次上报累计 GC 暂停 {pause.TotalMilliseconds:F0} ms，超过 2 s 上限");
+        Assert.True(reporter.Groups(1000).Count <= 256, "风暴后分组数超过 MaxGroups");
+    }
+
+    [Fact]
+    public void DisposedReporterBecomesUnreachableAndReleasesItsHeap()
+    {
+        var baseline = GC.GetTotalMemory(forceFullCollection: true);
+        var weak = CreateDisposeReportedReporter();
+
+        GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();
+        GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+        var retained = GC.GetTotalMemory(forceFullCollection: true) - baseline;
+
+        // 内存 dump 的轻量替代：可达性 + 堆差值。上报器若被静态根（事件订阅、缓存）攥住，
+        // WeakReference 就会活着；若内部把每份报告都留了下来，堆差值会冲到几十 MB。
+        Assert.False(weak.IsAlive, "上报器释放后仍被某个静态根持有");
+        Assert.True(retained < 32L * 1024 * 1024, $"释放后仍多占 {retained / 1024 / 1024} MB 堆");
+    }
+
+    /// <summary>在独立方法里造/用/放，避免 JIT 把局部变量的存活期拖到调用方。</summary>
+    private static WeakReference CreateDisposeReportedReporter()
+    {
+        var reporter = new ErrorReporter(NullLogger<ErrorReporter>.Instance, [new CountingSink()]);
+        Parallel.For(0, 2000, index =>
+            reporter.Report(new InvalidOperationException($"leak-{index}"), "App"));
+        Assert.NotEmpty(reporter.Groups());
+
+        var weak = new WeakReference(reporter);
+        reporter.Dispose();
+        return weak;
+    }
+
     private class CountingSink : IErrorSink
     {
         private readonly ConcurrentQueue<ErrorReport> _reports = new();
