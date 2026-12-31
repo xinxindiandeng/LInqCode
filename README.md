@@ -64,6 +64,14 @@ dotnet build LinqCode.sln -c Release -warnaserror
 dotnet test LinqCode.sln -c Release --no-build
 ```
 
+改完代码后一键复刻 CI 的 Windows 全量 job（锁定还原 → Release 构建 → 全量测试 → 覆盖率 48% / 可测层 73% 门槛，任一步失败即非零退出）：
+
+```powershell
+pwsh scripts/ci-local.ps1                  # 完整门禁（与 ci.yml 同序同参数同门槛）
+pwsh scripts/ci-local.ps1 -SkipRestore     # 已还原过，省掉锁定还原
+pwsh scripts/ci-local.ps1 -SkipCoverage    # 只跑全量测试，不采覆盖率
+```
+
 程序输出（含发布目录）不生成 `*.deps.json`，由 `Directory.Build.targets` 统一控制；**自包含发布例外** —— apphost 靠它才知道运行时随包自带，删了整包起不来。测试项目保留该文件供 VSTest 发现适配器。缺少清单时宿主按程序目录探测，因此构建会把**目标 RID**（显式 `-r`，否则宿主 RID）的 `runtimes/<rid>/native` 原生库平铺到输出根目录；`runtimes/` 下只保留该 RID 与它所属的族目录（Windows `win`、Unix `unix`）。
 
 ### 持续集成（`.github/workflows/ci.yml`）
