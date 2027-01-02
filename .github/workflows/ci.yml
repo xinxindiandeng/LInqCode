@@ -74,6 +74,7 @@ jobs:
       - name: 测试
         run: >
           dotnet test LinqCode.sln -c Release --no-build
+          --filter "Category!=Soak"
           --results-directory artifacts/test-results
           --logger trx
           --collect:"XPlat Code Coverage" --settings tests/coverlet.runsettings
@@ -191,6 +192,7 @@ jobs:
             name="$(basename "$project")"
             echo "::group::$name"
             dotnet test "$project" -c Release --nologo -v q \
+              --filter "Category!=Soak" \
               --results-directory artifacts/test-results \
               --logger "trx;LogFileName=$name.trx"
             echo "::endgroup::"

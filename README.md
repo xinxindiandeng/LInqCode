@@ -78,8 +78,14 @@ pwsh scripts/ci-local.ps1 -SkipCoverage    # 只跑全量测试，不采覆盖�
 
 | 任务 | 平台 | 覆盖 |
 |---|---|---|
-| 构建 + 全量测试 | `windows-latest` | 整套解决方案（含 WPF / Arc 界面测试），2,106 例 |
-| 构建 + 测试 + 打包 | `ubuntu-latest`（linux-x64）、`macos-15`（osx-arm64） | 8 个跨平台测试工程（1,371 例）+ Arc 打包**静态**门禁 |
+| 构建 + 全量测试 | `windows-latest` | 整套解决方案（含 WPF / Arc 界面测试），2,113 例 |
+| 构建 + 测试 + 打包 | `ubuntu-latest`（linux-x64）、`macos-15`（osx-arm64） | 8 个跨平台测试工程（1,375 例）+ Arc 打包**静态**门禁 |
+
+`Category=Soak` 的浸泡用例不在常规 CI 里跑（同程序集并行会污染堆数字），由夜间工作流专跑：
+
+| 任务 | 平台 | 覆盖 |
+|---|---|---|
+| 浸泡（`.github/workflows/soak.yml`，每天 02:00 北京时间 + 可手动触发） | `windows-latest`、`ubuntu-latest` | 单进程反复「编译 → 执行」300 次，判定堆增长 < 64 MB、末段单次耗时 ≤ 首段 3 倍；实测值写入 trx 留档 |
 
 CI **不跑** `--smoke` / `--shot`：两者都要图形会话，托管 runner 上没有。功能冒烟仍是发布前在目标平台执行的本地门禁；`scripts/release.ps1` 会把 `smokeChecked=false` 判为不可发布，这条底线没有被 CI 绕过。非 Windows 上的打包用 `-SkipSmoke`，静态门禁（体积、文件数、必需文件、包内适配器、`tar.gz` 的 0755）仍然全跑。
 

@@ -1,0 +1,82 @@
+name: Soak
+
+# 夜间浸泡测试：在**同一个进程**里反复「编译 → 执行」，看内存与单次耗时是否随迭代爬升。
+#
+# 为什么单独一条工作流：
+# * 常规 CI 用 `--filter "Category!=Soak"` 把它排除掉——同一程序集里其它测试类并行跑，
+#   `GC.GetTotalMemory` 会把邻居的活对象算进差值（macOS 上就误伤过一次 33 MB）。
+#   夜间这条只跑 Soak 分类，堆数字才是干净的。
+# * 迭代次数走环境变量，默认 30 次（本地可跑），夜间拉到 300 次。
+#
+# 判定口径见 tests/LinqCode.Runtime.Tests/SoakTests.cs：堆增长 < 64 MB、末段单次耗时
+# 不超过首段 3 倍。实测值会写进 trx（ITestOutputHelper），随 artifact 一起留档。
+on:
+  schedule:
+    # 02:00（北京时间）＝ 18:00 UTC 前一天
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+    inputs:
+      iterations:
+        description: '迭代次数'
+        required: false
+        default: '300'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: soak-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+  RestoreIgnoreFailedSources: 'true'
+
+jobs:
+  soak:
+    name: 浸泡 (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: win-x64
+            os: windows-latest
+          - name: linux-x64
+            os: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+          cache: true
+          cache-dependency-path: Directory.Packages.props
+
+      # 只还原 Runtime.Tests 这一支，不必为一次浸泡把整套解决方案（含 WPF）都拉起来。
+      - name: 还原
+        run: dotnet restore tests/LinqCode.Runtime.Tests/LinqCode.Runtime.Tests.csproj --locked-mode --ignore-failed-sources
+
+      - name: 构建
+        run: dotnet build tests/LinqCode.Runtime.Tests/LinqCode.Runtime.Tests.csproj -c Release --no-restore
+
+      - name: 浸泡（仅 Soak 分类）
+        env:
+          LINQCODE_SOAK_ITERATIONS: ${{ github.event.inputs.iterations || '300' }}
+        run: >
+          dotnet test tests/LinqCode.Runtime.Tests/LinqCode.Runtime.Tests.csproj
+          -c Release --no-build
+          --filter "Category=Soak"
+          --results-directory artifacts/soak-results
+          --logger "trx;LogFileName=soak.trx"
+          --logger "console;verbosity=detailed"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soak-${{ matrix.name }}
+          path: artifacts/soak-results
+          if-no-files-found: ignore
