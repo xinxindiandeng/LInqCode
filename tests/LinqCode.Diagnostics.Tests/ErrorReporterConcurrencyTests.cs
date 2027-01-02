@@ -181,20 +181,18 @@ public sealed class ErrorReporterConcurrencyTests
     }
 
     [Fact]
-    public void DisposedReporterBecomesUnreachableAndReleasesItsHeap()
+    public void DisposedReporterBecomesUnreachable()
     {
-        var baseline = GC.GetTotalMemory(forceFullCollection: true);
         var weak = CreateDisposeReportedReporter();
 
         GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
         GC.WaitForPendingFinalizers();
         GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
-        var retained = GC.GetTotalMemory(forceFullCollection: true) - baseline;
 
-        // 内存 dump 的轻量替代：可达性 + 堆差值。上报器若被静态根（事件订阅、缓存）攥住，
-        // WeakReference 就会活着；若内部把每份报告都留了下来，堆差值会冲到几十 MB。
+        // 内存 dump 的轻量替代：只证可达性。上报器若被静态根（事件订阅、缓存）攥住，
+        // WeakReference 就会活着。不在这条里卡「堆差值」——那是进程级数字，
+        // 同程序集里并行跑的其它测试类会把几十 MB 算进来（macOS 上误伤过一次）。
         Assert.False(weak.IsAlive, "上报器释放后仍被某个静态根持有");
-        Assert.True(retained < 32L * 1024 * 1024, $"释放后仍多占 {retained / 1024 / 1024} MB 堆");
     }
 
     /// <summary>在独立方法里造/用/放，避免 JIT 把局部变量的存活期拖到调用方。</summary>

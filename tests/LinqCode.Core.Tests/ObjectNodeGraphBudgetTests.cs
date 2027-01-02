@@ -129,20 +129,24 @@ public sealed class ObjectNodeGraphBudgetTests
         var data = Enumerable.Range(0, 5000).Select(index => new Node { Name = "item-" + index }).ToArray();
         builder.Build(data, options); // 预热：先填上反射缓存，测的是稳态
 
-        var baseline = GC.GetTotalMemory(forceFullCollection: true);
         var pauseBefore = GC.GetTotalPauseDuration();
+        var weakTrees = new List<WeakReference>(8);
         for (var round = 0; round < 100; round++)
         {
-            _ = builder.Build(data, options);
+            var tree = builder.Build(data, options);
+            if (round % 10 == 0)
+            {
+                weakTrees.Add(new WeakReference(tree));
+            }
         }
 
         var pause = GC.GetTotalPauseDuration() - pauseBefore;
         GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
-        var retained = GC.GetTotalMemory(forceFullCollection: true) - baseline;
 
-        // ponytail: 100 棵树若被缓存住是 ~50 万节点（几十 MB），32 MB 正好拦得住；
-        // 这是堆差值 + 强制全回收的「dump 轻量版」，没有按类型拆分，要看留存类型得上 dotnet-gcdump。
-        Assert.True(retained < 32L * 1024 * 1024, $"100 次构建后仍持有 {retained / 1024 / 1024} MB，疑似缓存了结果树");
+        // 不用「堆差值」判留存：同进程里并行跑的其它测试类也会算进去（macOS 上就误报过一次 33 MB）。
+        // 可达性才是要证的东西 —— builder 若缓存了结果树，这些 WeakReference 就会活着。
+        // ponytail: 没有按类型拆分留存，要那份明细得上 dotnet-gcdump。
+        Assert.All(weakTrees, weak => Assert.False(weak.IsAlive, "构建出的结果树被缓存在 builder 里，回收不掉"));
         Assert.True(
             pause < TimeSpan.FromSeconds(2),
             $"100 次构建累计 GC 暂停 {pause.TotalMilliseconds:F0} ms，超过 2 s 上限");
